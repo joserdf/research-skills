@@ -71,6 +71,7 @@ class RemoteTest(unittest.TestCase):
         self.assertEqual(created.returncode, 0, created.stderr)
         write(os.path.join(self.experiment, "PLAN.md"), filled("PLAN.md"))
         write(os.path.join(self.experiment, "README.md"), filled("README.md"))
+        write(os.path.join(self.experiment, "STATE.md"), filled("STATE.md").replace("`planning`", "`executing`"))
         write(os.path.join(self.experiment, "results.py"), WRITE_RESULTS)
         self.commit("Write the plan", folder=self.worktree)
 

@@ -38,8 +38,10 @@ class CheckExperimentTest(unittest.TestCase):
         self.experiment = os.path.join(root, "experiments", "2026-01-01-toy")
         self.plan = os.path.join(self.experiment, "PLAN.md")
         self.readme = os.path.join(self.experiment, "README.md")
+        self.state = os.path.join(self.experiment, "STATE.md")
         write(self.plan, filled("PLAN.md"))
         write(self.readme, filled("README.md"))
+        write(self.state, filled("STATE.md"))
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -152,9 +154,43 @@ class CheckExperimentTest(unittest.TestCase):
         os.remove(self.readme)
         self.assert_problem("README.md is missing.")
 
+    def test_a_missing_state_is_reported_but_not_by_the_plan_check(self):
+        os.remove(self.state)
+        self.assert_problem("STATE.md is missing.")
+        self.assert_passes("--plan")
+
+    def test_the_state_template_as_it_is_copied_does_not_pass(self):
+        write(self.state, template("STATE.md"))
+        result = self.assert_problem("STATE.md: the first line must read '# State: <title>'.")
+        self.assertIn("STATE.md: the section 'History' is empty.", result.stderr)
+        self.assertNotIn("'Blockers' is empty", result.stderr)
+
+    def test_the_state_needs_a_known_phase(self):
+        self.change(self.state, "`planning`", "`thinking`")
+        self.assert_problem("STATE.md: the phase line must read **Phase:** `<word>`")
+
+    def test_the_phase_must_fit_the_status(self):
+        allowed = {
+            "planned": ["planning"],
+            "active": ["executing", "verifying", "reporting"],
+            "finished": ["closed"],
+            "abandoned": ["closed"],
+        }
+        phases = ["planning", "executing", "verifying", "reporting", "closed"]
+        for status, fitting in allowed.items():
+            for phase in phases:
+                with self.subTest(status=status, phase=phase):
+                    write(self.readme, filled("README.md").replace("`planned`", "`{}`".format(status)))
+                    write(self.state, filled("STATE.md").replace("`planning`", "`{}`".format(phase)))
+                    if phase in fitting:
+                        self.assert_passes()
+                    else:
+                        self.assert_problem("STATE.md: the phase `{}` does not fit the status `{}`".format(phase, status))
+
     def test_the_plan_of_an_abandoned_experiment_is_not_checked(self):
         write(self.plan, template("PLAN.md"))
         self.change(self.readme, "`planned`", "`abandoned`")
+        self.change(self.state, "`planning`", "`closed`")
         self.assert_passes()
         self.assert_problem("PLAN.md: the section 'Question' is empty.", "--plan")
 

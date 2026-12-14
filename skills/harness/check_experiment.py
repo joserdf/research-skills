@@ -12,6 +12,7 @@ before a run. finish_experiment.py runs the whole check before the merge.
 
 The title lines and the headings come from experiment-template/, which is
 beside this script. The plan of an abandoned experiment is not checked.
+STATE.md must have a phase that fits the status in README.md.
 """
 
 import argparse
@@ -29,7 +30,16 @@ HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 STATUS = re.compile(r"^\*\*Status:\*\* `(\w+)`", flags=re.MULTILINE)
 STATUSES = ["planned", "active", "finished", "abandoned"]
-MARKDOWN = ["PLAN.md", "README.md", "NOTES.md"]
+PHASE = re.compile(r"^\*\*Phase:\*\* `(\w+)`", flags=re.MULTILINE)
+PHASES = ["planning", "executing", "verifying", "reporting", "closed"]
+# The phases that each status of README.md allows in STATE.md.
+PHASES_OF = {
+    "planned": ["planning"],
+    "active": ["executing", "verifying", "reporting"],
+    "finished": ["closed"],
+    "abandoned": ["closed"],
+}
+MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md"]
 FIGURE = [".py", ".pdf", ".csv"]
 
 
@@ -87,6 +97,20 @@ def readme_problems(readme, plan, status):
     elif checked.returncode != 0:
         problems.append("README.md: " + checked.stderr.strip().replace("list_runs: ", "", 1))
     return problems
+
+
+def state_problems(state, status):
+    """The phase line of STATE.md, and whether the phase fits the status of README.md."""
+    found = PHASE.search(state)
+    phase = found.group(1) if found else None
+    if phase not in PHASES:
+        message = "STATE.md: the phase line must read **Phase:** `<word>`, with one of these words: {}."
+        return [message.format(", ".join(PHASES))]
+    allowed = PHASES_OF.get(status)
+    if allowed and phase not in allowed:
+        message = "STATE.md: the phase `{}` does not fit the status `{}` of README.md. It must be {}."
+        return [message.format(phase, status, " or ".join("`{}`".format(word) for word in allowed))]
+    return []
 
 
 def folder_problems():
@@ -243,6 +267,12 @@ def find_problems(plan_only):
     else:
         problems += form_problems("README.md", readme, read(os.path.join(TEMPLATE, "README.md")))
         problems += readme_problems(readme, plan, status)
+    state = read("STATE.md")
+    if state is None:
+        problems.append("STATE.md is missing. Copy it from experiment-template/ and fill it in.")
+    else:
+        problems += form_problems("STATE.md", state, read(os.path.join(TEMPLATE, "STATE.md")))
+        problems += state_problems(state, status)
     return problems + folder_problems() + run_problems()
 
 
