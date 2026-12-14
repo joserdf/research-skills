@@ -1,51 +1,87 @@
 ---
 name: experiment
-description: Plan a new experiment in a research project that follows the research-skills conventions. Use when the user wants to start or plan an experiment.
+description: Plan a new experiment in a research project that follows the research-skills conventions, by grilling the user on every decision and recording them as ADRs. Use when the user wants to start or plan an experiment.
 ---
 
 # Planning an experiment
 
-This skill takes an idea of the user's to a plan that the user has approved. It
-ends there and starts no run.
+This skill takes the user's idea to an approved plan. It ends there and starts
+no run: the runs are the work of the `execute` skill, on a separate request.
 
-The user may give a short description of the idea when calling the skill. If
-they gave none and the conversation holds no idea either, ask what they want to
-find out, and continue from the answer.
+Every question to the user goes through the user-question tool (see Asking the
+user). If the idea is missing, ask what the user wants to find out.
 
 ## Steps
 
-1. Look for the experiments that the idea builds on or resembles: the ones
-   that are over, in `experiments/`, and the ones that are still active, each
-   in its worktree at `.worktrees/<name>/experiments/<name>/`. Read their
-   `README.md`, and their `PLAN.md` where you need the detail. Run
-   `python3 .agents/skills/harness/list_notes.py` and read the
+1. **Gather the facts.** Look for the experiments that the idea builds on or
+   resembles: the ones that are over, in `experiments/`, and the active ones,
+   each in its worktree at `.worktrees/<name>/experiments/<name>/`. Read their
+   `README.md` and `STATE.md`, and their `PLAN.md` and ADRs where you need the
+   detail. Run `python3 .agents/skills/harness/list_notes.py` and read the
    literature notes that bear on the idea, and the file in `directions/` that
-   the idea belongs to, if there is one.
-2. Send the user one message with every question you need answered before you
-   can write the plan (see Questions).
-3. When they have answered, create the experiment with
-   `python3 .agents/skills/harness/new_experiment.py <slug>` and
-   work inside the worktree whose path it prints.
-4. Write `PLAN.md`, and the title and the question in `README.md`, under the
-   headings they come with. Run
-   `python3 ../../.agents/skills/harness/check_experiment.py --plan`
-   from the experiment folder, fix what it lists, and commit.
-5. Tell the user where `PLAN.md` is, name the choices in it that they have not
-   seen yet, and ask whether they approve it. Change the plan and commit again
-   until they do.
-6. When they approve, set the status in `README.md` to `active` and commit.
-   Then stop: a run is a separate request.
+   the idea belongs to, if there is one. Look for the project's ADR convention
+   (a `docs/adr/`, `docs/decisions/` or `adr/` folder, or a rule in
+   `AGENTS.md`). Finding facts is your job, never the user's.
+2. **Settle the root.** In the first round, settle the question of the
+   experiment and its slug (see Grilling).
+3. **Create the experiment.** Run
+   `python3 .agents/skills/harness/new_experiment.py <slug>` and work inside the
+   worktree whose path it prints. Fill in the title of `STATE.md`, keep the
+   phase `planning`, and add the first History line.
+4. **Grill the rest.** Continue the rounds. Each time a topic is settled, write
+   its ADR and ask for its approval (see Decision records). Keep `STATE.md`
+   current: the next step, and the questions still open under Pending
+   decisions. Commit after each approved ADR.
+5. **Write the plan.** When the frontier is empty, write `PLAN.md`, and the
+   title and the question in `README.md`, under the headings they come with.
+   Link every ADR from the section of `PLAN.md` it bears on. Run
+   `python3 ../../.agents/skills/harness/check_experiment.py --plan` from the
+   experiment folder, fix what it lists, and commit.
+6. **Approve the plan.** Tell the user where `PLAN.md` is, name the choices in
+   it that no ADR covered, and ask for the approval of the plan. This approval
+   is separate from the ADR approvals. Change the plan, and any ADR it touches
+   (asking again for that ADR), and commit, until the user approves.
+7. **Hand over.** Set the status in `README.md` to `active` and the phase in
+   `STATE.md` to `executing`, with the next step "run the plan with the
+   `execute` skill" and a History line. Commit, and stop.
 
-Only the user approves a plan. If they are not there to answer, stop with the
-status `planned`.
+Only the user approves an ADR or a plan. If they cannot answer, stop: the
+status stays `planned`, and `STATE.md` says what waits for them.
 
-## Questions
+## Asking the user
 
-Ask everything in one numbered list, so that the user can answer in one
-message. Give each question the answer you propose, so that they can accept it
-with one word. Do not ask what the repository already answers.
+- In Claude Code, put every question to the user with `AskUserQuestion`,
+  including the approval of each ADR and of the plan. In other agents use
+  their interactive user-question tool. While such a tool is available, never
+  ask in plain chat.
+- Only when no such tool is available, or it fails, ask in chat instead, in
+  the same form: numbered questions, each with your recommended answer.
+- Each question offers your recommended answer first, marked as recommended,
+  and the real alternatives. Word it so that it stands on its own: the user may
+  see only the question.
+- Never assume an answer or an approval, and do not ask what the repository
+  or the user has already answered.
 
-Two questions are always in the list:
+## Grilling
+
+Interview the user until you share an understanding of the experiment. Map it
+as a design tree: every decision branches into the decisions that depend on it.
+
+- Work in rounds. The frontier is every decision whose prerequisites are
+  settled. Ask the whole frontier in each round, in as many calls of the tool
+  as its limit needs, then wait for the answers.
+- A question that depends on an answer still open this round belongs to a later
+  round. Each round of answers moves the frontier: recompute it.
+- Challenge the idea, not just its details: the assumptions it rests on, the
+  alternatives, what could make the result misleading (confounders, leakage,
+  too few samples, a baseline that is too weak), the cost of the runs, and what
+  is left out.
+- When a decision needs a fact, find it yourself (a subagent may look while you
+  ask the rest of the frontier). Only the questions downstream of it wait.
+- Stop when the frontier is empty: every branch visited, nothing silently
+  assumed. Do not invent questions to prolong the interview.
+
+These are always settled:
 
 - **The question of the experiment.** Propose a wording from the user's
   description: one question, worded neutrally, as in "does X change Y?" and
@@ -56,6 +92,31 @@ Two questions are always in the list:
   and no. If the user sets one, use it. Where none can be set beforehand, the
   plan says what will be compared and how, and leaves the verdict to the
   analysis.
+- **The slug of the experiment**, before it is created.
 
-The other questions cover what you could not settle yourself, such as the
-data, the size of the runs, what is left out, and the name of the experiment.
+The other decisions cover what you could not settle yourself, such as the data,
+the baselines, the size and the number of runs, the machines, and what is left
+out.
+
+## Decision records
+
+Every decision of the interview is recorded in an ADR. Group decisions that
+belong together into one ADR per topic (for example "data and splits",
+"baselines", "how the result is judged") rather than one file per parameter.
+
+- **Where.** Follow the project's ADR convention, its folder, format and
+  numbering, if it has one. Otherwise write them in the experiment, as
+  `experiments/<name>/decisions/NNNN-<topic>.md`, numbered from `0001`.
+- **What.** Each ADR gives its title, the date, the status (`proposed`, then
+  `accepted`), the context and what drives the decision, the alternatives that
+  were considered, the decision with its reasons, the consequences, and links
+  to the notes, experiments and earlier ADRs it rests on. Say which choices the
+  user made and which are your assumptions, and list what is still open.
+- **Existing decisions.** A decision that an earlier ADR, the project's rules
+  or an earlier experiment already settled is recorded with a link to its
+  source, without asking the user again, unless this experiment changes it.
+  Never change or supersede an existing ADR silently: say how the new one
+  relates to it.
+- **Approval.** When a topic is settled, write its ADR as `proposed`, show it,
+  and ask for its approval. Set it to `accepted` when the user approves. When a
+  later answer changes an accepted ADR, show what changes and ask again.
