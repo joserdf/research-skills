@@ -240,6 +240,27 @@ class OutputChecksTest(unittest.TestCase):
         search.positions += 64
         self.assertEqual(search.trials, 2*cost)
 
+    def test_no_false_matches_on_independent_rng_controls(self):
+        # Philox is independent of the indexed generators. Score each sample
+        # as its own run so adding controls cannot raise the acceptance bar.
+        random = np.random.Generator(np.random.Philox(7306721))
+        bank = list(self.ref.bank(index.COMMON))
+        search = output_checks.Search([])
+        for i in range(100_000):
+            n = (12, 15, 30, 64, 100)[i % 5]
+            x = random.random(n)
+            z = random.standard_normal(n)
+            sample = (z, np.round(z, 2), np.clip(z, -.8, .8), np.sort(x),
+                      z + .05 * np.arange(n), np.cumsum(z), np.exp(z), x)[i % 8]
+            search.positions = n
+            hits = list(match.ordered(sample, self.ref))
+            if i < 512:
+                hits.extend((match.trend(sample, bank), match.shuffled(sample, bank),
+                             match.paired(random.random(n), sample, bank)))
+            for hit in hits:
+                if hit is not None and match.score(hit, search.trials):
+                    self.fail("False match on control {} (n={}): {}".format(i, n, hit))
+
     def test_match_crossing_a_block_boundary_and_residual_coverage(self):
         data = [0.] * (index.DRAWS - 6) + NORMAL
         result = self.scan(json.dumps(data))
