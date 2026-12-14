@@ -8,23 +8,24 @@ checkouts/<commit>/. Nothing is edited or committed there.
 
 Set a machine up once, from anywhere inside the project:
 
-    python3 .agents/skills/research-setup/tools/remote.py add <machine> <user>@<host>:<folder>
+    python3 .agents/skills/harness/remote.py add <machine> <user>@<host>:<folder>
 
 Run a command there, from inside the experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/remote.py run <machine> -- <command>
+    python3 ../../.agents/skills/harness/remote.py run <machine> -- <command>
 
 It pushes the branch, makes the checkout of the commit this folder is on, and
 runs the command inside the same experiment folder of that checkout. The
-command can be a project script or a job submission such as sbatch. With
---detach the command keeps running after the connection closes, and its output
-goes to a file in logs/ on the machine. It refuses while anything outside run
-folders is uncommitted here, when the plan is incomplete or inactive,
+command is what would be run here: a call of record_run.py, or sbatch with a
+job script that calls record_run.py. With --detach the command keeps running
+after the connection closes, and its output goes to a file in logs/ on the
+machine. It refuses while anything outside run folders is uncommitted here,
+while record_run.py would refuse a run here because of the plan or the status,
 and when the checkout holds a file that is new or changed.
 
 Bring back the run folders that were made there:
 
-    python3 ../../.agents/skills/research-setup/tools/remote.py fetch <machine>
+    python3 ../../.agents/skills/harness/remote.py fetch <machine>
 
 It copies the files that git does not ignore, so the outputs/ folders stay on
 the machine. It lists the runs whose record is new or changed here, and those
@@ -34,8 +35,8 @@ that says running, so a run that mark_dead.py marked stays marked.
 Wait until a job or a process on the machine is over, then bring the run
 folders back as fetch does:
 
-    python3 ../../.agents/skills/research-setup/tools/remote.py wait <machine> --job <number>
-    python3 ../../.agents/skills/research-setup/tools/remote.py wait <machine> --process <number>
+    python3 ../../.agents/skills/harness/remote.py wait <machine> --job <number>
+    python3 ../../.agents/skills/harness/remote.py wait <machine> --process <number>
 
 A job is one of Slurm, with the number that sbatch printed. A process is the
 one that run --detach started. It asks the machine once a minute, and it goes
@@ -318,8 +319,16 @@ def status_in(record):
 def read_run_status(run):
     try:
         with open(os.path.join("runs", run, "run.json"), encoding="utf-8") as handle:
-            return json.load(handle).get("status", "unknown")
-    except (OSError, ValueError):
+            record = json.load(handle)
+        status = record.get("status", "unknown")
+        rng = ((record.get("extra") or {}).get("checks") or {}).get("rng") or {}
+        if status != "running":
+            if rng.get("status") == "match":
+                return status + " (RNG match)"
+            if rng.get("error"):
+                return status + " (RNG error)"
+        return status
+    except (OSError, ValueError, AttributeError):
         return "unknown"
 
 

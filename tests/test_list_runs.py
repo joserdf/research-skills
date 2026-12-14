@@ -1,4 +1,4 @@
-"""Tests for skills/research-setup/tools/list_runs.py. Standard library only, so they also run on Python 3.6."""
+"""Tests for skills/harness/list_runs.py. Standard library only, so they also run on Python 3.6."""
 
 import ast
 import json
@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "research-setup", "tools", "list_runs.py")
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness", "list_runs.py")
 
 README = (
     "# Toy\n\n## Runs\n\n<!-- runs:start -->\nold table\n<!-- runs:end -->\n\n"
@@ -71,6 +71,32 @@ class ListRunsTest(unittest.TestCase):
             "| `2026-01-02T000000Z-full` | Answer the question. | completed | `1f72e31` | 1.43 s |",
         )
         self.assertEqual(self.read_readme(), expected)
+
+    def test_old_and_new_records_share_a_table_without_reclassifying_old_runs(self):
+        self.add_run(record("2026-01-01T000000Z-old", "Before checks."))
+        new = record("2026-01-02T000000Z-new", "With checks.")
+        new["extra"] = {"checks": {"rng": {"status": "match"}}}
+        self.add_run(new)
+        self.assertEqual(self.list_runs().returncode, 0)
+        text = self.read_readme()
+        self.assertIn("RNG check |", text)
+        self.assertIn("1.43 s | — |", text)
+        self.assertIn("1.43 s | **match** |", text)
+        self.assertEqual(self.list_runs("--check").returncode, 0)
+
+    def test_null_extra_or_checks_fields_do_not_break_the_table(self):
+        for i, extra in enumerate((None, {"checks": None}, {"checks": {"rng": None}})):
+            entry = record("2026-01-01T00000{}Z-null".format(i), "Null field.")
+            entry["extra"] = extra
+            self.add_run(entry)
+        checked = record("2026-01-01T000009Z-ok", "Checked.")
+        checked["extra"] = {"checks": {"rng": {"status": "no_match"}}}
+        self.add_run(checked)
+        result = self.list_runs()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = self.read_readme()
+        self.assertEqual(text.count("1.43 s | — |"), 3)
+        self.assertIn("1.43 s | no match |", text)
 
     def test_running_failed_and_long_runs_are_shown(self):
         self.add_run(record("2026-01-01T000000Z-a", "Wait | see.", status="running", seconds=None))

@@ -3,7 +3,7 @@
 
 Call it from anywhere inside the project:
 
-    python3 .agents/skills/research-setup/tools/new_experiment.py <slug>
+    python3 .agents/skills/harness/new_experiment.py <slug>
 
 The experiment is named <today's date>-<slug>. The script makes a branch with
 that name from the commit the project folder is on, checks it out as a worktree

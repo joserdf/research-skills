@@ -31,9 +31,9 @@ project, the agent keeps four habits:
   want to find out, proposes how to test it, and writes the plan down. Nothing
   runs until you have approved the plan.
 - **It keeps a record of every run whose result you will use.** A run is one
-  execution of your code. Your project supplies a `run.json` file alongside the
-  results with the code version, command and input files. The agent uses
-  that file to update the experiment’s table of runs.
+  execution of your code. Beside its results the agent leaves a small file that
+  says which version of the code ran, with which command, and which data files
+  it read. Months later you can still trace a number back to what produced it.
 - **It writes a report when you ask for one.** The report is a short PDF for a
   human reader, which says what the experiment asked, what was done and what
   was found.
@@ -92,7 +92,7 @@ version.
     my-project/
       AGENTS.md          the rules for agents: your own, and a part that the setup writes
       README.md          what the project wants to find out
-      .agents/skills/    the four skills, with their scripts and templates
+      .agents/skills/    the four skills and their shared harness
       .claude/skills     a link to .agents/skills, which is where Claude Code looks
       experiments/       one folder for each experiment: plan, runs, figures, report
       literature/        one note for each paper that was read
@@ -134,7 +134,7 @@ you want and copy the skills again.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.1.0
     git -C /tmp/research-skills checkout --detach v0.1.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again. It replaces the marked part of `AGENTS.md`
@@ -144,8 +144,10 @@ after a restart, clone it again with the first line of the installation.
 
 ## What you need installed
 
-- git, and Python 3.6 or later. The scripts use only Python's standard library,
-  so there is nothing to install with pip.
+- git and Python 3.6 or later for the core scripts.
+- For the automatic output checks, install [uv](https://docs.astral.sh/uv/)
+  on the machine running the experiment. It supplies NumPy on demand and builds
+  a local reference index on first use.
 - For the `report` skill, a LaTeX installation with `latexmk`, and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.
@@ -158,10 +160,12 @@ after a restart, clone it again with the first line of the installation.
 
 The scripts have tests, for those who want to change them:
 
-    python3 -m unittest discover -s tests
+    uv run --with 'numpy>=1.24,<3' python -m unittest discover -s tests
 
-They need git and Python 3.8 or later, and nothing else.
+The full suite needs git and Python 3.9 or later.
 
 ## Licence
 
-The scripts and the texts are under the MIT licence, which is in `LICENSE`.
+The project uses the MIT licence in `LICENSE`. The RNG checks include
+[material adapted from rngdetect](skills/harness/rng/NOTICE) under the
+[Apache 2.0 licence](skills/harness/rng/LICENSE).

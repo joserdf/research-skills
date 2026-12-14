@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Built-in run recording with code, input and output provenance, plus
+  automatic integrity and seeded-RNG checks on recorded outputs and figures.
+
+### Changed
+
+- Shared scripts and templates moved from `skills/research-setup/tools/` to
+  `skills/harness/`. Re-run `research-setup` after updating a project, and
+  update paths in existing job scripts.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

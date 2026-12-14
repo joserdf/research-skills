@@ -3,20 +3,23 @@
 
 Call it from inside an experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/check_experiment.py
-    python3 ../../.agents/skills/research-setup/tools/check_experiment.py --plan
+    python3 ../../.agents/skills/harness/check_experiment.py
+    python3 ../../.agents/skills/harness/check_experiment.py --plan
 
 It lists every problem it finds and writes nothing. The exit code is 1 when
-there is a problem. With --plan it checks PLAN.md only.
-finish_experiment.py runs the whole check before the merge.
+there is a problem. With --plan it checks PLAN.md only, as record_run.py does
+before a run. finish_experiment.py runs the whole check before the merge.
 
 The title lines and the headings come from experiment-template/, which is
 beside this script. The plan of an abandoned experiment is not checked.
 """
 
 import argparse
+import hashlib
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -100,6 +103,128 @@ def folder_problems():
     return problems
 
 
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def run_files_in(run_dir):
+    found = set()
+    link = os.path.join(run_dir, "outputs")
+    for top in [run_dir] + ([link] if os.path.islink(link) else []):
+        for folder, _, names in os.walk(top):
+            for name in names:
+                path = os.path.join(folder, name)
+                inside = os.path.relpath(path, run_dir).replace(os.sep, "/")
+                if inside != "run.json" and os.path.isfile(path):
+                    found.add(inside)
+    return found
+
+
+def run_problems():
+    if not os.path.isdir("runs"):
+        return []
+    project_root = os.path.dirname(os.path.dirname(os.path.realpath(os.getcwd())))
+    problems = []
+    for run in sorted(os.listdir("runs")):
+        run_dir = os.path.join("runs", run)
+        record_path = os.path.join(run_dir, "run.json")
+        if not os.path.isfile(record_path):
+            continue
+        try:
+            with open(record_path, encoding="utf-8") as handle:
+                record = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or record.get("status") in ("running", "dead"):
+            continue
+        outputs = record.get("outputs")
+        if isinstance(outputs, dict):
+            has_outputs_dir = os.path.exists(os.path.join(run_dir, "outputs"))
+            for rel, meta in sorted(outputs.items()):
+                if rel.startswith("outputs/") and not has_outputs_dir:
+                    continue
+                path = os.path.join(run_dir, rel)
+                if not os.path.isfile(path):
+                    problems.append("runs/{}: recorded output '{}' is missing.".format(run, rel))
+                elif isinstance(meta, dict) and meta.get("sha256"):
+                    if sha256_of(path) != meta["sha256"]:
+                        problems.append("runs/{}: '{}' does not match the hash recorded in run.json.".format(run, rel))
+            for extra in sorted(run_files_in(run_dir) - set(outputs)):
+                problems.append("runs/{}: '{}' is not recorded in run.json.".format(run, extra))
+        inputs = record.get("inputs")
+        if isinstance(inputs, dict):
+            for name, meta in sorted(inputs.items()):
+                if not (isinstance(meta, dict) and meta.get("path") and meta.get("sha256")):
+                    continue
+                raw_path = meta["path"]
+                path = raw_path if os.path.isabs(raw_path) else os.path.join(project_root, raw_path)
+                if os.path.isfile(path) and sha256_of(path) != meta["sha256"]:
+                    problems.append(
+                        "runs/{}: input '{}' ({}) does not match the hash recorded in run.json.".format(
+                            run, name, raw_path
+                        )
+                    )
+    return problems
+
+
+def figure_rng_warnings():
+    if not os.path.isdir("figures"):
+        return []
+    files = {}
+    for name in sorted(os.listdir("figures")):
+        if not name.endswith(".csv"):
+            continue
+        path = os.path.join("figures", name)
+        if os.path.isfile(path):
+            size = os.path.getsize(path)
+            if size >= 23:
+                files[name] = {"bytes": size}
+    if not files:
+        return []
+    script = os.path.join(HERE, "output_checks.py")
+    if not os.path.isfile(script):
+        return []
+    payload = json.dumps({"folder": os.path.realpath("figures"), "outputs": files, "command": []})
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    candidates = (
+        [["uv", "run", "--offline", "--no-config", "--no-project", "--script", script],
+         ["uv", "run", "--no-config", "--no-project", "--script", script]]
+        if shutil.which("uv") else [[sys.executable, "-B", script]]
+    )
+    output = None
+    for args in candidates:
+        try:
+            result = subprocess.run(
+                args, input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env
+            )
+        except OSError:
+            continue
+        if result.returncode == 0:
+            try:
+                output = json.loads(result.stdout)
+                break
+            except ValueError:
+                continue
+    if not isinstance(output, dict):
+        return []
+    warnings = []
+    rng_files = (output.get("rng") or {}).get("files") or {}
+    for name, report in sorted(rng_files.items()):
+        matches = (report or {}).get("matches") or []
+        if matches:
+            hit = matches[0]
+            warnings.append(
+                "RNG match in figures/{}, {!r}, {} values, {} seed {}".format(
+                    name, hit["series"], hit["count"], hit["generator"], hit["seed"]
+                )
+            )
+    return warnings
+
+
 def find_problems(plan_only):
     plan = read("PLAN.md")
     readme = read("README.md")
@@ -118,7 +243,7 @@ def find_problems(plan_only):
     else:
         problems += form_problems("README.md", readme, read(os.path.join(TEMPLATE, "README.md")))
         problems += readme_problems(readme, plan, status)
-    return problems + folder_problems()
+    return problems + folder_problems() + run_problems()
 
 
 def main():
@@ -129,6 +254,9 @@ def main():
         print("check_experiment: Call this from inside an experiment folder, experiments/<name>/.", file=sys.stderr)
         return 2
     problems = find_problems(options.plan)
+    if not options.plan:
+        for warning in figure_rng_warnings():
+            print("check_experiment: warning: " + warning, file=sys.stderr)
     if not problems:
         return 0
     print("check_experiment: these do not have the agreed form:", file=sys.stderr)

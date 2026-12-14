@@ -1,6 +1,7 @@
 """Tests for skills/report/scripts/report.py. Standard library only."""
 
 import os
+import random
 import shutil
 import subprocess
 import sys
@@ -159,6 +160,20 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
             self.assertEqual(handle.read(5), b"%PDF-")
+
+    @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
+    def test_build_warns_on_figure_csv_rng_match(self):
+        rng = random.Random(42)
+        values = [rng.random() for _ in range(20)]
+        write(
+            os.path.join(self.experiment, "figures", "curve.csv"),
+            "i,y\n" + "".join("{},{}\n".format(i, v) for i, v in enumerate(values)),
+        )
+        self.write_complete_report()
+        result = self.report("build")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("warning: RNG match in figures/curve.csv", result.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(self.experiment, "report", "report.pdf")))
 
     @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
     def test_a_latex_error_is_reported(self):

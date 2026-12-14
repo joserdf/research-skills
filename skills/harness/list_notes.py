@@ -3,7 +3,7 @@
 
 Call it from anywhere in the project, by the path of this file:
 
-    python3 .agents/skills/research-setup/tools/list_notes.py
+    python3 .agents/skills/harness/list_notes.py
 
 It prints the name of each note in literature/notes/ and the first sentence of
 its Takeaway section. The list is made from the notes each time, so there is no
@@ -22,7 +22,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "literature-template", "NOTE.md")
-PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 NOTES = os.path.join(PROJECT, "literature", "notes")
 NAME = re.compile(r"[0-9]{4}(-[a-z0-9]+){2,}\.md$")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)

@@ -29,68 +29,88 @@ A change to how the question is answered is an amendment. A different question,
 including a follow-up, is a new experiment.
 
 Plan a new experiment with the `experiment` skill. It creates the experiment
-with `python3 .agents/skills/research-setup/tools/new_experiment.py <slug>`,
+with `python3 .agents/skills/harness/new_experiment.py <slug>`,
 which makes a branch and a worktree, `.worktrees/<YYYY-MM-DD>-<slug>/`, with
 the new experiment folder in it. The project folder is the folder that holds
 `.worktrees/`. Do the work of the experiment inside the worktree. Write
 `PLAN.md` and `README.md` under the headings they come with. When the user
-approves the plan, set the status to `active`. Wait for approval before running anything.
+approves the plan, set the status to `active`. Runs are refused until then.
 
 When the user agrees that an experiment is over, set the status in its
 `README.md` to `finished` or `abandoned`, commit, and run
-`python3 .agents/skills/research-setup/tools/finish_experiment.py <name>` from
+`python3 .agents/skills/harness/finish_experiment.py <name>` from
 the project folder. It merges the branch and removes the worktree.
 
 ## Runs
 
-Use the project's command for each run. Check the approved plan before
-starting, amend the plan if needed and commit the code and configuration.
-Keep small results in `runs/<id>/` with an ID like `2026-01-01T120000Z-pilot`.
-Keep large files in `outputs/<experiment>/<id>/` in the project folder and
-link `runs/<id>/outputs` to it so that they survive the worktree.
+Every execution whose results you will use must be a run. Start a run with
+`record_run.py`, from inside the experiment folder:
 
-The table of runs and the report use `runs/<id>/run.json` supplied by the
-project. Include `id`, `purpose`, `status`, `elapsed_seconds` and a `code`
-object with the full Git `commit` and a `dirty` boolean. Include the command
-and the input files so that a reader can trace the results. Use only values
-you can verify. If the project lacks this information, tell the user what is
-missing before quoting results.
+    python3 ../../.agents/skills/harness/record_run.py --label <label> --purpose "<one sentence>" -- <command>
 
-After a run, update the table in `README.md` with
-`python3 ../../.agents/skills/research-setup/tools/list_runs.py`.
-Name the result file behind every number quoted in `README.md`.
+The command must contain the literal text `{run_dir}` where it takes its output
+folder, for example `python3 train.py --out {run_dir}`. The script replaces it
+with a new folder `runs/<UTC timestamp>-<label>/`, writes `run.json` there, and
+refuses to start while anything is uncommitted.
+
+- Write large files to `{run_dir}/outputs/`, which exists when the command
+  starts, and small result files beside it. Git ignores `outputs/`. It is a
+  link to `outputs/<experiment>/<run>/` in the project folder, so the files
+  outlive the worktree.
+- A command reads a large file of an earlier run under `runs/<run>/outputs/`,
+  or under `../<experiment>/runs/<run>/outputs/` for another experiment. Name
+  each file that the command reads with `--input <name>=<path>`.
+- A number quoted in `README.md` comes from a result file in a run folder, and
+  the text names that file.
+- Keep the values behind measurements in the run folder in their original
+  order. The recorder checks all output files, including simulations.
+  Read `extra.checks.rng` in `run.json`. Tell the user about matches and
+  gaps that affect a result. Never remove or reorder values to clear a warning.
+- After a run, update the table of runs in `README.md` with
+  `python3 ../../.agents/skills/harness/list_runs.py`. Do not edit
+  the table by hand.
+- An execution that does not go through the script is a try, not a run. Do not
+  quote its results.
+- When the plan does not describe a run, amend the plan before starting it.
+- The files that define the environment of the command, such as a lock file or
+  the definition of a container, are committed. Name a file that is too large
+  to commit, such as a container image, with `--input <name>=<path>`, which
+  records its size and hash.
 
 ## Runs on other machines
 
 A machine is a git remote of this clone, and `git remote -v` lists the ones
 that are set up. Set a machine up once, from the project folder:
 
-    python3 .agents/skills/research-setup/tools/remote.py add <machine> <user>@<host>:<folder>
+    python3 .agents/skills/harness/remote.py add <machine> <user>@<host>:<folder>
 
 To run there, put `remote.py run <machine> --` in front of the command, from
 inside the experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/remote.py run <machine> -- <command>
+    python3 ../../.agents/skills/harness/remote.py run <machine> -- python3 ../../.agents/skills/harness/record_run.py --label <label> --purpose "<one sentence>" -- <command>
 
 - On a machine without a job scheduler, add `--detach` to a command that takes
   long, so that it goes on after the connection closes.
 - On a cluster, the command is the submission, such as `sbatch job.sbatch`. The
-  job script is a file of the experiment, and it runs the project command.
+  job script is a file of the experiment, and it calls `record_run.py` as above.
 - Where the nodes that run jobs have no internet, build the environment on the
   login node before the submission, with `remote.py run <machine> -- <command>`.
+  Prepare the checker's dependencies and index there too, using
+  `uv run --no-config --no-project --script ../../.agents/skills/harness/output_checks.py --prepare`
+  with the same `XDG_CACHE_HOME` and `UV_CACHE_DIR` as the job.
 - To learn when a run is over, start `wait` as a background command and go on
   with other work. It takes the number that `sbatch` or `run --detach` printed:
 
-      python3 ../../.agents/skills/research-setup/tools/remote.py wait <machine> --job <number>
-      python3 ../../.agents/skills/research-setup/tools/remote.py wait <machine> --process <number>
+      python3 ../../.agents/skills/harness/remote.py wait <machine> --job <number>
+      python3 ../../.agents/skills/harness/remote.py wait <machine> --process <number>
 
   When the job or the process is over, it brings the run folders back and
   prints one line for each run.
 - When the user asked for a message at the end of a run, put the command that
   sends it after `wait` on the same line, and send what `wait` printed.
 - A run that is still `running` after `wait` ended was killed outright. Mark it
-  with `python3 ../../.agents/skills/research-setup/tools/mark_dead.py <run>`.
-- `python3 ../../.agents/skills/research-setup/tools/remote.py fetch <machine>`
+  with `python3 ../../.agents/skills/harness/mark_dead.py <run>`.
+- `python3 ../../.agents/skills/harness/remote.py fetch <machine>`
   brings the run folders back at any other time. After either, update the table
   of runs and commit. The `outputs/` folders stay on the machine, so a run that
   reads one of them runs there too.
@@ -103,7 +123,7 @@ What the project knows about a paper is a note,
 skill from a reading of the whole paper. The papers themselves are in
 `literature/sources/`, which git ignores.
 
-- `python3 .agents/skills/research-setup/tools/list_notes.py` prints one line
+- `python3 .agents/skills/harness/list_notes.py` prints one line
   for each note. Start from that list when a task touches the literature, and
   read the notes that bear on it.
 - Literature is kept in the project folder. Read and write it there, also while
@@ -114,7 +134,7 @@ skill from a reading of the whole paper. The papers themselves are in
 A direction is a line of research that several experiments and papers belong
 to. Each has one file, `directions/<slug>.md`, which says where the direction
 stands, under the headings of
-`.agents/skills/research-setup/tools/directions-template/DIRECTION.md`.
+`.agents/skills/harness/directions-template/DIRECTION.md`.
 
 - Write or update a direction file when the user asks for it.
 - It holds the current state. Rewrite the text under a heading when the state

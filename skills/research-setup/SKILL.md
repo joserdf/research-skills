@@ -14,7 +14,7 @@ Work in the project folder, which is the one that holds `.agents/`.
 
 ## Steps
 
-1. Run `python3 .agents/skills/research-setup/tools/setup_project.py`. It makes
+1. Run `python3 .agents/skills/harness/setup_project.py`. It makes
    the git repository if there is none, writes the rules for agents into
    `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
    lacks, and makes `.claude/skills` a link to `.agents/skills`. It prints one
