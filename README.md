@@ -10,6 +10,9 @@ The skills include a small harness of templates and Python scripts that
 standardises the research workflow and automatically checks for completeness,
 consistency and traceability throughout an experiment.
 
+> [!TIP]
+> [Wondering if this is a good fit for your work?](https://chatgpt.com/share/6b204b1b-a2a4-83e9-b237-493f0b0dabd3)
+
 <p align="center">
   <img src="docs/workflow.svg" width="780" alt="The workflow. You describe an idea, approve the plan, ask for runs, judge the results, ask for the report and agree that the experiment is over. The agent writes the plan, records every run on your computer, on a workstation or on a Slurm cluster, writes the report as a PDF and merges the experiment. The plan, the run records and the report are kept in the project.">
 </p>
