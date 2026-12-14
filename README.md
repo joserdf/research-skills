@@ -106,7 +106,7 @@ The last four folders appear when they are first used.
 Open a terminal in the folder of your project. The folder may be empty, or it
 may already hold work. These four lines copy the skills into it:
 
-    git clone --depth 1 --branch v0.1.0 https://github.com/mpds/research-skills /tmp/research-skills
+    git clone --depth 1 --branch v0.2.0 https://github.com/mpds/research-skills /tmp/research-skills
     mkdir -p .agents/skills .claude
     cp -R /tmp/research-skills/skills/* .agents/skills/
     ln -s ../.agents/skills .claude/skills
@@ -129,11 +129,11 @@ before.
 
 ### Updating a project
 
-To update, replace `v0.1.0` in the following commands with the release tag
+To update, replace `v0.2.0` in the following commands with the release tag
 you want and copy the skills again.
 
-    git -C /tmp/research-skills fetch --depth 1 origin tag v0.1.0
-    git -C /tmp/research-skills checkout --detach v0.1.0
+    git -C /tmp/research-skills fetch --depth 1 origin tag v0.2.0
+    git -C /tmp/research-skills checkout --detach v0.2.0
     rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 

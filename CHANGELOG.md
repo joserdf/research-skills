@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
 - Built-in run recording with code, input and output provenance, plus
@@ -28,5 +30,6 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `report` turns experiment results into a PDF with figures and tables.
 - `ingest` reads a paper in full and saves a structured literature note.
 
-[Unreleased]: https://github.com/mpds/research-skills/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/mpds/research-skills/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mpds/research-skills/releases/tag/v0.2.0
 [0.1.0]: https://github.com/mpds/research-skills/releases/tag/v0.1.0
