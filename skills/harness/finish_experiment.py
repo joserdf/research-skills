@@ -3,7 +3,7 @@
 
 Call it from the project folder:
 
-    python3 .agents/skills/research-setup/tools/finish_experiment.py <name>
+    python3 .agents/skills/harness/finish_experiment.py <name>
 
 <name> is the name of the experiment's folder, which is also the name of its
 branch and of its worktree in .worktrees/. The script merges the branch into
@@ -34,7 +34,8 @@ import sys
 STATUS = re.compile(r"^\*\*Status:\*\* `(\w+)`", flags=re.MULTILINE)
 VERBS = {"finished": "Finish", "abandoned": "Abandon"}
 WORKTREES = ".worktrees"
-LEFTOVERS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "gitignore")
+SKILLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEFTOVERS = os.path.join(SKILLS, "research-setup", "assets", "gitignore")
 SHOWN = 20
 
 

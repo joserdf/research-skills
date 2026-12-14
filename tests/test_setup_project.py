@@ -1,4 +1,4 @@
-"""Tests for skills/research-setup/tools/setup_project.py. Standard library only, so they also run on Python 3.6."""
+"""Tests for skills/harness/setup_project.py. Standard library only, so they also run on Python 3.6."""
 
 import ast
 import datetime
@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills")
-PLACE = ".agents/skills/research-setup/tools"
+PLACE = ".agents/skills/harness"
 START = "<!-- research-skills: start -->"
 END = "<!-- research-skills: end -->"
 IDENTITY = {
@@ -116,7 +116,7 @@ class SetupProjectTest(unittest.TestCase):
     def test_it_can_be_called_from_any_folder_and_through_the_link(self):
         self.setup_project()
         os.remove(self.agents)
-        through_link = os.path.join(self.link, "research-setup", "tools", "setup_project.py")
+        through_link = os.path.join(self.link, "harness", "setup_project.py")
         result = self.setup_project(script=through_link, folder=os.path.dirname(self.project))
         self.assert_set_up(result)
         self.assertEqual(read(self.agents), "# Instructions for agents\n\n" + BLOCK + "\n")
@@ -213,7 +213,7 @@ class SetupProjectTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.project, ".git")))
 
     def test_it_refuses_the_copy_that_is_not_inside_a_project(self):
-        script = os.path.join(SKILLS, "research-setup", "tools", "setup_project.py")
+        script = os.path.join(SKILLS, "harness", "setup_project.py")
         self.assert_refused(self.setup_project(script=script), "Copy the skills into .agents/skills/ of the project")
 
     def test_it_refuses_in_a_worktree(self):
@@ -229,7 +229,7 @@ class SetupProjectTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.project, ".git")))
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(os.path.join(SKILLS, "research-setup", "tools", "setup_project.py")) as handle:
+        with open(os.path.join(SKILLS, "harness", "setup_project.py")) as handle:
             ast.parse(handle.read(), feature_version=(3, 6))
 
 

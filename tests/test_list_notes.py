@@ -1,4 +1,4 @@
-"""Tests for skills/research-setup/tools/list_notes.py. Standard library only, so they also run on Python 3.6."""
+"""Tests for skills/harness/list_notes.py. Standard library only, so they also run on Python 3.6."""
 
 import ast
 import os
@@ -9,8 +9,8 @@ import sys
 import tempfile
 import unittest
 
-TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "research-setup", "tools")
-PLACE = ".agents/skills/research-setup/tools"
+TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
+PLACE = ".agents/skills/harness"
 SCRIPT = os.path.join(TOOLS, "list_notes.py")
 HEADINGS = "Reference; Takeaway; Method; Evidence; Limits; Use in this project; Open questions"
 

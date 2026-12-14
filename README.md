@@ -92,7 +92,7 @@ version.
     my-project/
       AGENTS.md          the rules for agents: your own, and a part that the setup writes
       README.md          what the project wants to find out
-      .agents/skills/    the four skills, with their scripts and templates
+      .agents/skills/    the four skills and their shared harness
       .claude/skills     a link to .agents/skills, which is where Claude Code looks
       experiments/       one folder for each experiment: plan, runs, figures, report
       literature/        one note for each paper that was read
@@ -137,6 +137,7 @@ you want and copy the skills again.
     rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
+The copy includes `harness/`, which holds the shared scripts and templates.
 Then call `research-setup` again. It replaces the marked part of `AGENTS.md`
 and tells you what changed in the rules. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is

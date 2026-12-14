@@ -4,7 +4,7 @@
 Copy the skills into .agents/skills/ of the project first. Then call the copy
 of this script that is there:
 
-    python3 .agents/skills/research-setup/tools/setup_project.py
+    python3 .agents/skills/harness/setup_project.py
 
 The project is the folder that holds .agents/. The script does four things:
 
@@ -32,9 +32,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-PLACE = os.path.join(".agents", "skills", "research-setup", "tools")
-PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
-ASSETS = os.path.join(os.path.dirname(HERE), "assets")
+PLACE = os.path.join(".agents", "skills", "harness")
+PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+ASSETS = os.path.join(os.path.dirname(HERE), "research-setup", "assets")
 START = "<!-- research-skills: start -->"
 END = "<!-- research-skills: end -->"
 TITLE = "# Instructions for agents"

@@ -3,8 +3,8 @@
 
 Call it from inside an experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/check_experiment.py
-    python3 ../../.agents/skills/research-setup/tools/check_experiment.py --plan
+    python3 ../../.agents/skills/harness/check_experiment.py
+    python3 ../../.agents/skills/harness/check_experiment.py --plan
 
 It lists every problem it finds and writes nothing. The exit code is 1 when
 there is a problem. With --plan it checks PLAN.md only, as record_run.py does

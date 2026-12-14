@@ -29,7 +29,7 @@ A change to how the question is answered is an amendment. A different question,
 including a follow-up, is a new experiment.
 
 Plan a new experiment with the `experiment` skill. It creates the experiment
-with `python3 .agents/skills/research-setup/tools/new_experiment.py <slug>`,
+with `python3 .agents/skills/harness/new_experiment.py <slug>`,
 which makes a branch and a worktree, `.worktrees/<YYYY-MM-DD>-<slug>/`, with
 the new experiment folder in it. The project folder is the folder that holds
 `.worktrees/`. Do the work of the experiment inside the worktree. Write
@@ -38,7 +38,7 @@ approves the plan, set the status to `active`. Runs are refused until then.
 
 When the user agrees that an experiment is over, set the status in its
 `README.md` to `finished` or `abandoned`, commit, and run
-`python3 .agents/skills/research-setup/tools/finish_experiment.py <name>` from
+`python3 .agents/skills/harness/finish_experiment.py <name>` from
 the project folder. It merges the branch and removes the worktree.
 
 ## Runs
@@ -46,7 +46,7 @@ the project folder. It merges the branch and removes the worktree.
 Every execution whose results you will use must be a run. Start a run with
 `record_run.py`, from inside the experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/record_run.py --label <label> --purpose "<one sentence>" -- <command>
+    python3 ../../.agents/skills/harness/record_run.py --label <label> --purpose "<one sentence>" -- <command>
 
 The command must contain the literal text `{run_dir}` where it takes its output
 folder, for example `python3 train.py --out {run_dir}`. The script replaces it
@@ -63,7 +63,7 @@ refuses to start while anything is uncommitted.
 - A number quoted in `README.md` comes from a result file in a run folder, and
   the text names that file.
 - After a run, update the table of runs in `README.md` with
-  `python3 ../../.agents/skills/research-setup/tools/list_runs.py`. Do not edit
+  `python3 ../../.agents/skills/harness/list_runs.py`. Do not edit
   the table by hand.
 - An execution that does not go through the script is a try, not a run. Do not
   quote its results.
@@ -78,12 +78,12 @@ refuses to start while anything is uncommitted.
 A machine is a git remote of this clone, and `git remote -v` lists the ones
 that are set up. Set a machine up once, from the project folder:
 
-    python3 .agents/skills/research-setup/tools/remote.py add <machine> <user>@<host>:<folder>
+    python3 .agents/skills/harness/remote.py add <machine> <user>@<host>:<folder>
 
 To run there, put `remote.py run <machine> --` in front of the command, from
 inside the experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/remote.py run <machine> -- python3 ../../.agents/skills/research-setup/tools/record_run.py --label <label> --purpose "<one sentence>" -- <command>
+    python3 ../../.agents/skills/harness/remote.py run <machine> -- python3 ../../.agents/skills/harness/record_run.py --label <label> --purpose "<one sentence>" -- <command>
 
 - On a machine without a job scheduler, add `--detach` to a command that takes
   long, so that it goes on after the connection closes.
@@ -94,16 +94,16 @@ inside the experiment folder:
 - To learn when a run is over, start `wait` as a background command and go on
   with other work. It takes the number that `sbatch` or `run --detach` printed:
 
-      python3 ../../.agents/skills/research-setup/tools/remote.py wait <machine> --job <number>
-      python3 ../../.agents/skills/research-setup/tools/remote.py wait <machine> --process <number>
+      python3 ../../.agents/skills/harness/remote.py wait <machine> --job <number>
+      python3 ../../.agents/skills/harness/remote.py wait <machine> --process <number>
 
   When the job or the process is over, it brings the run folders back and
   prints one line for each run.
 - When the user asked for a message at the end of a run, put the command that
   sends it after `wait` on the same line, and send what `wait` printed.
 - A run that is still `running` after `wait` ended was killed outright. Mark it
-  with `python3 ../../.agents/skills/research-setup/tools/mark_dead.py <run>`.
-- `python3 ../../.agents/skills/research-setup/tools/remote.py fetch <machine>`
+  with `python3 ../../.agents/skills/harness/mark_dead.py <run>`.
+- `python3 ../../.agents/skills/harness/remote.py fetch <machine>`
   brings the run folders back at any other time. After either, update the table
   of runs and commit. The `outputs/` folders stay on the machine, so a run that
   reads one of them runs there too.
@@ -116,7 +116,7 @@ What the project knows about a paper is a note,
 skill from a reading of the whole paper. The papers themselves are in
 `literature/sources/`, which git ignores.
 
-- `python3 .agents/skills/research-setup/tools/list_notes.py` prints one line
+- `python3 .agents/skills/harness/list_notes.py` prints one line
   for each note. Start from that list when a task touches the literature, and
   read the notes that bear on it.
 - Literature is kept in the project folder. Read and write it there, also while
@@ -127,7 +127,7 @@ skill from a reading of the whole paper. The papers themselves are in
 A direction is a line of research that several experiments and papers belong
 to. Each has one file, `directions/<slug>.md`, which says where the direction
 stands, under the headings of
-`.agents/skills/research-setup/tools/directions-template/DIRECTION.md`.
+`.agents/skills/harness/directions-template/DIRECTION.md`.
 
 - Write or update a direction file when the user asks for it.
 - It holds the current state. Rewrite the text under a heading when the state

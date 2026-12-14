@@ -1,4 +1,4 @@
-"""Tests for skills/research-setup/tools/remote.py. Standard library only, so they also run on Python 3.6.
+"""Tests for skills/harness/remote.py. Standard library only, so they also run on Python 3.6.
 
 The machine is a folder on this one, so no test opens a connection.
 """
@@ -17,8 +17,8 @@ import time
 import unittest
 from unittest import mock
 
-TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "research-setup", "tools")
-PLACE = ".agents/skills/research-setup/tools"
+TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
+PLACE = ".agents/skills/harness"
 SCRIPT = os.path.join(TOOLS, "remote.py")
 IDENTITY = {
     "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.org",
