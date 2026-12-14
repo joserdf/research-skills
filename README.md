@@ -31,9 +31,9 @@ project, the agent keeps four habits:
   want to find out, proposes how to test it, and writes the plan down. Nothing
   runs until you have approved the plan.
 - **It keeps a record of every run whose result you will use.** A run is one
-  execution of your code. Your project supplies a `run.json` file alongside the
-  results with the code version, command and input files. The agent uses
-  that file to update the experiment’s table of runs.
+  execution of your code. Beside its results the agent leaves a small file that
+  says which version of the code ran, with which command, and which data files
+  it read. Months later you can still trace a number back to what produced it.
 - **It writes a report when you ask for one.** The report is a short PDF for a
   human reader, which says what the experiment asked, what was done and what
   was found.

@@ -2,7 +2,6 @@
 
 import ast
 import datetime
-import json
 import os
 import re
 import subprocess
@@ -98,20 +97,24 @@ class NewExperimentTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD~1", folder=other), self.git("rev-parse", "HEAD"))
         self.assertFalse(os.path.exists(os.path.join(other, "extra.txt")))
 
-    def test_the_new_experiment_accepts_a_plan_and_lists_existing_results(self):
+    def test_the_new_experiment_takes_a_run_once_its_plan_is_written_and_lists_it(self):
         self.new_experiment()
         experiment = os.path.join(self.worktree, "experiments", self.name)
-        check = [sys.executable, os.path.join(TOOLS, "check_experiment.py"), "--plan"]
-        self.assertEqual(self.run_in(experiment, check).returncode, 1)
+        record = [sys.executable, os.path.join(TOOLS, "record_run.py"), "--label", "pilot", "--purpose", "Try it."]
+        record += ["--", sys.executable, "-c", "print('ok')", "{run_dir}"]
+        refused = self.run_in(experiment, record)
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("The plan is not ready for a run", refused.stderr)
         write(os.path.join(experiment, "PLAN.md"), filled("PLAN.md"))
+        write(os.path.join(experiment, "README.md"), filled("README.md"))
+        self.git("commit", "-q", "-am", "Write the plan", folder=self.worktree)
+        refused = self.run_in(experiment, record)
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("A run needs the status active", refused.stderr)
         write(os.path.join(experiment, "README.md"), filled("README.md").replace("`planned`", "`active`"))
-        self.assertEqual(self.run_in(experiment, check).returncode, 0)
         self.git("commit", "-q", "-am", "Approve the plan", folder=self.worktree)
-        name = "2026-01-01T000000Z-pilot"
-        os.makedirs(os.path.join(experiment, "runs", name))
-        run = {"id": name, "purpose": "Try it.", "status": "completed", "elapsed_seconds": 1,
-               "code": {"commit": self.git("rev-parse", "HEAD", folder=self.worktree), "dirty": False}}
-        write(os.path.join(experiment, "runs", name, "run.json"), json.dumps(run))
+        result = self.run_in(experiment, record)
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.run_in(experiment, [sys.executable, os.path.join(TOOLS, "list_runs.py")]).returncode, 0)
         with open(os.path.join(experiment, "README.md")) as handle:
             self.assertIn("-pilot` | Try it. | completed |", handle.read())

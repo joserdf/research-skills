@@ -169,7 +169,7 @@ class SetupProjectTest(unittest.TestCase):
         self.assertEqual(created.returncode, 0, created.stderr)
         worktree = os.path.join(self.project, ".worktrees", datetime.date.today().isoformat() + "-toy")
         self.assertEqual(created.stdout.strip(), worktree)
-        self.assertTrue(os.path.isfile(os.path.join(worktree, PLACE, "new_experiment.py")))
+        self.assertTrue(os.path.isfile(os.path.join(worktree, PLACE, "record_run.py")))
         self.assertTrue(os.path.isfile(os.path.join(worktree, ".claude", "skills", "report", "SKILL.md")))
         self.assertEqual(read(os.path.join(worktree, "AGENTS.md")), read(self.agents))
 

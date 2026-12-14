@@ -25,27 +25,11 @@ IDENTITY = {
     "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.org",
 }
 IGNORED = ".worktrees/\n/outputs/\nexperiments/*/runs/*/outputs\nexperiments/*/report/build/\n"
-WRITE_RESULTS = r"""
-import json
-import sys
-from pathlib import Path
-
-name, commit = sys.argv[1:]
-folder = Path("runs") / name
-outputs = Path.cwd().parents[3] / "outputs" / Path.cwd().name / name
-outputs.mkdir(parents=True)
-for source in outputs.parent.iterdir():
-    target = Path("runs") / source.name
-    target.mkdir(parents=True, exist_ok=True)
-    if not (target / "outputs").exists():
-        (target / "outputs").symlink_to(source)
-(folder / "summary.json").write_text("{}\n")
-(outputs / "table.csv").write_text("a,b\n1,2\n")
-run = {"id": name, "purpose": "Answer.", "status": "completed", "elapsed_seconds": 1,
-       "code": {"commit": commit, "dirty": False}, "cwd": "experiments/" + Path.cwd().name}
-(folder / "run.json").write_text(json.dumps(run))
-print("results ready")
-"""
+WRITE_RESULTS = (
+    "import os, sys\n"
+    "open(os.path.join(sys.argv[1], 'summary.json'), 'w').write('{}\\n')\n"
+    "open(os.path.join(sys.argv[1], 'outputs', 'table.csv'), 'w').write('a,b\\n1,2\\n')\n"
+)
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, TOOLS)
@@ -122,9 +106,8 @@ class RemoteTest(unittest.TestCase):
         self.assertEqual(added.returncode, 0, added.stderr)
 
     def record(self, label, *options):
-        commit = self.git("rev-parse", "HEAD", folder=self.worktree)
-        command = [sys.executable, "results.py", "2026-01-01T000000Z-" + label, commit]
-        return self.remote("run", "machine", *options, "--", *command)
+        command = [sys.executable, "../../" + PLACE + "/record_run.py", "--label", label, "--purpose", "Answer."]
+        return self.remote("run", "machine", *(list(options) + ["--"] + command + ["--", sys.executable, "results.py", "{run_dir}"]))
 
     def checkouts(self):
         folder = os.path.join(self.machine, "checkouts")
@@ -245,13 +228,19 @@ class RemoteTest(unittest.TestCase):
             self.assertIn("results.py", result.stderr)
         self.assertEqual(len(os.listdir(self.runs_on_the_machine(commit))), 1)
 
-    def test_a_command_can_run_without_git_on_its_path(self):
+    def test_a_run_where_git_is_not_installed_takes_the_commit_from_the_checkout(self):
         self.add_the_machine()
+        commit = self.git("rev-parse", "HEAD", folder=self.worktree)
         empty = os.path.join(os.path.dirname(self.project), "empty")
         os.makedirs(empty)
-        result = self.remote("run", "machine", "--", "env", "PATH=" + empty, sys.executable, "-c", "print('ok')")
+        record = [sys.executable, "../../" + PLACE + "/record_run.py", "--label", "full", "--purpose", "Answer."]
+        command = ["env", "PATH=" + empty] + record + ["--", sys.executable, "results.py", "{run_dir}"]
+        result = self.remote("run", "machine", "--", *command)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), "ok")
+        (run,) = os.listdir(self.runs_on_the_machine(commit[:12]))
+        record = json.loads(read(os.path.join(self.runs_on_the_machine(commit[:12]), run, "run.json")))
+        self.assertEqual(record["status"], "completed")
+        self.assertEqual(record["code"], {"commit": commit, "dirty": None})
 
     def test_run_refuses_a_machine_that_was_not_added(self):
         self.assert_refused(self.record("full"), "There is no machine named machine")
@@ -302,9 +291,9 @@ class RemoteTest(unittest.TestCase):
         log = result.stderr.strip().splitlines()[-1]
         self.assertEqual(os.path.dirname(log), os.path.join(self.machine, "logs"))
         deadline = time.time() + 30
-        while time.time() < deadline and "results ready" not in (read(log) if os.path.isfile(log) else ""):
+        while time.time() < deadline and "completed after" not in (read(log) if os.path.isfile(log) else ""):
             time.sleep(0.1)
-        self.assertIn("results ready", read(log))
+        self.assertIn("completed after", read(log))
         (run,) = os.listdir(self.runs_on_the_machine(commit))
         record = json.loads(read(os.path.join(self.runs_on_the_machine(commit), run, "run.json")))
         self.assertEqual(record["status"], "completed")

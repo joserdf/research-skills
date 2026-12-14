@@ -16,10 +16,11 @@ Run a command there, from inside the experiment folder:
 
 It pushes the branch, makes the checkout of the commit this folder is on, and
 runs the command inside the same experiment folder of that checkout. The
-command can be a project script or a job submission such as sbatch. With
---detach the command keeps running after the connection closes, and its output
-goes to a file in logs/ on the machine. It refuses while anything outside run
-folders is uncommitted here, when the plan is incomplete or inactive,
+command is what would be run here: a call of record_run.py, or sbatch with a
+job script that calls record_run.py. With --detach the command keeps running
+after the connection closes, and its output goes to a file in logs/ on the
+machine. It refuses while anything outside run folders is uncommitted here,
+while record_run.py would refuse a run here because of the plan or the status,
 and when the checkout holds a file that is new or changed.
 
 Bring back the run folders that were made there:
