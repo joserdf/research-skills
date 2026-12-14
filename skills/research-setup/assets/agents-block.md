@@ -96,8 +96,8 @@ inside the experiment folder:
 - Where the nodes that run jobs have no internet, build the environment on the
   login node before the submission, with `remote.py run <machine> -- <command>`.
   Prepare the checker's dependencies and index there too, using
-  `uv run ../../.agents/skills/harness/output_checks.py --prepare` with the
-  same cache directory as the job.
+  `uv run --no-config --no-project --script ../../.agents/skills/harness/output_checks.py --prepare`
+  with the same `XDG_CACHE_HOME` and `UV_CACHE_DIR` as the job.
 - To learn when a run is over, start `wait` as a background command and go on
   with other work. It takes the number that `sbatch` or `run --detach` printed:
 

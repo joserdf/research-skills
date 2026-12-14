@@ -225,6 +225,39 @@ class RecordRunTest(unittest.TestCase):
         hit, = check["files"]["outputs/control.dat"]["matches"]
         self.assertEqual((hit["seed"], hit["count"], hit["series"]), (971, 32, "column 2 (simulated)"))
 
+    def test_uv_tries_offline_first_and_persists_completed_record_before_checks(self):
+        commands = tempfile.TemporaryDirectory()
+        self.addCleanup(commands.cleanup)
+        fake_bin = commands.name
+        log = os.path.join(fake_bin, "seen.json")
+        uv = os.path.join(fake_bin, "uv")
+        write(
+            uv,
+            "#!{}\n"
+            "import json, os, sys\n"
+            "payload = json.load(sys.stdin)\n"
+            "with open(os.path.join(payload['folder'], 'run.json')) as f:\n"
+            "    record = json.load(f)\n"
+            "with open({!r}, 'w') as f:\n"
+            "    json.dump({{'args': sys.argv[1:], 'status_before_check': record['status']}}, f)\n"
+            "if '--offline' not in sys.argv:\n"
+            "    sys.exit(9)\n"
+            "print(json.dumps({{'rng': {{'status': 'no_match', 'search': {{}}, 'files': {{}}}}}}))\n".format(
+                sys.executable, log
+            ),
+        )
+        os.chmod(uv, 0o755)
+        result = self.record(
+            "--label", "pilot", "--purpose", "Offline first.", "--",
+            sys.executable, "-c", WRITE_RESULTS, "{run_dir}", "0",
+            env={"PATH": fake_bin + os.pathsep + os.environ["PATH"]},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(log) as handle:
+            seen = json.load(handle)
+        self.assertIn("--offline", seen["args"])
+        self.assertEqual(seen["status_before_check"], "completed")
+
     def test_a_checker_failure_cannot_change_a_completed_command(self):
         commands = tempfile.TemporaryDirectory()
         self.addCleanup(commands.cleanup)

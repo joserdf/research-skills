@@ -239,14 +239,18 @@ def run_command(command):
         if number == signal.SIGTERM and child and child[0].poll() is None:
             child[0].terminate()
 
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    previous_int = signal.signal(signal.SIGINT, on_signal)
+    previous_term = signal.signal(signal.SIGTERM, on_signal)
     try:
-        child.append(subprocess.Popen(command))
-    except OSError as error:
-        print("record_run: the command could not be started: {}".format(error), file=sys.stderr)
-        return 127, "failed"
-    exit_code = child[0].wait()
+        try:
+            child.append(subprocess.Popen(command))
+        except OSError as error:
+            print("record_run: the command could not be started: {}".format(error), file=sys.stderr)
+            return 127, "failed"
+        exit_code = child[0].wait()
+    finally:
+        signal.signal(signal.SIGINT, previous_int)
+        signal.signal(signal.SIGTERM, previous_term)
     if exit_code == 0:
         return exit_code, "completed"
     return exit_code, "cancelled" if signals_received else "failed"
@@ -257,12 +261,22 @@ def check_outputs(folder, outputs, command):
     if not outputs:
         return {"rng": {"status": "unchecked", "files": {}, "search": {}}}
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_checks.py")
-    args = [sys.executable, "-B", script]
-    if shutil.which("uv"):
-        args = ["uv", "run", "--no-config", "--no-project", "--script", script]
     payload = json.dumps(dict(folder=folder, outputs=outputs, command=command))
-    result = subprocess.run(args, input=payload, stdout=subprocess.PIPE, universal_newlines=True,
-                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    if shutil.which("uv"):
+        base = ["uv", "run", "--no-config", "--no-project", "--script", script]
+        result = subprocess.run(
+            base[:2] + ["--offline"] + base[2:],
+            input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env,
+        )
+        if result.returncode == 0:
+            if result.stderr:
+                sys.stderr.write(result.stderr)
+            return json.loads(result.stdout)
+        args = base
+    else:
+        args = [sys.executable, "-B", script]
+    result = subprocess.run(args, input=payload, stdout=subprocess.PIPE, universal_newlines=True, env=env)
     if result.returncode != 0:
         raise RuntimeError("checker exited with code {} (requires uv or NumPy >= 1.24)".format(result.returncode))
     return json.loads(result.stdout)
@@ -345,6 +359,7 @@ def record_run(options, command):
         exit_code=exit_code,
         outputs=describe_outputs(run_folder),
     )
+    write_record(run_folder, record)
     try:
         checks = check_outputs(run_folder, record["outputs"], command)
     except Exception as error:

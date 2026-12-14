@@ -23,9 +23,13 @@ from rng.index import COMMON, DRAWS, Index, NAMES, SEEDS, VERSION
 
 NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 MAX_SERIES = 4096
+MAX_ADVANCED_SERIES = 64
+MAX_EXTRA_SEEDS = 64
 MAX_JSON = 16 << 20
 MAX_LINE = 4 << 20
 MAX_MEMBER = 64 << 20
+MAX_ARRAY_VALUES = 1 << 20
+SHORT_GAP = "fewer than {} finite numbers".format(match.MINIMUM)
 
 
 def command_seeds(command):
@@ -42,16 +46,30 @@ def command_seeds(command):
 
 def experiment_seeds(folder):
     """Past runs can expand the search. They cannot narrow it."""
-    for path in Path(folder).parent.glob('*/run.json'):
+    seen = set(COMMON)
+    added = 0
+    for path in sorted(Path(folder).parent.glob('*/run.json'), reverse=True):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
-            yield from command_seeds(shlex.split(record.get('command', '')))
-            rng = record.get('extra', {}).get('checks', {}).get('rng', {})
-            for report in rng.get('files', {}).values():
-                for hit in report.get('matches', []):
-                    seed = hit.get("seed")
+            if not isinstance(record, dict):
+                continue
+            seeds = []
+            command = record.get('command') or ''
+            if isinstance(command, str):
+                seeds.extend(command_seeds(shlex.split(command)))
+            rng = ((record.get('extra') or {}).get('checks') or {}).get('rng') or {}
+            for report in (rng.get('files') or {}).values():
+                for hit in (report or {}).get('matches') or ():
+                    seed = (hit or {}).get("seed")
                     if type(seed) is int and 0 <= seed < 2**32:
-                        yield seed
+                        seeds.append(seed)
+            for seed in seeds:
+                if seed not in seen:
+                    seen.add(seed)
+                    added += 1
+                    yield seed
+                    if added >= MAX_EXTRA_SEEDS:
+                        return
         except (OSError, ValueError, TypeError, AttributeError):
             continue
 
@@ -129,6 +147,24 @@ class FileScan:
             del column[:advance]
         column.append(value)
 
+    def extend(self, name, column, values):
+        """Vectorised equivalent of repeated append() for a 1-D finite float64 array."""
+        pos = 0
+        total = len(values)
+        advance = DRAWS - match.MINIMUM + 1
+        while pos < total:
+            space = DRAWS - len(column)
+            if space == 0:
+                if name != "file order" or len(self.columns) > 1:
+                    self.standard(name, column)
+                self.gaps.add("series longer than reference stream, ordered checks continue in overlapping blocks")
+                self.starts[name] = self.starts.get(name, 0) + advance
+                del column[:advance]
+                space = DRAWS - len(column)
+            take = min(space, total - pos)
+            column.frombytes(np.ascontiguousarray(values[pos:pos + take], dtype="=f8").tobytes())
+            pos += take
+
     def standard(self, name, values):
         y = np.asarray(values)
         self.search.sequences += 1
@@ -154,7 +190,7 @@ class FileScan:
             if self.standard(name, column) and name not in self.starts:
                 series[name] = np.asarray(column)
         if self.total < match.MINIMUM and not self.gaps:
-            self.gaps.add("fewer than {} finite numbers".format(match.MINIMUM))
+            self.gaps.add(SHORT_GAP)
         self.series = series
         self.columns.clear()
         self.flat = None
@@ -163,8 +199,15 @@ class FileScan:
         """Escalate unexplained series and test adjacent fields as paired observations."""
         ordered = {h["series"] for h in self.matches if h["count"] == len(self.series.get(h["series"], ()))}
         known = ordered.copy()
+        fields = [name for name in self.series if name != "file order"]
+        if len(fields) > MAX_ADVANCED_SERIES:
+            fields = fields[:MAX_ADVANCED_SERIES]
+            self.gaps.add("too many series for extended checks, remaining series checked for ordered matches only")
+        if "file order" in self.series:
+            fields.append("file order")
         previous = None
-        for name, y in self.series.items():
+        for name in fields:
+            y = self.series[name]
             if name not in known:
                 hit = match.trend(y, bank)
                 if not hit and len(y) <= 3000:
@@ -237,9 +280,30 @@ def table(scan, source, delimiter):
             scan.add(header[j] if j < len(header) else "column {}".format(j + 1), cell)
 
 
+def is_finite_number(text):
+    try:
+        return math.isfinite(float(text))
+    except (ValueError, TypeError, OverflowError):
+        return False
+
+
+def looks_like_table(sample, delimiter):
+    try:
+        rows = list(csv.reader(sample, delimiter=delimiter, strict=True))
+    except csv.Error:
+        return False
+    multi = [row for row in rows if len(row) >= 2]
+    if len(multi) < (len(rows) + 1) // 2:
+        return False
+    data = multi[1:] if len(multi) > 1 else multi
+    return any(is_finite_number(cell) for row in data for cell in row)
+
+
 def text_values(scan, handle, size):
     source = lines(handle)
     first = next((line for line in source if line.strip()), "")
+    if not first:
+        return
     if first.lstrip().startswith(("{", "[")):
         if size <= MAX_JSON:
             try:
@@ -264,9 +328,15 @@ def text_values(scan, handle, size):
                 return
             json_values(scan, document)
         return
-    source = chain([first], source)
+    head = [first]
+    for line in source:
+        head.append(line)
+        if len(head) >= 20:
+            break
+    sample = [line for line in head if line.strip()]
+    source = chain(head, source)
     for delimiter in ("\t", ",", ";"):
-        if delimiter in first:
+        if delimiter in first and looks_like_table(sample, delimiter):
             table(scan, source, delimiter)
             return
     text_numbers(scan, source)
@@ -278,13 +348,55 @@ def text_numbers(scan, source):
             scan.add("number {}".format(j + 1), match.group())
 
 
-def array_values(scan, array, name):
-    if array.dtype.kind not in "iuf":
+def array_slice(values):
+    width = values.shape[-1] if values.ndim >= 2 else 1
+    if values.size <= MAX_ARRAY_VALUES:
+        return np.asarray(values, dtype="=f8").reshape(-1, width), False
+    if values.ndim == 1:
+        return np.asarray(values[:MAX_ARRAY_VALUES], dtype="=f8").reshape(-1, 1), True
+    if values.flags.c_contiguous:
+        rows = MAX_ARRAY_VALUES // width
+        if rows >= 1:
+            return np.asarray(values.reshape(-1, width)[:rows], dtype="=f8"), True
+        return np.asarray(values.reshape(-1, width)[:1, :MAX_ARRAY_VALUES], dtype="=f8"), True
+    per_item = values.size // values.shape[0]
+    lead = max(1, MAX_ARRAY_VALUES // per_item) if per_item <= MAX_ARRAY_VALUES else 1
+    chunk = np.asarray(values[:lead], dtype="=f8").reshape(-1, width)
+    rows = MAX_ARRAY_VALUES // width
+    if rows >= 1:
+        return chunk[:rows], True
+    return chunk[:1, :MAX_ARRAY_VALUES], True
+
+
+def array_values(scan, values, name):
+    if values.dtype.kind not in "iuf":
         scan.gaps.add("unsupported array type in " + name)
         return
-    width = array.shape[-1] if array.ndim >= 2 else 1
-    for i, value in enumerate(array.flat):
-        scan.add("{} column {}".format(name, i % width + 1), value)
+    if values.size == 0:
+        return
+    data, truncated = array_slice(values)
+    if truncated:
+        scan.gaps.add("array truncated to first {} values in {}".format(MAX_ARRAY_VALUES, name))
+    finite_mask = np.isfinite(data)
+    flat = data[finite_mask]
+    if flat.size == 0:
+        return
+    scan.total += int(flat.size)
+    columns = []
+    for j in range(data.shape[1]):
+        if not finite_mask[:, j].any():
+            continue
+        col_name = "{} column {}".format(name, j + 1)
+        if col_name not in scan.columns:
+            if len(scan.columns) < MAX_SERIES:
+                scan.columns[col_name] = array('d')
+            else:
+                scan.gaps.add("too many fields, additional values checked in file order only")
+                continue
+        columns.append((j, col_name))
+    scan.extend("file order", scan.flat, flat)
+    for j, col_name in columns:
+        scan.extend(col_name, scan.columns[col_name], data[finite_mask[:, j], j])
 
 
 def numpy_values(scan, path, archive):
@@ -332,6 +444,10 @@ def read_file(search, path, size):
     return scan
 
 
+def has_coverage_gap(report):
+    return any(gap != SHORT_GAP for gap in report.get("gaps", ()))
+
+
 def check_outputs(folder, outputs, command):
     search = Search(command, experiment_seeds(folder))
     reports = {}
@@ -340,15 +456,16 @@ def check_outputs(folder, outputs, command):
     for name, desc in outputs.items():
         scan = read_file(search, os.path.join(folder, name), desc["bytes"])
         seeds = search.extended.copy()
-        if scan.series:
+        had_series = bool(scan.series)
+        if had_series:
             scan.advanced(list(search.index.bank(seeds)))
         scan.series.clear()
-        reports[name] = (scan, seeds)
+        reports[name] = (scan, seeds, had_series)
 
     files = {}
-    for name, (scan, seeds) in reports.items():
+    for name, (scan, seeds, had_series) in reports.items():
         missing = search.extended - seeds
-        if missing and scan.total >= match.MINIMUM:
+        if missing and had_series:
             other = Search(command)
             other.index = search.index
             earlier = read_file(other, os.path.join(folder, name), outputs[name]["bytes"])
@@ -365,7 +482,7 @@ def check_outputs(folder, outputs, command):
     elif all(f["status"] == "unchecked" for f in files.values()):
         status = "unchecked"
     else:
-        status = "partial" if any("gaps" in f for f in files.values()) else "no_match"
+        status = "partial" if any(has_coverage_gap(f) for f in files.values()) else "no_match"
     return {"rng": dict(status=status, search=search.parameters(), files=files)}
 
 

@@ -136,7 +136,7 @@ you want and copy the skills again.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.1.0
     git -C /tmp/research-skills checkout --detach v0.1.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Copy `harness/` along with the four skills when the version includes it.

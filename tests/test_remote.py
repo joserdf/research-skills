@@ -337,6 +337,19 @@ class RemoteTest(unittest.TestCase):
         run, = os.listdir(os.path.join(self.experiment, "runs"))
         self.assertEqual(os.listdir(os.path.join(self.experiment, "runs", run)), ["run.json"])
 
+    def test_fetch_surfaces_a_remote_checker_error(self):
+        self.add_the_machine()
+        commit = self.git("rev-parse", "HEAD", folder=self.worktree)[:12]
+        self.assertEqual(self.record("full").returncode, 0)
+        (run,) = os.listdir(self.runs_on_the_machine(commit))
+        path = os.path.join(self.runs_on_the_machine(commit), run, "run.json")
+        record = json.loads(read(path))
+        record["extra"] = {"checks": {"rng": {"status": "unchecked", "error": "checker exited with code 2", "files": {}}}}
+        write(path, json.dumps(record))
+        fetched = self.remote("fetch", "machine")
+        self.assertEqual(fetched.returncode, 0, fetched.stderr)
+        self.assertEqual(fetched.stdout, "runs/{}  completed (RNG error)\n".format(run))
+
     def test_fetch_takes_a_run_only_from_the_checkout_where_it_was_made(self):
         self.add_the_machine()
         first = self.git("rev-parse", "HEAD", folder=self.worktree)[:12]

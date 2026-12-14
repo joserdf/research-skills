@@ -77,6 +77,8 @@ def build(path, seeds):
             raw[i] = row
             keys[i] = (fingerprints(row) << ADDRESS_BITS) | (i * DRAWS + offsets)
         keys.reshape(-1).sort()
+        raw.flush()
+        keys.flush()
         del raw, keys
         checksum = digest(new)
         marker = new.with_suffix('.sha256')
@@ -86,8 +88,17 @@ def build(path, seeds):
     return checksum
 
 
+def _verified(path, size):
+    marker = path.with_suffix('.sha256')
+    if path.is_file() and path.stat().st_size == size and marker.is_file():
+        checksum = digest(path)
+        if marker.read_bytes() == checksum.encode():
+            return checksum
+    return None
+
+
 def cached(seeds=SEEDS):
-    """Verify contents before use. Concurrent workers share one build on Unix."""
+    """Verify contents before use. Concurrent workers share reads and one build on Unix."""
     root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "research-skills"
     root.mkdir(parents=True, exist_ok=True)
     spec = (VERSION, DRAWS, WIDTH, ADDRESS_BITS, NAMES, seeds, sys.byteorder)
@@ -98,11 +109,15 @@ def cached(seeds=SEEDS):
     with path.with_suffix('.lock').open('a') as lock:
         if os.name == 'posix':
             import fcntl
+            fcntl.flock(lock, fcntl.LOCK_SH)
+        checksum = _verified(path, size)
+        if checksum is not None:
+            return path, checksum
+        if os.name == 'posix':
+            fcntl.flock(lock, fcntl.LOCK_UN)
             fcntl.flock(lock, fcntl.LOCK_EX)
-        marker = path.with_suffix('.sha256')
-        if path.is_file() and path.stat().st_size == size and marker.is_file():
-            checksum = digest(path)
-            if marker.read_bytes() == checksum.encode():
+            checksum = _verified(path, size)
+            if checksum is not None:
                 return path, checksum
         return path, build(path, seeds)
 

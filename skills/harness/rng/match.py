@@ -110,7 +110,7 @@ def bounds(y):
     return (lo if (y == lo).sum() > 1 else -np.inf, hi if (y == hi).sum() > 1 else np.inf)
 
 
-def regression(y, basis, w, keep, clip, limit):
+def regression(y, basis, w, keep, clip, limit, minimum=MARGIN):
     """Use the lowest degree that fits and check every value after clipping."""
     for degree in range(basis.shape[1]):
         design = np.column_stack((basis[:, :degree+1], w))
@@ -122,7 +122,7 @@ def regression(y, basis, w, keep, clip, limit):
         if error <= limit:
             residual = y[keep] - design[keep, :-1] @ coeff[:-1]
             strength = bits(int(keep.sum()), float(residual.std()), limit, len(coeff))
-            if strength > MARGIN:
+            if strength >= minimum:
                 return degree, coeff, error, strength
 
 
@@ -139,10 +139,12 @@ def candidates(y, basis, keep, stream):
         return
     kernels = np.zeros((stop, q.shape[1] + 1))
     kernels[mask] = np.column_stack((q, residual / length))
+    all_kept = bool(mask.all())
+    mask_weights = mask.astype(float)
     # Each correlation covers all offsets of one stream.
     for seed, name, row in stream:
-        draws = row[:DRAWS - n + stop]
-        power = np.correlate(draws * draws, mask.astype(float))
+        draws = np.asarray(row[:DRAWS - n + stop])
+        power = moving_sum(draws * draws, stop) if all_kept else np.correlate(draws * draws, mask_weights)
         for kernel in kernels.T[:-1]:
             power -= np.correlate(draws, kernel) ** 2
         dot = np.correlate(draws, kernels[:, -1])
@@ -152,6 +154,8 @@ def candidates(y, basis, keep, stream):
 
 def trend(y, bank, x=None, label="index"):
     """Also covers degree zero, including coarse rounding and clipped values."""
+    if not bank:
+        return
     x = np.arange(len(y), dtype=float) if x is None else x
     if np.ptp(x) == 0:
         return
@@ -159,15 +163,19 @@ def trend(y, bank, x=None, label="index"):
     basis = np.vander((x - center) / unit, 4, increasing=True)
     limit = tolerance(y)
     lo, hi = bounds(y)
+    minimum = MARGIN + math.log2(len(bank) * DRAWS)
+    best = None
     for clip in [(-np.inf, np.inf)] + ([(lo, hi)] if np.isfinite([lo, hi]).any() else []):
         keep = (y > clip[0]) & (y < clip[1])
         if keep.sum() < MINIMUM or y[keep].std() <= 2 * limit:
             continue
         for seed, name, skip, w in candidates(y, basis, keep, bank):
-            fit = regression(y, basis, w, keep, clip, limit)
+            fit = regression(y, basis, w, keep, clip, limit, minimum)
             if fit is None:
                 continue
             degree, coeff, error, strength = fit
+            if best is not None and strength <= best["evidence_bits"]:
+                continue
             kind = "trend" if degree else "clipped" if not keep.all() else "rounded"
             hit = finding(kind, seed, name, skip, len(y), error, limit, strength,
                           shift=float(coeff[0]), scale=float(coeff[-1]), clipped=int((~keep).sum()))
@@ -176,7 +184,8 @@ def trend(y, bank, x=None, label="index"):
                            center=center, unit=unit)
             if not keep.all():
                 hit["bounds"] = [float(b) if np.isfinite(b) else None for b in clip]
-            return hit
+            best = hit
+    return best
 
 
 def moving_sum(values, n):
@@ -186,6 +195,8 @@ def moving_sum(values, n):
 
 def shuffled(y, bank):
     """Reject sliding windows by skew and kurtosis before sorting any draws."""
+    if not bank:
+        return
     n = len(y)
     limit = tolerance(y)
     strength = bits(n / 2, float(np.ptp(y)) / (n - 1), limit)
@@ -221,12 +232,58 @@ def shuffled(y, bank):
                                    shift=float(shift), scale=float(scale))
 
 
+def match_pairs(within):
+    """Find a one-to-one assignment within tolerance, or None."""
+    n = len(within)
+    if not (within.any(axis=1).all() and within.any(axis=0).all()):
+        return None
+    neighbors = [np.flatnonzero(row).tolist() for row in within]
+    match_obs = [-1] * n
+    match_fit = [-1] * n
+    for u in sorted(range(n), key=lambda i: len(neighbors[i])):
+        for v in neighbors[u]:
+            if match_obs[v] == -1:
+                match_obs[v] = u
+                match_fit[u] = v
+                break
+    for start in range(n):
+        if match_fit[start] != -1:
+            continue
+        parent = {}
+        queue = [start]
+        found = -1
+        for u in queue:
+            for v in neighbors[u]:
+                if v in parent:
+                    continue
+                parent[v] = u
+                nxt = match_obs[v]
+                if nxt == -1:
+                    found = v
+                    break
+                queue.append(nxt)
+            if found != -1:
+                break
+        if found == -1:
+            return None
+        v = found
+        while v != -1:
+            u = parent[v]
+            prev_v = match_fit[u]
+            match_obs[v] = u
+            match_fit[u] = v
+            v = prev_v
+    return np.array(match_fit, dtype=int)
+
+
 def paired(x, y, bank):
     """Check two consecutive blocks and interleaved pairs under one row permutation.
 
     Correlation is permutation invariant. After screening, require a one-to-one
     assignment in both coordinates, including the association between axes.
     """
+    if not bank:
+        return
     n = len(y)
     obs = np.column_stack((x, y))
     sd = obs.std(axis=0)
@@ -274,7 +331,9 @@ def paired(x, y, bank):
                         distances = (differences / tol).max(axis=2)
                         assignment = distances.argmin(axis=1)
                         if len(np.unique(assignment)) != n:
-                            continue
+                            assignment = match_pairs(np.all(differences <= tol, axis=2))
+                            if assignment is None:
+                                continue
                         error = differences[np.arange(n), assignment].max(axis=0)
                         if np.all(error <= tol):
                             return finding("paired", seed, name, skip, n, error.max(), tol.max(), strength,

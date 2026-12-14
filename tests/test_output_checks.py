@@ -275,6 +275,75 @@ class OutputChecksTest(unittest.TestCase):
                 f = output_checks.read_file(output_checks.Search([]), self.path, self.path.stat().st_size)
                 self.assertEqual(f.result()["match_count"], 0)
 
+    def test_logs_and_text_with_commas_are_not_misclassified_as_csv(self):
+        for text in (
+            "\n".join("2026-12-14 12:00:00,123 INFO step {} loss = {}".format(i, x) for i, x in enumerate(NORMAL)),
+            "INFO: seed=42, n=15\n" + "\n".join("step {} loss = {}".format(i, x) for i, x in enumerate(NORMAL)),
+            "\n".join("step={}, loss={}".format(i, x) for i, x in enumerate(NORMAL)),
+            "# Header: col1, col2\n" + "\n".join("{} {}".format(i, x) for i, x in enumerate(NORMAL)),
+        ):
+            with self.subTest(text=text[:40]):
+                hit, = self.scan(text)["matches"]
+                self.assertEqual((hit["seed"], hit["count"]), (42, 15))
+
+    def test_paired_handles_duplicate_rounded_rows(self):
+        stream = np.random.RandomState(4).normal(size=400)
+        x, y = np.round(stream[:200], 2), np.round(stream[200:], 2)
+        self.assertLess(len(set(zip(x, y))), 200)
+        perm = np.random.default_rng(19).permutation(200)
+        x, y = x[perm], y[perm]
+        bank = list(self.ref.bank([4]))
+        hit = match.paired(x, y, bank)
+        self.assertIsNotNone(hit)
+        self.assertEqual((hit["kind"], hit["seed"], hit["layout"], hit["skipped"]), ("paired", 4, "xy", 0))
+        self.assertIsNone(match.paired(x, np.roll(y, 1), bank))
+
+    def test_short_metadata_file_does_not_mark_clean_run_partial(self):
+        summary = self.path.with_name("summary.json")
+        summary.write_text(json.dumps({"loss": 0.12, "acc": 0.95}))
+        clean = np.random.Generator(np.random.Philox(999)).standard_normal(50)
+        self.path.write_text("val\n" + "\n".join(map(str, clean)))
+        files = {p.name: {"bytes": p.stat().st_size} for p in (summary, self.path)}
+        with mock.patch.object(output_checks, "Index", return_value=self.ref):
+            report = output_checks.check_outputs(str(self.path.parent), files, [])["rng"]
+        self.assertEqual(report["status"], "no_match")
+        self.assertEqual(report["files"]["summary.json"]["status"], "unchecked")
+        self.assertEqual(report["files"][self.path.name]["status"], "no_match")
+
+    def test_empty_bank_caps_and_null_experiment_records(self):
+        y = np.asarray(NORMAL, dtype=float)
+        self.assertIsNone(match.trend(y, []))
+        self.assertIsNone(match.shuffled(y, []))
+        self.assertIsNone(match.paired(y, y, []))
+
+        arr = np.column_stack([np.arange(30, dtype=float)] * 5 + [np.random.RandomState(42).standard_normal(30)])
+        with self.path.open("wb") as handle:
+            np.save(handle, arr)
+        with mock.patch.object(output_checks, "MAX_ADVANCED_SERIES", 4):
+            res = self.scan()
+        self.assertEqual(res["match_count"], 1)
+        self.assertTrue(any("extended checks" in g for g in res["gaps"]))
+
+        big = np.random.RandomState(42).standard_normal(100)
+        with self.path.open("wb") as handle:
+            np.save(handle, big)
+        with mock.patch.object(output_checks, "MAX_ARRAY_VALUES", 40):
+            res = self.scan()
+        self.assertEqual(res["values"], 40)
+        self.assertEqual(res["matches"][0]["count"], 40)
+        self.assertTrue(any("truncated" in g for g in res["gaps"]))
+
+        runs = self.path.parent / "runs"
+        (runs / "2026-01-01T000000Z-null").mkdir(parents=True)
+        (runs / "2026-01-01T000000Z-null" / "run.json").write_text(json.dumps({"command": None, "extra": None}))
+        for i in range(5):
+            d = runs / "2026-01-0{}T000000Z-s{}".format(i + 2, i)
+            d.mkdir()
+            (d / "run.json").write_text(json.dumps({"command": "train --seed {}".format(50000 + i)}))
+        with mock.patch.object(output_checks, "MAX_EXTRA_SEEDS", 3):
+            seeds = list(output_checks.experiment_seeds(runs / "current"))
+        self.assertEqual(seeds, [50004, 50003, 50002])
+
     def test_harness_syntax(self):
         for script in list((TOOLS / "rng").glob("*.py")) + [TOOLS / "output_checks.py"]:
             ast.parse(script.read_text(), feature_version=(3, 9))

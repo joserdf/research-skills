@@ -50,14 +50,21 @@ def duration(seconds):
     return "{:.1f} h".format(seconds / 3600)
 
 
+def rng_check(record):
+    checks = (record.get("extra") or {}).get("checks")
+    if isinstance(checks, dict) and isinstance(checks.get("rng"), dict):
+        return checks["rng"]
+    return None
+
+
 def row(record, show_rng):
     code = record["code"]
     commit = "`{}`".format(code["commit"][:7]) + (", dirty" if code["dirty"] else "")
     purpose = " ".join(record["purpose"].split()).replace("|", "\\|")
     cells = ["`{}`".format(record["id"]), purpose, record["status"], commit, duration(record["elapsed_seconds"])]
     if show_rng:
-        rng = record.get("extra", {}).get("checks", {}).get("rng", {})
-        status = rng.get("status", "—").replace("_", " ")
+        rng = rng_check(record) or {}
+        status = (rng.get("status") or "—").replace("_", " ")
         cells.append("**match**" if status == "match" else status)
     return "| " + " | ".join(cells) + " |"
 
@@ -66,7 +73,7 @@ def with_table(text, records):
     lines = text.split("\n")
     if lines.count(START) != 1 or lines.count(END) != 1 or lines.index(START) > lines.index(END):
         raise Refusal("README.md needs one line '{}' followed by one line '{}'.".format(START, END))
-    show_rng = any("rng" in r.get("extra", {}).get("checks", {}) for r in records)
+    show_rng = any(rng_check(r) is not None for r in records)
     header = [HEADER[0] + " RNG check |", HEADER[1] + "---|"] if show_rng else HEADER
     table = header + [row(record, show_rng) for record in records]
     return "\n".join(lines[: lines.index(START) + 1] + table + lines[lines.index(END) :])
