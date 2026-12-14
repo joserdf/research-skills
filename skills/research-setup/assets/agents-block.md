@@ -34,7 +34,7 @@ which makes a branch and a worktree, `.worktrees/<YYYY-MM-DD>-<slug>/`, with
 the new experiment folder in it. The project folder is the folder that holds
 `.worktrees/`. Do the work of the experiment inside the worktree. Write
 `PLAN.md` and `README.md` under the headings they come with. When the user
-approves the plan, set the status to `active`. Runs are refused until then.
+approves the plan, set the status to `active`. Wait for approval before running anything.
 
 When the user agrees that an experiment is over, set the status in its
 `README.md` to `finished` or `abandoned`, commit, and run
@@ -43,35 +43,22 @@ the project folder. It merges the branch and removes the worktree.
 
 ## Runs
 
-Every execution whose results you will use must be a run. Start a run with
-`record_run.py`, from inside the experiment folder:
+Use the project's command for each run. Check the approved plan before
+starting, amend the plan if needed and commit the code and configuration.
+Keep small results in `runs/<id>/` with an ID like `2026-01-01T120000Z-pilot`.
+Keep large files in `outputs/<experiment>/<id>/` in the project folder and
+link `runs/<id>/outputs` to it so that they survive the worktree.
 
-    python3 ../../.agents/skills/research-setup/tools/record_run.py --label <label> --purpose "<one sentence>" -- <command>
+The table of runs and the report use `runs/<id>/run.json` supplied by the
+project. Include `id`, `purpose`, `status`, `elapsed_seconds` and a `code`
+object with the full Git `commit` and a `dirty` boolean. Include the command
+and the input files so that a reader can trace the results. Use only values
+you can verify. If the project lacks this information, tell the user what is
+missing before quoting results.
 
-The command must contain the literal text `{run_dir}` where it takes its output
-folder, for example `python3 train.py --out {run_dir}`. The script replaces it
-with a new folder `runs/<UTC timestamp>-<label>/`, writes `run.json` there, and
-refuses to start while anything is uncommitted.
-
-- Write large files to `{run_dir}/outputs/`, which exists when the command
-  starts, and small result files beside it. Git ignores `outputs/`. It is a
-  link to `outputs/<experiment>/<run>/` in the project folder, so the files
-  outlive the worktree.
-- A command reads a large file of an earlier run under `runs/<run>/outputs/`,
-  or under `../<experiment>/runs/<run>/outputs/` for another experiment. Name
-  each file that the command reads with `--input <name>=<path>`.
-- A number quoted in `README.md` comes from a result file in a run folder, and
-  the text names that file.
-- After a run, update the table of runs in `README.md` with
-  `python3 ../../.agents/skills/research-setup/tools/list_runs.py`. Do not edit
-  the table by hand.
-- An execution that does not go through the script is a try, not a run. Do not
-  quote its results.
-- When the plan does not describe a run, amend the plan before starting it.
-- The files that define the environment of the command, such as a lock file or
-  the definition of a container, are committed. Name a file that is too large
-  to commit, such as a container image, with `--input <name>=<path>`, which
-  records its size and hash.
+After a run, update the table in `README.md` with
+`python3 ../../.agents/skills/research-setup/tools/list_runs.py`.
+Name the result file behind every number quoted in `README.md`.
 
 ## Runs on other machines
 
@@ -83,12 +70,12 @@ that are set up. Set a machine up once, from the project folder:
 To run there, put `remote.py run <machine> --` in front of the command, from
 inside the experiment folder:
 
-    python3 ../../.agents/skills/research-setup/tools/remote.py run <machine> -- python3 ../../.agents/skills/research-setup/tools/record_run.py --label <label> --purpose "<one sentence>" -- <command>
+    python3 ../../.agents/skills/research-setup/tools/remote.py run <machine> -- <command>
 
 - On a machine without a job scheduler, add `--detach` to a command that takes
   long, so that it goes on after the connection closes.
 - On a cluster, the command is the submission, such as `sbatch job.sbatch`. The
-  job script is a file of the experiment, and it calls `record_run.py` as above.
+  job script is a file of the experiment, and it runs the project command.
 - Where the nodes that run jobs have no internet, build the environment on the
   login node before the submission, with `remote.py run <machine> -- <command>`.
 - To learn when a run is over, start `wait` as a background command and go on

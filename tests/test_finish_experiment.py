@@ -17,11 +17,6 @@ IDENTITY = {
     "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.org",
 }
 IGNORED = ".worktrees/\n/outputs/\nexperiments/*/runs/*/outputs\nexperiments/*/report/build/\n"
-WRITE_RESULTS = (
-    "import os, sys\n"
-    "open(os.path.join(sys.argv[1], 'summary.json'), 'w').write('{}\\n')\n"
-    "open(os.path.join(sys.argv[1], 'outputs', 'table.csv'), 'w').write('a,b\\n1,2\\n')\n"
-)
 
 
 def write(path, text):
@@ -90,11 +85,16 @@ class FinishExperimentTest(unittest.TestCase):
         self.commit("Mark the experiment as " + status, folder=self.worktree)
 
     def record_a_run(self):
-        write(os.path.join(self.experiment, "results.py"), WRITE_RESULTS)
         self.set_status("active")
-        record = [sys.executable, os.path.join(TOOLS, "record_run.py"), "--label", "full", "--purpose", "Answer."]
-        result = self.run_in(self.experiment, record + ["--", sys.executable, "results.py", "{run_dir}"])
-        self.assertEqual(result.returncode, 0, result.stderr)
+        name = "2026-01-01T000000Z-full"
+        folder = os.path.join(self.experiment, "runs", name)
+        outputs = os.path.join(self.project, "outputs", self.name, name)
+        run = {"id": name, "purpose": "Answer.", "status": "completed", "elapsed_seconds": 1,
+               "code": {"commit": self.git("rev-parse", "HEAD", folder=self.worktree), "dirty": False}}
+        write(os.path.join(folder, "run.json"), json.dumps(run))
+        write(os.path.join(folder, "summary.json"), "{}\n")
+        write(os.path.join(outputs, "table.csv"), "a,b\n1,2\n")
+        os.symlink(outputs, os.path.join(folder, "outputs"))
         listed = self.run_in(self.experiment, [sys.executable, os.path.join(TOOLS, "list_runs.py")])
         self.assertEqual(listed.returncode, 0, listed.stderr)
         self.commit("Add the run", folder=self.worktree)

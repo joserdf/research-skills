@@ -6,6 +6,10 @@ researchers who let an agent write code, run experiments and read papers with
 them, and who want to stay in the loop while it does: you choose the questions,
 you approve the plans, and you judge the results.
 
+The skills include a small harness of templates and Python scripts that
+standardises the research workflow and automatically checks for completeness,
+consistency and traceability throughout an experiment.
+
 <p align="center">
   <img src="docs/workflow.svg" width="780" alt="The workflow. You describe an idea, approve the plan, ask for runs, judge the results, ask for the report and agree that the experiment is over. The agent writes the plan, records every run on your computer, on a workstation or on a Slurm cluster, writes the report as a PDF and merges the experiment. The plan, the run records and the report are kept in the project.">
 </p>
@@ -27,9 +31,9 @@ project, the agent keeps four habits:
   want to find out, proposes how to test it, and writes the plan down. Nothing
   runs until you have approved the plan.
 - **It keeps a record of every run whose result you will use.** A run is one
-  execution of your code. Beside its results the agent leaves a small file that
-  says which version of the code ran, with which command, and which data files
-  it read. Months later you can still trace a number back to what produced it.
+  execution of your code. Your project supplies a `run.json` file alongside the
+  results with the code version, command and input files. The agent uses
+  that file to update the experiment’s table of runs.
 - **It writes a report when you ask for one.** The report is a short PDF for a
   human reader, which says what the experiment asked, what was done and what
   was found.
@@ -102,7 +106,7 @@ The last four folders appear when they are first used.
 Open a terminal in the folder of your project. The folder may be empty, or it
 may already hold work. These four lines copy the skills into it:
 
-    git clone --depth 1 https://github.com/mpds/research-skills /tmp/research-skills
+    git clone --depth 1 --branch v0.1.0 https://github.com/mpds/research-skills /tmp/research-skills
     mkdir -p .agents/skills .claude
     cp -R /tmp/research-skills/skills/* .agents/skills/
     ln -s ../.agents/skills .claude/skills
@@ -125,10 +129,11 @@ before.
 
 ### Updating a project
 
-When this repository has changed and you want the changes in a project, copy
-the skills again:
+To update, replace `v0.1.0` in the following commands with the release tag
+you want and copy the skills again.
 
-    git -C /tmp/research-skills pull
+    git -C /tmp/research-skills fetch --depth 1 origin tag v0.1.0
+    git -C /tmp/research-skills checkout --detach v0.1.0
     rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
