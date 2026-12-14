@@ -104,9 +104,7 @@ The last four folders appear when they are first used.
 ## Installing it in a project
 
 Open a terminal in the folder of your project. The folder may be empty, or it
-may already hold work. These commands install the latest release. To try the
-unreleased recorder and checks from this checkout, skip the clone and copy
-the contents of this checkout's `skills/` instead.
+may already hold work. These four lines copy the skills into it:
 
     git clone --depth 1 --branch v0.1.0 https://github.com/mpds/research-skills /tmp/research-skills
     mkdir -p .agents/skills .claude
@@ -139,7 +137,6 @@ you want and copy the skills again.
     rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
-Copy `harness/` along with the four skills when the version includes it.
 Then call `research-setup` again. It replaces the marked part of `AGENTS.md`
 and tells you what changed in the rules. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is
@@ -149,8 +146,8 @@ after a restart, clone it again with the first line of the installation.
 
 - git and Python 3.6 or later for the core scripts.
 - For the automatic output checks, install [uv](https://docs.astral.sh/uv/)
-  on the machine running the experiment. It supplies NumPy on demand.
-  The first numerical check builds a local index of about 242 MiB.
+  on the machine running the experiment. It supplies NumPy on demand and builds
+  a local reference index on first use.
 - For the `report` skill, a LaTeX installation with `latexmk`, and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.
