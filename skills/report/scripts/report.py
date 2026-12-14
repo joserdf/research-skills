@@ -3,12 +3,14 @@
 
 Call it from inside an experiment folder:
 
-    python3 <skill folder>/scripts/report.py start
+    python3 <skill folder>/scripts/report.py start [--language en|pt]
     python3 <skill folder>/scripts/report.py build
 
 start copies the template to report/report.tex and fills in the project, the
-experiment and the date. build checks report/report.tex and then makes
-report/report.pdf with latexmk.
+experiment and the date. The template's language is the one given, else the
+project's (`"language"` in .agents/research.json, which research-setup
+writes), else English. build checks report/report.tex against the template
+whose preamble it has, and then makes report/report.pdf with latexmk.
 """
 
 import argparse
@@ -20,15 +22,26 @@ import shutil
 import subprocess
 import sys
 
-TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "report.tex")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+TEMPLATES = {"en": os.path.join(ASSETS, "report.tex"), "pt": os.path.join(ASSETS, "report-pt.tex")}
 PLACEHOLDERS = ["TITLE", "PROJECT", "EXPERIMENT", "AGENT", "MODEL", "DATE"]
-MONTHS = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-]
+MONTHS = {
+    "en": [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    ],
+    "pt": [
+        "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    ],
+}
+DATE = {"en": "{day} {month} {year}", "pt": "{day} de {month} de {year}"}
 RUN_ID = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}Z-[a-z0-9]+(?:-[a-z0-9]+)*")
 SECTION = re.compile(r"^\\section\{(.+)\}\s*$", flags=re.MULTILINE)
-AUTHOR = re.compile(r"Author: \S.*? \$\\cdot\$ Model: \S")
+AUTHOR = {
+    "en": (re.compile(r"Author: \S.*? \$\\cdot\$ Model: \S"), "Author: <agent> $\\cdot$ Model: <model>"),
+    "pt": (re.compile(r"Autor: \S.*? \$\\cdot\$ Modelo: \S"), "Autor: <agent> $\\cdot$ Modelo: <model>"),
+}
 
 
 class Refusal(Exception):
@@ -63,13 +76,42 @@ def in_typewriter(name):
     return "\\texttt{" + re.sub(r"([_#%&$])", r"\\\1", name) + "}"
 
 
-def start():
+def project_language(start_folder):
+    """The language in .agents/research.json of the project, looked up from a folder upwards."""
+    folder = os.path.realpath(start_folder)
+    while True:
+        path = os.path.join(folder, ".agents", "research.json")
+        if os.path.isfile(path):
+            try:
+                language = json.loads(read(path)).get("language", "en")
+            except (ValueError, AttributeError):
+                raise Refusal("{} is not a JSON object.".format(path))
+            if language not in TEMPLATES:
+                raise Refusal("{} sets the language {!r}; it must be one of: {}.".format(
+                    path, language, ", ".join(sorted(TEMPLATES))))
+            return language
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return "en"
+        folder = parent
+
+
+def template_of(text):
+    """The language whose template has the same preamble as the text, or None."""
+    for language, path in sorted(TEMPLATES.items()):
+        if preamble(text) == preamble(read(path)):
+            return language
+    return None
+
+
+def start(language=None):
     project, experiment = locate()
     if os.path.exists("report/report.tex"):
         raise Refusal("report/report.tex already exists.")
+    language = language or project_language(os.getcwd())
     today = datetime.date.today()
-    date = "{} {} {}".format(today.day, MONTHS[today.month - 1], today.year)
-    text = read(TEMPLATE)
+    date = DATE[language].format(day=today.day, month=MONTHS[language][today.month - 1], year=today.year)
+    text = read(TEMPLATES[language])
     text = text.replace("\\texttt{PROJECT}", in_typewriter(project))
     text = text.replace("\\texttt{EXPERIMENT}", in_typewriter(experiment))
     text = text.replace("\\date{DATE}", "\\date{" + date + "}")
@@ -143,7 +185,7 @@ def run_problems(body):
     return problems
 
 
-def find_problems(text, template):
+def find_problems(text, template, language="en"):
     problems = []
     if "\\title{" not in text or "\\begin{document}" not in text:
         return ["The report has no \\title or no \\begin{document}."]
@@ -153,8 +195,9 @@ def find_problems(text, template):
     left = [word for word in PLACEHOLDERS if re.search(r"\b" + word + r"\b", title_block)]
     if left:
         problems.append("The title block still holds: {}.".format(", ".join(left)))
-    if not AUTHOR.search(title_block):
-        problems.append("The author line must read: Author: <agent> $\\cdot$ Model: <model>.")
+    author, form = AUTHOR[language]
+    if not author.search(title_block):
+        problems.append("The author line must read: {}.".format(form))
     body = re.sub(r"(?<!\\)%.*", "", text)
     problems += section_problems(body, SECTION.findall(template))
     problems += float_problems(body)
@@ -228,7 +271,9 @@ def build():
     locate()
     if not os.path.isfile("report/report.tex"):
         raise Refusal("There is no report/report.tex. Run start first.")
-    problems = find_problems(read("report/report.tex"), read(TEMPLATE))
+    text = read("report/report.tex")
+    language = template_of(text) or project_language(os.getcwd())
+    problems = find_problems(text, read(TEMPLATES[language]), language)
     if problems:
         print("report: not built. Fix these first:", file=sys.stderr)
         for problem in problems:
@@ -252,9 +297,10 @@ def build():
 def main():
     parser = argparse.ArgumentParser(description="Start and build the report of an experiment.")
     parser.add_argument("action", choices=["start", "build"])
+    parser.add_argument("--language", choices=sorted(TEMPLATES), help="for start: the template's language")
     options = parser.parse_args()
     try:
-        return start() if options.action == "start" else build()
+        return start(options.language) if options.action == "start" else build()
     except Refusal as refusal:
         print("report: {}".format(refusal), file=sys.stderr)
         return 2

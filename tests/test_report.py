@@ -1,5 +1,6 @@
 """Tests for skills/report/scripts/report.py. Standard library only."""
 
+import json
 import os
 import random
 import shutil
@@ -14,6 +15,10 @@ RUN = "2026-01-01T000000Z-full"
 SECTIONS = [
     "Background and question", "What was run", "How the result was measured",
     "What was found", "Limits", "Changes to the plan", "Runs and files",
+]
+SECTIONS_PT = [
+    "Contexto e pergunta", "O que foi executado", "Como o resultado foi medido",
+    "O que foi encontrado", "Limitações", "Mudanças no plano", "Execuções e arquivos",
 ]
 FIGURE = (
     "\\begin{figure}[ht]\n\\includegraphics{../figures/curve.pdf}\n"
@@ -40,9 +45,9 @@ class ReportTest(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def report(self, action, cwd=None):
+    def report(self, action, cwd=None, *options):
         return subprocess.run(
-            [sys.executable, SCRIPT, action],
+            [sys.executable, SCRIPT, action] + list(options),
             cwd=cwd or self.experiment,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -53,13 +58,14 @@ class ReportTest(unittest.TestCase):
         with open(self.tex) as handle:
             return handle.read()
 
-    def write_complete_report(self, figure=""):
-        self.assertEqual(self.report("start").returncode, 0)
+    def write_complete_report(self, figure="", language="en"):
+        self.assertEqual(self.report("start", None, "--language", language).returncode, 0)
         text = self.read_tex()
         text = text.replace("\\title{TITLE}", "\\title{A toy}")
         text = text.replace("Author: AGENT $\\cdot$ Model: MODEL", "Author: Tester $\\cdot$ Model: None")
+        text = text.replace("Autor: AGENT $\\cdot$ Modelo: MODEL", "Autor: Tester $\\cdot$ Modelo: None")
         text = text.replace("\\begin{abstract}\n", "\\begin{abstract}\nIt worked.\n")
-        for name in SECTIONS:
+        for name in SECTIONS if language == "en" else SECTIONS_PT:
             content = "Some text about run \\texttt{%s}.\n" % RUN
             if name == "What was found":
                 content += figure
@@ -96,6 +102,38 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(self.report("start", cwd=experiment).returncode, 0)
         with open(os.path.join(experiment, "report", "report.tex")) as handle:
             self.assertIn("Project \\texttt{my\\_project}", handle.read())
+
+    def set_language(self, value):
+        project = os.path.dirname(os.path.dirname(self.experiment))
+        write(os.path.join(project, ".agents", "research.json"), json.dumps({"language": value}) + "\n")
+
+    def test_start_takes_the_language_of_the_project(self):
+        self.set_language("pt")
+        result = self.report("start")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = self.read_tex()
+        self.assertIn("\\usepackage[brazilian]{babel}", text)
+        self.assertIn("Projeto \\texttt{my\\_project}", text)
+        self.assertIn("\\section{Contexto e pergunta}", text)
+        self.assertRegex(text, r"\\date\{\d{1,2} de [a-zç]+ de \d{4}\}")
+
+    def test_the_language_option_overrides_the_project(self):
+        self.set_language("pt")
+        self.assertEqual(self.report("start", None, "--language", "en").returncode, 0)
+        self.assertIn("\\section{Background and question}", self.read_tex())
+
+    def test_an_unknown_project_language_is_refused(self):
+        self.set_language("de")
+        result = self.report("start")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("'de'", result.stderr)
+
+    def test_a_portuguese_report_is_checked_against_its_own_template(self):
+        text = self.write_complete_report(language="pt")
+        write(self.tex, text.replace("Autor: Tester $\\cdot$ Modelo: None", "Author: Tester $\\cdot$ Model: None"))
+        self.assert_not_built("Autor: <agent> $\\cdot$ Modelo: <model>")
+        write(self.tex, text.replace("\\section{Limitações}", "\\section{Limits}"))
+        self.assert_not_built("exactly these")
 
     def test_start_refuses_to_replace_a_report(self):
         self.report("start")
@@ -156,6 +194,14 @@ class ReportTest(unittest.TestCase):
     @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
     def test_a_complete_report_is_built(self):
         self.write_complete_report()
+        result = self.report("build")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
+            self.assertEqual(handle.read(5), b"%PDF-")
+
+    @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
+    def test_a_complete_portuguese_report_is_built(self):
+        self.write_complete_report(language="pt")
         result = self.report("build")
         self.assertEqual(result.returncode, 0, result.stderr)
         with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:

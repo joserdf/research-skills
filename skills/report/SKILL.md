@@ -11,28 +11,52 @@ LaTeX from a fixed template, and lives in the experiment's `report/` folder.
 Paths that start with `scripts/`, `references/` or `assets/` are inside this
 skill's folder. Run every command from inside the experiment folder.
 
+Every question to the user goes through the user-question tool:
+`AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
+only when no such tool works. Put your recommended answer first. Never assume
+an answer the user did not give.
+
 ## Steps
 
-1. Read the experiment's `PLAN.md`, `README.md`, `NOTES.md` if it exists, and
-   the result files of its runs. Check `extra.checks.rng` in each `run.json`
-   where present, and any figure CSV warnings printed by `report.py build`.
-   Describe any matches and relevant gaps, including those in
-   simulations. A match alone cannot establish how the data were produced.
-   Then read `references/writing.md`, which applies to everything you write here.
-2. Make the figures the report needs (see Figures).
-3. Run `python3 scripts/report.py start`. It creates `report/report.tex` with
-   the project, the experiment and the date filled in. Fill in the title, and
-   yourself and your model as the author.
-4. Write the sections (see Sections). Leave the lines above `\title` as they
-   are.
-5. Run `python3 scripts/report.py build` and fix what it lists, until it writes
+1. Read the experiment's `STATE.md`, `PLAN.md`, `README.md`, `NOTES.md` if it
+   exists, and the result files of its runs. The phase in `STATE.md` should be
+   `reporting`, or `closed` when the report of a finished experiment is being
+   redone. If it is earlier, tell the user what is left (the `execute` skill
+   runs and verifies the plan) and ask whether to write the report anyway.
+   Check `extra.checks.rng` in each `run.json` where present, and any figure
+   CSV warnings printed by `report.py build`. Describe any matches and
+   relevant gaps, including those in simulations. A match alone cannot
+   establish how the data were produced. Then read `references/writing.md`,
+   which applies to everything you write here, in either language.
+2. **Voice.** Find the author's voice profile for the report's language with
+   the `voice` skill's script, in the `voice` folder beside this skill's
+   folder: `python3 <voice folder>/scripts/voice.py find <lang>`. If there is
+   one, ask whether to write this report in that voice; ask each
+   time, and follow the `voice` skill's "Applying a profile" when the answer
+   is yes. If there is none, write plain, neutral prose.
+3. Make the figures the report needs (see Figures).
+4. Run `python3 scripts/report.py start`. It creates `report/report.tex` in
+   the project's language (`"language"` in `.agents/research.json`, English
+   when unset; `--language en|pt` overrides it), with the project, the
+   experiment and the date filled in. Fill in the title, and yourself and
+   your model as the author.
+5. Write the sections (see Sections), in the report's language. Leave the lines
+   above `\title` as they are.
+6. Run `python3 scripts/report.py build` and fix what it lists, until it writes
    `report/report.pdf`.
-6. Have the report checked (see Check). Then tell the user where the PDF and
-   the check are.
+7. Have the report checked and revised (see Check).
+8. Add a line under History in `STATE.md` ("report written, checked and
+   revised"), set Next step to "the user reads the report; then finish the
+   experiment", and commit. Tell the user where the PDF and the check are.
+   The phase becomes `closed` when the experiment is finished, as `AGENTS.md`
+   describes.
 
 ## Sections
 
-The section headings are fixed. Subsections are optional.
+The section headings are fixed, in the template's language. Subsections are
+optional. In Portuguese, the headings are, in the same order: Resumo,
+Contexto e pergunta, O que foi executado, Como o resultado foi medido, O que
+foi encontrado, Limitações, Mudanças no plano, Execuções e arquivos.
 
 | Section | What it holds |
 |---|---|
@@ -67,10 +91,28 @@ runs it names and draws them. It computes no new result, so it is not a run.
 
 When the PDF is built, give the report to a fresh agent that has not seen your
 work: a subagent if you can start one, otherwise a new unattended session. Give
-it the paths of `report/report.tex` and `references/writing.md`, and ask it for
-two lists and nothing else: each place where the text breaks a writing rule,
-and each number that differs from the result file it is said to come from. It
-must not rewrite anything.
+it the paths of `report/report.tex`, `references/writing.md`, the `revise`
+skill's `SKILL.md` and its catalog for the report's language
+(`references/catalog-en.md`, plus `catalog-pt.md` for Portuguese), and the
+voice profile when the user chose it. Ask it for three lists and nothing else:
 
-Save its answer unchanged as `report/review.md`. Fix the points you agree with
-and build again. Tell the user which points you left as they were, and why.
+1. **Writing rules:** each place where the text breaks a rule of
+   `references/writing.md`.
+2. **Numbers:** each number that differs from the result file it is said to
+   come from, with the file and the value there.
+3. **Clarity and generated prose:** the problems that the `revise` skill's
+   Review section describes, in its format.
+
+It must not rewrite anything. Save its answer unchanged as `report/review.md`.
+
+Then:
+
+- Correct every number in list 2 from its result file; these are errors, not
+  choices. Tell the user which ones you corrected.
+- Treat lists 1 and 3 as the `revise` skill does, from its step 5 on: show them
+  grouped, ask which to apply (each question that touches a claim, a hedge or
+  a citation on its own), apply only those, check with its `fidelity.py`
+  against a copy of `report/report.tex` taken before the fixes (the number
+  corrections of list 2 are the only changes it may report), and show the diff.
+- Build again, and tell the user which points were left as they were, and
+  why.
