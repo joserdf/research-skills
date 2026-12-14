@@ -5,7 +5,10 @@
 """Check every recorded file. The recorder controls the inputs and invokes this automatically."""
 
 from array import array
+import ast
 import csv
+import gzip
+import io
 import json
 import math
 import os
@@ -13,6 +16,7 @@ from pathlib import Path
 import re
 import shlex
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from itertools import chain
 
@@ -44,11 +48,115 @@ def command_seeds(command):
             yield int(value)
 
 
+SEED_CALLS = frozenset({
+    "seed", "Random", "RandomState", "default_rng", "SeedSequence",
+    "MT19937", "PCG64", "Philox", "SFC64", "manual_seed", "manual_seed_all",
+})
+SEED_KEYWORDS = frozenset({"seed", "random_state"})
+SKIP_DIRS = frozenset({"runs", "outputs", ".git", "__pycache__", ".venv", "venv", "build"})
+MAX_SCRIPT_FILES = 64
+MAX_SCRIPT_BYTES = 1 << 20
+
+
+def _valid_seed(node):
+    if isinstance(node, ast.Constant) and type(node.value) is int and 0 <= node.value < 2**32:
+        return node.value
+    return None
+
+
+def _seeds_in_source(text):
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else ""
+            if name in SEED_CALLS:
+                for arg in node.args:
+                    value = _valid_seed(arg)
+                    if value is not None:
+                        yield value
+            for kw in node.keywords:
+                if kw.arg in SEED_KEYWORDS:
+                    value = _valid_seed(kw.value)
+                    if value is not None:
+                        yield value
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            pos_args = node.args.posonlyargs + node.args.args
+            for arg, default in zip(pos_args[-len(node.args.defaults):], node.args.defaults):
+                lower = arg.arg.lower()
+                if lower in SEED_KEYWORDS or lower.endswith("_seed"):
+                    value = _valid_seed(default)
+                    if value is not None:
+                        yield value
+            for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults):
+                if default is None:
+                    continue
+                lower = arg.arg.lower()
+                if lower in SEED_KEYWORDS or lower.endswith("_seed"):
+                    value = _valid_seed(default)
+                    if value is not None:
+                        yield value
+        elif isinstance(node, ast.Assign):
+            value = _valid_seed(node.value)
+            if value is None:
+                continue
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    lower = target.id.lower()
+                    if lower == "seed" or lower.endswith("_seed"):
+                        yield value
+
+
+def _experiment_root(folder):
+    resolved = Path(folder).resolve()
+    if resolved.parent.name == "runs":
+        return resolved.parent.parent
+    if resolved.name == "figures":
+        return resolved.parent
+    return None
+
+
+def script_seeds(folder):
+    """Scrape literal integer seeds from Python files in the experiment folder."""
+    root = _experiment_root(folder)
+    if root is None or not root.is_dir():
+        return
+    scanned = 0
+    for dirpath, dirnames, filenames in os.walk(str(root)):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for name in sorted(filenames):
+            if not name.endswith(".py"):
+                continue
+            path = Path(dirpath) / name
+            try:
+                if path.stat().st_size > MAX_SCRIPT_BYTES:
+                    continue
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            yield from _seeds_in_source(text)
+            scanned += 1
+            if scanned >= MAX_SCRIPT_FILES:
+                return
+
+
 def experiment_seeds(folder):
-    """Past runs can expand the search. They cannot narrow it."""
+    """Past runs and experiment scripts can expand the search. They cannot narrow it."""
     seen = set(COMMON)
     added = 0
-    for path in sorted(Path(folder).parent.glob('*/run.json'), reverse=True):
+    for seed in script_seeds(folder):
+        if seed not in seen:
+            seen.add(seed)
+            added += 1
+            yield seed
+            if added >= MAX_EXTRA_SEEDS:
+                return
+    resolved = Path(folder).resolve()
+    runs_dir = resolved.parent / "runs" if resolved.name == "figures" else resolved.parent
+    for path in sorted(runs_dir.glob('*/run.json'), reverse=True):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(record, dict):
@@ -165,6 +273,28 @@ class FileScan:
             column.frombytes(np.ascontiguousarray(values[pos:pos + take], dtype="=f8").tobytes())
             pos += take
 
+    def _ordered_transforms(self, name, y, index):
+        """Check diff (random walks / cumsum) and log (log-normal) via the fast index."""
+        offset = self.starts.get(name, 0)
+        if len(y) >= match.MINIMUM + 1:
+            d = np.diff(y)
+            if np.isfinite(d).all() and np.abs(d).max() <= 1e140 and np.ptp(d) > 1e-140:
+                self.search.positions += len(d)
+                for hit in match.ordered(d, index):
+                    hit["kind"] = "diff"
+                    hit["first_value"] += offset
+                    self.matches.append(dict(hit, series=name))
+                    self.search.extended.add(hit["seed"])
+        if y.min() > 0:
+            ly = np.log(y)
+            if np.isfinite(ly).all() and np.ptp(ly) > 1e-140:
+                self.search.positions += len(ly)
+                for hit in match.ordered(ly, index):
+                    hit["kind"] = "log"
+                    hit["first_value"] += offset
+                    self.matches.append(dict(hit, series=name))
+                    self.search.extended.add(hit["seed"])
+
     def standard(self, name, values):
         y = np.asarray(values)
         self.search.sequences += 1
@@ -174,10 +304,15 @@ class FileScan:
             return
         if np.ptp(y) == 0:
             return
-        for hit in match.ordered(y, self.search.prepare()):
+        index = self.search.prepare()
+        matched = False
+        for hit in match.ordered(y, index):
             hit["first_value"] += self.starts.get(name, 0)
             self.matches.append(dict(hit, series=name))
             self.search.extended.add(hit["seed"])
+            matched = True
+        if not matched:
+            self._ordered_transforms(name, y, index)
         return True
 
     def finish(self):
@@ -197,7 +332,11 @@ class FileScan:
 
     def advanced(self, bank):
         """Escalate unexplained series and test adjacent fields as paired observations."""
-        ordered = {h["series"] for h in self.matches if h["count"] == len(self.series.get(h["series"], ()))}
+        ordered = {
+            h["series"] for h in self.matches
+            if h["count"] >= len(self.series.get(h["series"], ())) - (1 if h["kind"] == "diff" else 0)
+            and h["series"] in self.series
+        }
         known = ordered.copy()
         fields = [name for name in self.series if name != "file order"]
         if len(fields) > MAX_ADVANCED_SERIES:
@@ -306,17 +445,24 @@ def text_values(scan, handle, size):
         return
     if first.lstrip().startswith(("{", "[")):
         if size <= MAX_JSON:
-            try:
-                document = json.loads(first + handle.read())
-            except ValueError:
-                handle.seek(0)
-                source = lines(handle)
+            raw_text = first + handle.read(MAX_JSON - len(first) + 1)
+            if len(raw_text) <= MAX_JSON:
+                try:
+                    document = json.loads(raw_text)
+                except ValueError:
+                    source = iter(raw_text.splitlines(True))
+                else:
+                    json_values(scan, document)
+                    return
             else:
-                json_values(scan, document)
-                return
+                if not raw_text.endswith(("\n", "\r")):
+                    raw_text += handle.readline(MAX_LINE + 1)
+                source = chain(raw_text.splitlines(True), source)
         else:
             source = chain([first], source)
         for line in source:
+            if len(line) > MAX_LINE:
+                raise ValueError("text line too long")
             if not line.strip():
                 continue
             try:
@@ -399,11 +545,69 @@ def array_values(scan, values, name):
         scan.extend(col_name, scan.columns[col_name], data[finite_mask[:, j], j])
 
 
+class _LimitedReader(io.RawIOBase):
+    def __init__(self, stream, limit):
+        self.stream = stream
+        self.remaining = limit
+        self.truncated = False
+
+    def readable(self):
+        return True
+
+    def readinto(self, buf):
+        if self.remaining <= 0:
+            if self.stream.read(1):
+                self.truncated = True
+            return 0
+        chunk = self.stream.read(min(len(buf), self.remaining))
+        count = len(chunk)
+        buf[:count] = chunk
+        self.remaining -= count
+        return count
+
+
+def xlsx_values(scan, bundle):
+    sheets = [
+        m for m in bundle.infolist()
+        if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", m.filename, re.IGNORECASE)
+    ]
+    sheets.sort(key=lambda m: int(re.search(r"(\d+)", m.filename).group(1)))
+    if not sheets:
+        scan.gaps.add("workbook contains no readable worksheets")
+        return
+    for member in sheets:
+        if member.file_size > MAX_MEMBER:
+            scan.gaps.add("worksheet larger than 64 MiB skipped")
+            continue
+        sheet = os.path.basename(member.filename)
+        with bundle.open(member) as source:
+            for _, elem in ET.iterparse(source, events=("end",)):
+                if elem.tag.endswith("}c") or elem.tag == "c":
+                    if elem.attrib.get("t", "") in ("", "n"):
+                        value = None
+                        for child in elem:
+                            if child.tag.endswith("}v") or child.tag == "v":
+                                value = child.text
+                                break
+                        if value is not None:
+                            ref = elem.attrib.get("r", "")
+                            col = re.match(r"[A-Za-z]+", ref)
+                            label = "{} column {}".format(sheet, col.group() if col else "?")
+                            scan.add(label, value)
+                    elem.clear()
+                elif elem.tag.endswith("}row") or elem.tag == "row":
+                    elem.clear()
+
+
 def numpy_values(scan, path, archive):
     if not archive:
         array_values(scan, np.load(path, mmap_mode="r", allow_pickle=False), "array")
         return
     with zipfile.ZipFile(path) as bundle:
+        names = {m.filename for m in bundle.infolist()}
+        if "xl/workbook.xml" in names and not any(n.endswith(".npy") for n in names):
+            xlsx_values(scan, bundle)
+            return
         for member in bundle.infolist():
             if not member.filename.endswith(".npy") or member.file_size > MAX_MEMBER:
                 scan.gaps.add("archive contains non-array data or a member larger than 64 MiB")
@@ -417,6 +621,20 @@ def numpy_values(scan, path, archive):
                 array_values(scan, array, member.filename)
 
 
+def gzip_values(scan, path):
+    with gzip.open(path, "rb") as raw:
+        inner = raw.read(4096)
+    if b"\0" in inner:
+        scan.gaps.add("unsupported binary format")
+        return
+    with gzip.open(path, "rb") as raw:
+        limited = _LimitedReader(raw, MAX_MEMBER)
+        with io.TextIOWrapper(io.BufferedReader(limited), encoding="utf-8-sig", newline="") as handle:
+            text_values(scan, handle, MAX_JSON)
+        if limited.truncated:
+            scan.gaps.add("compressed file truncated at 64 MiB")
+
+
 def read_file(search, path, size):
     scan = FileScan(search)
     try:
@@ -426,6 +644,8 @@ def read_file(search, path, size):
             numpy_values(scan, path, False)
         elif prefix.startswith(b"PK\x03\x04"):
             numpy_values(scan, path, True)
+        elif prefix.startswith(b"\x1f\x8b"):
+            gzip_values(scan, path)
         elif b"\0" in prefix:
             scan.gaps.add("unsupported binary format")
         else:
@@ -433,7 +653,7 @@ def read_file(search, path, size):
                 text_values(scan, handle, size)
     except UnicodeError:
         scan.gaps.add("unsupported encoding or binary format")
-    except (csv.Error, ValueError, RecursionError, zipfile.BadZipFile) as error:
+    except (csv.Error, ValueError, RecursionError, zipfile.BadZipFile, gzip.BadGzipFile, ET.ParseError) as error:
         scan.gaps.add("could not parse file ({})".format(error))
     except (ArithmeticError, OSError, EOFError, RuntimeError) as error:
         scan.gaps.add(str(error))
@@ -471,7 +691,7 @@ def check_outputs(folder, outputs, command):
             earlier = read_file(other, os.path.join(folder, name), outputs[name]["bytes"])
             earlier.advanced(list(search.index.bank(missing)))
             scan.gaps.update(earlier.gaps)
-            scan.matches.extend(h for h in earlier.matches if h["kind"] != "ordered")
+            scan.matches.extend(h for h in earlier.matches if h["kind"] not in ("ordered", "diff", "log"))
         result = files[name] = scan.result()
         if result["matches"]:
             hit = result["matches"][0]

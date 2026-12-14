@@ -15,7 +15,8 @@ skill's folder. Run every command from inside the experiment folder.
 
 1. Read the experiment's `PLAN.md`, `README.md`, `NOTES.md` if it exists, and
    the result files of its runs. Check `extra.checks.rng` in each `run.json`
-   where present. Describe any matches and relevant gaps, including those in
+   where present, and any figure CSV warnings printed by `report.py build`.
+   Describe any matches and relevant gaps, including those in
    simulations. A match alone cannot establish how the data were produced.
    Then read `references/writing.md`, which applies to everything you write here.
 2. Make the figures the report needs (see Figures).

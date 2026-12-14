@@ -150,7 +150,7 @@ after a restart, clone it again with the first line of the installation.
 - git and Python 3.6 or later for the core scripts.
 - For the automatic output checks, install [uv](https://docs.astral.sh/uv/)
   on the machine running the experiment. It supplies NumPy on demand.
-  The first numerical check builds a local index of about 1.62 GiB.
+  The first numerical check builds a local index of about 242 MiB.
 - For the `report` skill, a LaTeX installation with `latexmk`, and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.

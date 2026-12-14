@@ -1,7 +1,10 @@
 """Tests for skills/harness/check_experiment.py. Standard library only, so they also run on Python 3.6."""
 
 import ast
+import hashlib
+import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -159,6 +162,76 @@ class CheckExperimentTest(unittest.TestCase):
         result = self.check(cwd=os.path.dirname(self.experiment))
         self.assertEqual(result.returncode, 2)
         self.assertIn("inside an experiment folder", result.stderr)
+
+    def test_run_output_and_input_hashes_and_unrecorded_files_are_checked(self):
+        project = os.path.dirname(os.path.dirname(self.experiment))
+        data_file = os.path.join(project, "data", "points.txt")
+        write(data_file, "1 2 3\n")
+        run_id = "2026-01-01T000000Z-full"
+        run_dir = os.path.join(self.experiment, "runs", run_id)
+        summary = os.path.join(run_dir, "summary.json")
+        write(summary, '{"loss": 0.1}\n')
+        record = {
+            "id": run_id,
+            "purpose": "Check hashes.",
+            "status": "completed",
+            "elapsed_seconds": 1.0,
+            "code": {"commit": "a" * 40, "dirty": False},
+            "inputs": {
+                "points": {"path": "data/points.txt", "bytes": 6, "sha256": hashlib.sha256(b"1 2 3\n").hexdigest()},
+            },
+            "outputs": {
+                "summary.json": {"bytes": 14, "sha256": hashlib.sha256(b'{"loss": 0.1}\n').hexdigest()},
+                "outputs/remote_only.csv": {"bytes": 8, "sha256": "0" * 64},
+            },
+        }
+        write(os.path.join(run_dir, "run.json"), json.dumps(record))
+        # Dead runs keep empty outputs in run.json even when partial files were left behind.
+        dead_dir = os.path.join(self.experiment, "runs", "2026-01-01T000001Z-dead")
+        write(os.path.join(dead_dir, "partial.txt"), "leftover\n")
+        write(os.path.join(dead_dir, "run.json"), json.dumps({
+            "id": "2026-01-01T000001Z-dead", "purpose": "Killed.", "status": "dead",
+            "elapsed_seconds": None, "code": {"commit": "a" * 40, "dirty": False}, "outputs": {},
+        }))
+        self.assertEqual(
+            subprocess.run([sys.executable, os.path.join(TOOLS, "list_runs.py")], cwd=self.experiment).returncode, 0
+        )
+        # Missing remote outputs/ folder and dead-run leftovers are allowed.
+        self.assert_passes()
+
+        # Tampering with a recorded output is caught.
+        write(summary, '{"loss": 0.01}\n')
+        self.assert_problem("runs/{}: 'summary.json' does not match the hash recorded in run.json.".format(run_id))
+        write(summary, '{"loss": 0.1}\n')
+
+        # Adding an unrecorded file to a run folder is caught.
+        extra = os.path.join(run_dir, "fabricated.csv")
+        write(extra, "x\n1\n")
+        self.assert_problem("runs/{}: 'fabricated.csv' is not recorded in run.json.".format(run_id))
+        os.remove(extra)
+
+        # Removing a recorded local output is caught.
+        os.remove(summary)
+        self.assert_problem("runs/{}: recorded output 'summary.json' is missing.".format(run_id))
+        write(summary, '{"loss": 0.1}\n')
+
+        # Mutating a recorded local input is caught.
+        write(data_file, "9 9 9\n")
+        self.assert_problem("runs/{}: input 'points' (data/points.txt) does not match the hash".format(run_id))
+
+    def test_figure_csv_rng_match_warns_without_failing(self):
+        rng = random.Random(7654321)
+        values = [rng.random() for _ in range(20)]
+        write(os.path.join(self.experiment, "figures", "curve.py"), "SEED = 7654321\n")
+        write(os.path.join(self.experiment, "figures", "curve.pdf"), "%PDF-1.4\n")
+        write(
+            os.path.join(self.experiment, "figures", "curve.csv"),
+            "i,y\n" + "".join("{},{}\n".format(i, v) for i, v in enumerate(values)),
+        )
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("warning: RNG match in figures/curve.csv", result.stderr)
+        self.assertIn("seed 7654321", result.stderr)
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         with open(SCRIPT) as handle:

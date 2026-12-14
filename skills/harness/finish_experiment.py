@@ -91,6 +91,8 @@ def form_problems(experiment_folder):
         stderr=subprocess.PIPE,
         universal_newlines=True,
     )
+    if result.returncode == 0 and result.stderr:
+        sys.stderr.write(result.stderr)
     return result.stderr.strip() if result.returncode != 0 else ""
 
 

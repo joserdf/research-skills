@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from .index import ADDRESS_BITS, DRAWS, NAMES, WIDTH, fingerprints
+from .index import ADDRESS_BITS, DRAWS, NAMES, SLOTS, STRIDE, WIDTH, fingerprints
 
 MINIMUM = 12
 MARGIN = 10
@@ -16,7 +16,7 @@ RELATIVE = 1e-6
 
 
 def tolerance(y):
-    """Infer a decimal grid only if *all* values lie on it. Allow for refitting."""
+    """Infer a decimal grid or float32 quantization only if *all* values lie on it."""
     floor = RELATIVE * float(np.ptp(y))
     for places in range(10):
         step = 10. ** -places
@@ -25,6 +25,10 @@ def tolerance(y):
         units = y / step
         if np.max(np.abs(units - np.rint(units))) < 1e-6:
             return max(floor, .75 * step)
+    with np.errstate(over="ignore"):
+        f32 = y.astype(np.float32)
+    if np.isfinite(f32).all() and np.array_equal(y, f32.astype(np.float64)):
+        return max(floor, .75 * float(np.spacing(np.float32(np.abs(f32).max()))))
     return floor
 
 
@@ -49,23 +53,24 @@ def finding(kind, seed, name, offset, n, error, limit, evidence, **details):
                 evidence_bits=float(evidence), **details)
 
 
-def alignments(y, raw, keys, seeds):
+def alignments(y, keys, seeds, index):
     """Bin collisions are harmless. The caller must verify every proposed match."""
     needles = fingerprints(y) << ADDRESS_BITS
     starts = np.searchsorted(keys, needles)
     ends = np.searchsorted(keys, needles + (1 << ADDRESS_BITS))
     for pos in np.flatnonzero(ends > starts):
         for word in keys[starts[pos]:ends[pos]]:
-            row, skip = divmod(int(word) & ((1 << ADDRESS_BITS) - 1), DRAWS)
-            seed, generator = divmod(row, len(NAMES))
-            yield int(pos), seeds[seed], NAMES[generator], raw[row], skip
+            row, slot = divmod(int(word) & ((1 << ADDRESS_BITS) - 1), SLOTS)
+            seed_idx, generator = divmod(row, len(NAMES))
+            seed = seeds[seed_idx]
+            yield int(pos), seed, NAMES[generator], index.get_stream(seed, generator), slot * STRIDE
 
 
 def ordered(y, index):
     """Grow a matching nine-point anchor in both directions, then refit."""
     covered = 0
-    for raw, keys, seeds in index.tables():
-        for pos, seed, name, stream, skip in alignments(y, raw, keys, seeds):
+    for keys, seeds in index.tables():
+        for pos, seed, name, stream, skip in alignments(y, keys, seeds, index):
             if pos < covered:
                 continue
             x = stream[skip:skip + WIDTH]

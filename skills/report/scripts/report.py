@@ -13,6 +13,7 @@ report/report.pdf with latexmk.
 
 import argparse
 import datetime
+import json
 import os
 import re
 import shutil
@@ -175,6 +176,54 @@ def latex_errors():
     return errors
 
 
+def warn_figure_rng():
+    if not os.path.isdir("figures"):
+        return
+    files = {}
+    for name in sorted(os.listdir("figures")):
+        if name.endswith(".csv"):
+            path = os.path.join("figures", name)
+            if os.path.isfile(path) and os.path.getsize(path) >= 23:
+                files[name] = {"bytes": os.path.getsize(path)}
+    if not files:
+        return
+    script = os.path.normpath(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "harness", "output_checks.py")
+    )
+    if not os.path.isfile(script):
+        return
+    payload = json.dumps({"folder": os.path.realpath("figures"), "outputs": files, "command": []})
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    candidates = (
+        [["uv", "run", "--offline", "--no-config", "--no-project", "--script", script],
+         ["uv", "run", "--no-config", "--no-project", "--script", script]]
+        if shutil.which("uv") else [[sys.executable, "-B", script]]
+    )
+    for args in candidates:
+        try:
+            result = subprocess.run(
+                args, input=payload, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env
+            )
+        except OSError:
+            continue
+        if result.returncode == 0:
+            try:
+                rng_files = (json.loads(result.stdout).get("rng") or {}).get("files") or {}
+            except ValueError:
+                return
+            for name, report in sorted(rng_files.items()):
+                matches = (report or {}).get("matches") or []
+                if matches:
+                    hit = matches[0]
+                    print(
+                        "report: warning: RNG match in figures/{}, {!r}, {} values, {} seed {}".format(
+                            name, hit["series"], hit["count"], hit["generator"], hit["seed"]
+                        ),
+                        file=sys.stderr,
+                    )
+            return
+
+
 def build():
     locate()
     if not os.path.isfile("report/report.tex"):
@@ -185,6 +234,7 @@ def build():
         for problem in problems:
             print("  - " + problem, file=sys.stderr)
         return 1
+    warn_figure_rng()
     if shutil.which("latexmk") is None:
         raise Refusal("latexmk is not installed.")
     command = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-outdir=build", "report.tex"]

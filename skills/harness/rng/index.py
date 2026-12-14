@@ -23,22 +23,46 @@ SEEDS = tuple(sorted(set(range(1024)) | set(range(1990, 2031)) | {
 }))
 COMMON = (0, 1, 2, 3, 4, 5, 7, 10, 11, 12, 13, 42, 100, 123, 1234, 12345, 2020, 2021,
           2022, 2023, 2024, 2025, 2026, 31415, 666, 777, 999, 1000, 9999, 4242, 5489, 123456789)
-NAMES = ("random.Random.random", "random.Random.gauss", "numpy.RandomState.random",
-         "numpy.RandomState.standard_normal", "numpy.default_rng.random", "numpy.default_rng.standard_normal")
-VERSION = 1
+NAMES = (
+    "random.Random.random",
+    "random.Random.gauss",
+    "random.Random.normalvariate",
+    "numpy.RandomState.random",
+    "numpy.RandomState.standard_normal",
+    "numpy.default_rng.random",
+    "numpy.default_rng.standard_normal",
+)
+VERSION = 2
 WIDTH = 9
-ADDRESS_BITS = 27  # 6 * 1107 * 16384 draws fit in the low bits of a uint64.
+STRIDE = 4  # Every >=12-draw match covers 4 windows, so stride 4 guarantees an anchor.
+SLOTS = DRAWS // STRIDE
+ADDRESS_BITS = 27  # Supports up to 32,768 strided streams in the low bits of a uint64.
+
+
+def stream(seed, generator):
+    if generator == 0:
+        draw = random.Random(seed).random
+        return np.fromiter((draw() for _ in range(DRAWS)), float, DRAWS)
+    if generator == 1:
+        draw = random.Random(seed).gauss
+        return np.fromiter((draw(0., 1.) for _ in range(DRAWS)), float, DRAWS)
+    if generator == 2:
+        draw = random.Random(seed).normalvariate
+        return np.fromiter((draw(0., 1.) for _ in range(DRAWS)), float, DRAWS)
+    if generator == 3:
+        return np.random.RandomState(seed).random_sample(DRAWS)
+    if generator == 4:
+        return np.random.RandomState(seed).standard_normal(DRAWS)
+    if generator == 5:
+        return np.random.default_rng(seed).random(DRAWS)
+    if generator == 6:
+        return np.random.default_rng(seed).standard_normal(DRAWS)
+    raise ValueError("unknown generator index: {}".format(generator))
 
 
 def streams(seed):
-    uniform = random.Random(seed).random
-    gauss = random.Random(seed).gauss
-    yield np.fromiter((uniform() for _ in range(DRAWS)), float, DRAWS)
-    yield np.fromiter((gauss(0., 1.) for _ in range(DRAWS)), float, DRAWS)
-    yield np.random.RandomState(seed).random_sample(DRAWS)
-    yield np.random.RandomState(seed).standard_normal(DRAWS)
-    yield np.random.default_rng(seed).random(DRAWS)
-    yield np.random.default_rng(seed).standard_normal(DRAWS)
+    for generator in range(len(NAMES)):
+        yield stream(seed, generator)
 
 
 def fingerprints(values):
@@ -62,24 +86,21 @@ def digest(path):
 
 
 def build(path, seeds):
-    """Write, sort in place and atomically publish a complete read-only index."""
+    """Write, sort in place and atomically publish a complete read-only key index."""
     count = len(seeds) * len(NAMES)
-    if count * DRAWS > 1 << ADDRESS_BITS:
+    if count * SLOTS > 1 << ADDRESS_BITS:
         raise ValueError("too many streams for the index format")
+    per_stream = len(range(0, DRAWS - WIDTH + 1, STRIDE))
     print("Building RNG reference index in {} ...".format(path.parent), file=sys.stderr)
     with tempfile.TemporaryDirectory(dir=str(path.parent)) as tmp:
         new = Path(tmp) / path.name
-        raw = np.memmap(new, mode='w+', dtype='float64', shape=(count, DRAWS))
-        keys = np.memmap(new, mode='r+', dtype='uint64', offset=raw.nbytes,
-                         shape=(count, DRAWS - WIDTH + 1))
-        offsets = np.arange(keys.shape[1], dtype='uint64')
+        keys = np.memmap(new, mode='w+', dtype='uint64', shape=(count, per_stream))
+        slots = np.arange(per_stream, dtype='uint64')
         for i, row in enumerate(itertools.chain.from_iterable(map(streams, seeds))):
-            raw[i] = row
-            keys[i] = (fingerprints(row) << ADDRESS_BITS) | (i * DRAWS + offsets)
+            keys[i] = (fingerprints(row)[::STRIDE] << ADDRESS_BITS) | (i * SLOTS + slots)
         keys.reshape(-1).sort()
-        raw.flush()
         keys.flush()
-        del raw, keys
+        del keys
         checksum = digest(new)
         marker = new.with_suffix('.sha256')
         marker.write_text(checksum)
@@ -101,11 +122,11 @@ def cached(seeds=SEEDS):
     """Verify contents before use. Concurrent workers share reads and one build on Unix."""
     root = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "research-skills"
     root.mkdir(parents=True, exist_ok=True)
-    spec = (VERSION, DRAWS, WIDTH, ADDRESS_BITS, NAMES, seeds, sys.byteorder)
+    spec = (VERSION, DRAWS, WIDTH, STRIDE, ADDRESS_BITS, NAMES, seeds, sys.byteorder)
     identity = hashlib.sha256(repr(spec).encode()).hexdigest()[:16]
     path = root / ("rng-v{}-{}.bin".format(VERSION, identity))
-    count = len(NAMES) * len(seeds)
-    size = count * (2 * DRAWS - WIDTH + 1) * 8
+    per_stream = len(range(0, DRAWS - WIDTH + 1, STRIDE))
+    size = len(NAMES) * len(seeds) * per_stream * 8
     with path.with_suffix('.lock').open('a') as lock:
         if os.name == 'posix':
             import fcntl
@@ -126,30 +147,37 @@ class Index:
     def __init__(self, extra=(), seeds=SEEDS):
         path, self.checksum = cached(seeds)
         self.seeds = seeds
-        self.raw = np.memmap(path, mode='r', dtype='float64', shape=(len(seeds) * len(NAMES), DRAWS))
-        self.keys = np.memmap(path, mode='r', dtype='uint64', offset=self.raw.nbytes)
+        self.keys = np.memmap(path, mode='r', dtype='uint64')
+        self._streams = {}
         self.extra = {}
         self.add_seeds(extra)
 
+    def get_stream(self, seed, generator):
+        key = (int(seed), generator)
+        row = self._streams.get(key)
+        if row is None:
+            row = stream(seed, generator)
+            self._streams[key] = row
+        return row
+
     def add_seeds(self, seeds):
+        per_stream = len(range(0, DRAWS - WIDTH + 1, STRIDE))
+        slots = np.arange(per_stream, dtype='uint64')
         for seed in sorted(set(seeds).difference(self.seeds, self.extra)):
-            raw = np.stack(list(streams(seed)))
-            ids = np.arange(raw.size, dtype='uint64').reshape(raw.shape)[:, :DRAWS - WIDTH + 1]
-            keys = ((fingerprints(raw) << ADDRESS_BITS) | ids).ravel()
+            parts = []
+            for g in range(len(NAMES)):
+                row = self.get_stream(seed, g)
+                parts.append((fingerprints(row)[::STRIDE] << ADDRESS_BITS) | (g * SLOTS + slots))
+            keys = np.concatenate(parts)
             keys.sort()
-            self.extra[seed] = (raw, keys)
+            self.extra[seed] = keys
 
     def bank(self, seeds):
         for seed in sorted(seeds):
-            if seed in self.extra:
-                rows = self.extra[seed][0]
-            else:
-                start = self.seeds.index(seed) * len(NAMES)
-                rows = self.raw[start:start + len(NAMES)]
-            for name, row in zip(NAMES, rows):
-                yield seed, name, row
+            for g, name in enumerate(NAMES):
+                yield seed, name, self.get_stream(seed, g)
 
     def tables(self):
-        yield self.raw, self.keys, self.seeds
-        for seed, (raw, keys) in self.extra.items():
-            yield raw, keys, (seed,)
+        yield self.keys, self.seeds
+        for seed, keys in self.extra.items():
+            yield keys, (seed,)

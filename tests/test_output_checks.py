@@ -1,6 +1,7 @@
 """End-to-end checks on output formats, including fixed reference draws."""
 
 import ast
+import gzip
 import json
 import os
 import random
@@ -9,6 +10,7 @@ import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
+import zipfile
 
 TOOLS = Path(__file__).resolve().parents[1] / "skills" / "harness"
 sys.dont_write_bytecode = True
@@ -131,14 +133,14 @@ class OutputChecksTest(unittest.TestCase):
         self.assertEqual(self.scan()["status"], "unchecked")
     def test_index_shape_integrity_and_reuse(self):
         self.assertEqual((len(set(index.SEEDS)), len(set(index.COMMON))), (1107, 32))
-        self.assertEqual((index.DRAWS, len(index.NAMES)), (16384, 6))
+        self.assertEqual((index.DRAWS, len(index.NAMES)), (16384, 7))
         self.assertTrue(set(index.COMMON).issubset(index.SEEDS))
         with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.path.parent.resolve())}):
             small = (42,)
             ref = index.Index(seeds=small)
-            self.assertIsInstance(ref.raw, np.memmap)
+            self.assertIsInstance(ref.keys, np.memmap)
             self.assertFalse(ref.keys.flags.writeable)
-            path = Path(ref.raw.filename)
+            path = Path(ref.keys.filename)
             checksum = ref.checksum
             del ref
             with mock.patch.object(index, "build", side_effect=AssertionError("rebuilt")):
@@ -148,7 +150,7 @@ class OutputChecksTest(unittest.TestCase):
             self.assertNotEqual(index.digest(path), checksum)
             index.cached(small)
             self.assertEqual(index.digest(path), checksum)
-            with mock.patch.object(index, "VERSION", 2):
+            with mock.patch.object(index, "VERSION", index.VERSION + 1):
                 self.assertNotEqual(index.cached(small)[0], path)
 
     def test_late_offsets_signed_scale_and_extra_seed_in_all_six_streams(self):
@@ -343,6 +345,84 @@ class OutputChecksTest(unittest.TestCase):
         with mock.patch.object(output_checks, "MAX_EXTRA_SEEDS", 3):
             seeds = list(output_checks.experiment_seeds(runs / "current"))
         self.assertEqual(seeds, [50004, 50003, 50002])
+
+    def test_diff_log_float32_and_normalvariate_detection(self):
+        z = np.random.RandomState(42).standard_normal(32)
+        walk = np.cumsum(0.5 + 0.2 * z)
+        hit, = self.scan(json.dumps(walk.tolist()))["matches"]
+        self.assertEqual((hit["kind"], hit["seed"], hit["count"]), ("diff", 42, 31))
+
+        lognorm = np.exp(2.0 + 0.3 * z)
+        hit, = self.scan(json.dumps(lognorm.tolist()))["matches"]
+        self.assertEqual((hit["kind"], hit["seed"], hit["count"]), ("log", 42, 32))
+
+        f32 = (100.0 + 0.1 * z).astype(np.float32)
+        with self.path.open("wb") as handle:
+            np.save(handle, f32)
+        hit, = self.scan()["matches"]
+        self.assertEqual((hit["seed"], hit["count"]), (42, 32))
+
+        rng = random.Random(42)
+        nv = [rng.normalvariate(3.0, 0.5) for _ in range(20)]
+        hit, = self.scan(json.dumps(nv))["matches"]
+        self.assertEqual((hit["generator"], hit["seed"], hit["count"]), ("random.Random.normalvariate", 42, 20))
+
+    def test_gzip_and_xlsx_formats(self):
+        gz_path = self.path.with_name("results.csv.gz")
+        with gzip.open(gz_path, "wt", encoding="utf-8") as handle:
+            handle.write("id,val\n")
+            for i, v in enumerate(NORMAL):
+                handle.write("{},{}\n".format(i, v))
+        scan = output_checks.read_file(self.search, gz_path, gz_path.stat().st_size)
+        hit, = scan.result()["matches"]
+        self.assertEqual((hit["seed"], hit["count"]), (42, 15))
+
+        bin_gz = self.path.with_name("blob.gz")
+        with gzip.open(bin_gz, "wb") as handle:
+            handle.write(b"\0\x01binary")
+        scan = output_checks.read_file(self.search, bin_gz, bin_gz.stat().st_size)
+        self.assertEqual(scan.result()["status"], "unchecked")
+
+        xlsx_path = self.path.with_name("table.xlsx")
+        rows_xml = "".join(
+            '<row r="{r}"><c r="A{r}" t="s"><v>{i}</v></c><c r="B{r}"><v>{v}</v></c></row>'.format(
+                r=i + 2, i=i, v=v
+            )
+            for i, v in enumerate(NORMAL)
+        )
+        sheet_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>'
+            + rows_xml + "</sheetData></worksheet>"
+        )
+        with zipfile.ZipFile(xlsx_path, "w") as zf:
+            zf.writestr("xl/workbook.xml", "<workbook/>")
+            zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
+        scan = output_checks.read_file(self.search, xlsx_path, xlsx_path.stat().st_size)
+        hit, = scan.result()["matches"]
+        self.assertEqual((hit["series"], hit["seed"], hit["count"]), ("sheet1.xml column B", 42, 15))
+
+    def test_ast_script_seeds_recover_hardcoded_non_common_seeds(self):
+        exp = self.path.parent / "exp"
+        run_dir = exp / "runs" / "2026-01-01T000000Z-sim"
+        run_dir.mkdir(parents=True)
+        (exp / "sim.py").write_text(
+            "SEED = 7654321\n"
+            "import numpy as np\n"
+            "rng = np.random.default_rng(8765432)\n"
+            "def f(random_state=9876543): return helper(seed=6543210)\n"
+        )
+        scraped = list(output_checks.script_seeds(run_dir))
+        self.assertEqual(set(scraped), {7654321, 8765432, 9876543, 6543210})
+        y = np.round(np.random.default_rng(8765432).standard_normal(64), 2)
+        out = run_dir / "data.json"
+        out.write_text(json.dumps(y.tolist()))
+        with mock.patch.object(output_checks, "Index", side_effect=lambda extra=(): index.Index(extra=extra, seeds=index.SEEDS)):
+            report = output_checks.check_outputs(str(run_dir), {"data.json": {"bytes": out.stat().st_size}}, [])["rng"]
+        self.assertEqual(report["status"], "match")
+        hit, = report["files"]["data.json"]["matches"]
+        self.assertEqual((hit["kind"], hit["seed"]), ("rounded", 8765432))
 
     def test_harness_syntax(self):
         for script in list((TOOLS / "rng").glob("*.py")) + [TOOLS / "output_checks.py"]:
