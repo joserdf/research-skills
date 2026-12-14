@@ -1,4 +1,4 @@
-"""Tests for skills/harness/remote.py. Standard library only, so they also run on Python 3.6.
+"""Integration tests for skills/harness/remote.py.
 
 The machine is a folder on this one, so no test opens a connection.
 """
@@ -318,6 +318,24 @@ class RemoteTest(unittest.TestCase):
         self.commit("Add the run", folder=self.worktree)
         checked = self.run_in(self.experiment, [sys.executable, "../../" + PLACE + "/check_experiment.py"])
         self.assertEqual(checked.returncode, 0, checked.stderr)
+
+    def test_a_remote_match_is_visible_without_copying_the_large_file(self):
+        self.add_the_machine()
+        write(os.path.join(self.experiment, "results.py"),
+              "import sys, random, json\n"
+              "rng = random.Random(42)\n"
+              "with open(sys.argv[1] + '/outputs/draws.json', 'w') as f:\n"
+              "    json.dump([rng.random() for i in range(20)], f)\n")
+        self.commit("Write a control", folder=self.worktree)
+        result = self.record("control")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        fetched = self.remote("fetch", "machine")
+        self.assertIn("completed (RNG match)", fetched.stdout)
+        listed = self.run_in(self.experiment, [sys.executable, "../../" + PLACE + "/list_runs.py"])
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        self.assertIn("**match**", read(os.path.join(self.experiment, "README.md")))
+        run, = os.listdir(os.path.join(self.experiment, "runs"))
+        self.assertEqual(os.listdir(os.path.join(self.experiment, "runs", run)), ["run.json"])
 
     def test_fetch_takes_a_run_only_from_the_checkout_where_it_was_made(self):
         self.add_the_machine()

@@ -1,0 +1,11 @@
+rngdetect
+Copyright 2026 Dan Elton and the Metascience Observatory contributors
+
+This product includes software developed by the Metascience Observatory
+(https://github.com/The-Metascience-Observatory).
+
+research-skills adapts the seed lists and statistical methods from rngdetect
+revision 3210266bd5f0e72889f8a85602e9aff06793c3bf
+https://github.com/The-Metascience-Observatory/metascience-observatory-rng-detector
+Changes include a local packed index and CPU-only checks for numerical run outputs.
+The accompanying Apache License 2.0 covers the adapted material.

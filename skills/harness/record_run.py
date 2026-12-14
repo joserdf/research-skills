@@ -27,6 +27,9 @@ Where git is not installed, as on the compute nodes of some clusters, it can
 start a run only in a checkout that remote.py made. It reads the commit from
 the files of that checkout and writes null for "dirty", because it cannot look
 for changes itself: remote.py did that before the command started.
+
+After the command ends, check every recorded output for seeded random number
+sequences. Findings and gaps go in extra.checks, independent of the exit code.
 """
 
 import argparse
@@ -249,6 +252,22 @@ def run_command(command):
     return exit_code, "cancelled" if signals_received else "failed"
 
 
+def check_outputs(folder, outputs, command):
+    """Run the numerical checker separately so its dependencies cannot break recording."""
+    if not outputs:
+        return {"rng": {"status": "unchecked", "files": {}, "search": {}}}
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output_checks.py")
+    args = [sys.executable, "-B", script]
+    if shutil.which("uv"):
+        args = ["uv", "run", "--no-config", "--no-project", "--script", script]
+    payload = json.dumps(dict(folder=folder, outputs=outputs, command=command))
+    result = subprocess.run(args, input=payload, stdout=subprocess.PIPE, universal_newlines=True,
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    if result.returncode != 0:
+        raise RuntimeError("checker exited with code {} (requires uv or NumPy >= 1.24)".format(result.returncode))
+    return json.loads(result.stdout)
+
+
 def record_run(options, command):
     experiment_folder = os.path.realpath(os.getcwd())
     has_git = shutil.which("git") is not None
@@ -326,8 +345,17 @@ def record_run(options, command):
         exit_code=exit_code,
         outputs=describe_outputs(run_folder),
     )
+    try:
+        checks = check_outputs(run_folder, record["outputs"], command)
+    except Exception as error:
+        # A failed check must never leave a successfully finished command marked running.
+        print("record_run: output checks failed: {}".format(error), file=sys.stderr)
+        files = {name: {"status": "unchecked", "gaps": [str(error)]} for name in record["outputs"]}
+        checks = {"rng": {"status": "unchecked", "error": str(error), "files": files}}
+    record["extra"]["checks"] = checks
     write_record(run_folder, record)
-    print("record_run: {} {} after {} s".format(run_folder, status, elapsed), file=sys.stderr)
+    print("record_run: {} {} after {} s (RNG {})".format(
+        run_folder, status, elapsed, checks["rng"]["status"].replace("_", " ")), file=sys.stderr)
     return exit_code if exit_code >= 0 else 128 - exit_code
 
 

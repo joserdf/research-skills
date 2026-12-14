@@ -62,6 +62,10 @@ refuses to start while anything is uncommitted.
   each file that the command reads with `--input <name>=<path>`.
 - A number quoted in `README.md` comes from a result file in a run folder, and
   the text names that file.
+- Keep the values behind measurements in the run folder in their original
+  order. The recorder checks all output files, including simulations.
+  Read `extra.checks.rng` in `run.json`. Tell the user about matches and
+  gaps that affect a result. Never remove or reorder values to clear a warning.
 - After a run, update the table of runs in `README.md` with
   `python3 ../../.agents/skills/harness/list_runs.py`. Do not edit
   the table by hand.
@@ -91,6 +95,9 @@ inside the experiment folder:
   job script is a file of the experiment, and it calls `record_run.py` as above.
 - Where the nodes that run jobs have no internet, build the environment on the
   login node before the submission, with `remote.py run <machine> -- <command>`.
+  Prepare the checker's dependencies and index there too, using
+  `uv run ../../.agents/skills/harness/output_checks.py --prepare` with the
+  same cache directory as the job.
 - To learn when a run is over, start `wait` as a background command and go on
   with other work. It takes the number that `sbatch` or `run --detach` printed:
 

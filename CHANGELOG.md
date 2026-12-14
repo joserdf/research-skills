@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- The run recorder saves the command, code revision, input and output hashes,
+  and checks every recorded output for matches to seeded random numbers.
+- Run tables and remote fetches show matches. Each run's `run.json` includes
+  the evidence, search limits and any gaps in coverage.
+
+### Changed
+
+- Shared scripts and templates moved from `skills/research-setup/tools/` to
+  `skills/harness/`. Copy the full skills folder and run `research-setup`
+  again to update the project instructions. Update paths in existing job scripts.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

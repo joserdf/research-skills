@@ -319,7 +319,12 @@ def status_in(record):
 def read_run_status(run):
     try:
         with open(os.path.join("runs", run, "run.json"), encoding="utf-8") as handle:
-            return json.load(handle).get("status", "unknown")
+            record = json.load(handle)
+        status = record.get("status", "unknown")
+        rng = record.get("extra", {}).get("checks", {}).get("rng", {})
+        if status != "running" and rng.get("status") == "match":
+            return status + " (RNG match)"
+        return status
     except (OSError, ValueError):
         return "unknown"
 

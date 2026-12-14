@@ -14,8 +14,10 @@ skill's folder. Run every command from inside the experiment folder.
 ## Steps
 
 1. Read the experiment's `PLAN.md`, `README.md`, `NOTES.md` if it exists, and
-   the result files of its runs. Then read `references/writing.md`, which
-   applies to everything you write here.
+   the result files of its runs. Check `extra.checks.rng` in each `run.json`
+   where present. Describe any matches and relevant gaps, including those in
+   simulations. A match alone cannot establish how the data were produced.
+   Then read `references/writing.md`, which applies to everything you write here.
 2. Make the figures the report needs (see Figures).
 3. Run `python3 scripts/report.py start`. It creates `report/report.tex` with
    the project, the experiment and the date filled in. Fill in the title, and

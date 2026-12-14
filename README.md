@@ -10,6 +10,10 @@ The skills include a small harness of templates and Python scripts that
 standardises the research workflow and automatically checks for completeness,
 consistency and traceability throughout an experiment.
 
+After each run, the [harness](skills/harness/README.md) checks the output
+files for sequences that a seeded random number generator can reproduce.
+A match may be expected, for example in a simulation.
+
 <p align="center">
   <img src="docs/workflow.svg" width="780" alt="The workflow. You describe an idea, approve the plan, ask for runs, judge the results, ask for the report and agree that the experiment is over. The agent writes the plan, records every run on your computer, on a workstation or on a Slurm cluster, writes the report as a PDF and merges the experiment. The plan, the run records and the report are kept in the project.">
 </p>
@@ -104,7 +108,9 @@ The last four folders appear when they are first used.
 ## Installing it in a project
 
 Open a terminal in the folder of your project. The folder may be empty, or it
-may already hold work. These four lines copy the skills into it:
+may already hold work. These commands install the latest release. To try the
+unreleased recorder and checks from this checkout, skip the clone and copy
+the contents of this checkout's `skills/` instead.
 
     git clone --depth 1 --branch v0.1.0 https://github.com/mpds/research-skills /tmp/research-skills
     mkdir -p .agents/skills .claude
@@ -137,7 +143,7 @@ you want and copy the skills again.
     rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
-The copy includes `harness/`, which holds the shared scripts and templates.
+Copy `harness/` along with the four skills when the version includes it.
 Then call `research-setup` again. It replaces the marked part of `AGENTS.md`
 and tells you what changed in the rules. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is
@@ -145,8 +151,10 @@ after a restart, clone it again with the first line of the installation.
 
 ## What you need installed
 
-- git, and Python 3.6 or later. The scripts use only Python's standard library,
-  so there is nothing to install with pip.
+- git and Python 3.6 or later for the core scripts.
+- For the automatic output checks, install [uv](https://docs.astral.sh/uv/)
+  on the machine running the experiment. It supplies NumPy on demand.
+  The first numerical check builds a local index of about 1.62 GiB.
 - For the `report` skill, a LaTeX installation with `latexmk`, and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.
@@ -159,10 +167,12 @@ after a restart, clone it again with the first line of the installation.
 
 The scripts have tests, for those who want to change them:
 
-    python3 -m unittest discover -s tests
+    uv run --with 'numpy>=1.24,<3' python -m unittest discover -s tests
 
-They need git and Python 3.8 or later, and nothing else.
+The full suite needs git and Python 3.9 or later.
 
 ## Licence
 
-The scripts and the texts are under the MIT licence, which is in `LICENSE`.
+The project uses the MIT licence in `LICENSE`. The RNG checks include
+[material adapted from rngdetect](skills/harness/rng/NOTICE) under the
+[Apache 2.0 licence](skills/harness/rng/LICENSE).

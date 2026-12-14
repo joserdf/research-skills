@@ -1,4 +1,4 @@
-"""Tests for skills/harness/record_run.py. Standard library only, so they also run on Python 3.6."""
+"""Integration tests for skills/harness/record_run.py."""
 
 import ast
 import hashlib
@@ -131,7 +131,10 @@ class RecordRunTest(unittest.TestCase):
         self.assertEqual(record["code"], {"commit": self.git("rev-parse", "HEAD"), "dirty": False})
         self.assertEqual(record["inputs"], {})
         self.assertEqual(record["environment"]["python"], platform.python_version())
-        self.assertEqual(record["extra"], {})
+        check = record["extra"]["checks"]["rng"]
+        self.assertEqual(check["status"], "unchecked")
+        self.assertEqual(set(check["files"]), set(record["outputs"]))
+        self.assertIn("gaps", check["files"]["outputs/table.csv"])
         self.assertTrue(record["command"].endswith(" runs/{} 0".format(run_id)))
         self.assertNotIn("{run_dir}", record["command"])
 
@@ -197,6 +200,48 @@ class RecordRunTest(unittest.TestCase):
         record = self.read_record(self.run_folders()[0])
         self.assertEqual((record["status"], record["exit_code"]), ("failed", 3))
         self.assertIn("summary.json", record["outputs"])
+
+    def test_every_output_is_checked_even_when_the_command_writes_its_own_checks_and_fails(self):
+        script = (
+            "import os, random, sys\n"
+            "os.chdir(sys.argv[1])\n"
+            "open('checks.json', 'w').write('{\"rng\":false}')\n"
+            "rng = random.Random(971)\n"
+            "with open('outputs/control.dat', 'w') as f:\n"
+            "    f.write('id,simulated\\n')\n"
+            "    for i in range(32): f.write('%s,%s\\n' % (i, rng.gauss(12, 0.5)))\n"
+            "sys.exit(3)\n"
+        )
+        result = self.record("--label", "pilot", "--purpose", "Try it.", "--",
+                             sys.executable, "-c", script, "{run_dir}", "--seed", "971")
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertIn("RNG match", result.stderr)
+        record = self.read_record(self.run_folders()[0])
+        self.assertEqual((record["status"], record["exit_code"]), ("failed", 3))
+        check = record["extra"]["checks"]["rng"]
+        self.assertEqual(check["status"], "match")
+        self.assertIn(971, check["search"]["seeds"])
+        self.assertEqual(set(check["files"]), set(record["outputs"]))
+        hit, = check["files"]["outputs/control.dat"]["matches"]
+        self.assertEqual((hit["seed"], hit["count"], hit["series"]), (971, 32, "column 2 (simulated)"))
+
+    def test_a_checker_failure_cannot_change_a_completed_command(self):
+        commands = tempfile.TemporaryDirectory()
+        self.addCleanup(commands.cleanup)
+        fake_bin = commands.name
+        uv = os.path.join(fake_bin, "uv")
+        write(uv, "#!/bin/sh\nexit 11\n")
+        os.chmod(uv, 0o755)
+        result = self.record("--label", "pilot", "--purpose", "Check failure.", "--",
+                             sys.executable, "-c", WRITE_RESULTS, "{run_dir}", "0",
+                             env={"PATH": fake_bin + os.pathsep + os.environ["PATH"]})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = self.read_record(self.run_folders()[0])
+        self.assertEqual((record["status"], record["exit_code"]), ("completed", 0))
+        rng = record["extra"]["checks"]["rng"]
+        self.assertEqual(rng["status"], "unchecked")
+        self.assertIn("code 11", rng["error"])
+        self.assertEqual(set(rng["files"]), set(record["outputs"]))
 
     def test_a_command_that_cannot_start_is_recorded_as_failed(self):
         result = self.record("--label", "pilot", "--purpose", "Try it.", "--", "no-such-program", "{run_dir}")

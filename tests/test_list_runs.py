@@ -72,6 +72,18 @@ class ListRunsTest(unittest.TestCase):
         )
         self.assertEqual(self.read_readme(), expected)
 
+    def test_old_and_new_records_share_a_table_without_reclassifying_old_runs(self):
+        self.add_run(record("2026-01-01T000000Z-old", "Before checks."))
+        new = record("2026-01-02T000000Z-new", "With checks.")
+        new["extra"] = {"checks": {"rng": {"status": "match"}}}
+        self.add_run(new)
+        self.assertEqual(self.list_runs().returncode, 0)
+        text = self.read_readme()
+        self.assertIn("RNG check |", text)
+        self.assertIn("1.43 s | — |", text)
+        self.assertIn("1.43 s | **match** |", text)
+        self.assertEqual(self.list_runs("--check").returncode, 0)
+
     def test_running_failed_and_long_runs_are_shown(self):
         self.add_run(record("2026-01-01T000000Z-a", "Wait | see.", status="running", seconds=None))
         self.add_run(record("2026-01-01T000001Z-b", "Fail.", status="failed", seconds=300, dirty=True))
