@@ -79,7 +79,8 @@ Several sessions may work at once, each in the worktree of its experiment.
   `python3 .agents/skills/harness/claim.py <name> --by "<agent> <skill> <date>"`.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
-- Shared files are `literature/`, `directions/`, `LESSONS.md` and `roadmap/`.
+- Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/` and
+  `brainstorms/`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
   `python3 .agents/skills/harness/shared.py commit -m "<message>" <path>...`,
@@ -215,6 +216,10 @@ It lives in the backend recorded in `.agents/research.json` under `"roadmap"`:
 files in `roadmap/`, GitHub issues or Plane work items.
 `python3 .agents/skills/harness/roadmap.py backend` prints which one.
 
+- New questions usually come from the `brainstorm` skill, which turns an idea
+  into questions and competing hypotheses, ranks them by a tournament of
+  debates, and keeps the record in `brainstorms/<date>-<slug>.md`
+  (`tournament.py check` lists what it lacks).
 - Read and change it with the `roadmap` skill. It follows the backend's
   commands, writes nothing the user has not approved, and adds no labels.
 - An experiment names the roadmap question it works on in its `README.md`.
