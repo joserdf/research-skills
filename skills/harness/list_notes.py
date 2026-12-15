@@ -23,6 +23,7 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 sys.path.insert(0, HERE)
 import citations  # noqa: E402  (beside this script)
 

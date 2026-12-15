@@ -72,6 +72,11 @@ class RemoteTest(unittest.TestCase):
         write(os.path.join(self.experiment, "PLAN.md"), filled("PLAN.md"))
         write(os.path.join(self.experiment, "README.md"), filled("README.md"))
         write(os.path.join(self.experiment, "STATE.md"), filled("STATE.md").replace("`planning`", "`executing`"))
+        write(
+            os.path.join(self.experiment, "reviews", "2026-01-02-plan.md"),
+            "# Review: plan\n\n**Date:** 2026-01-02\n**Roles:** methods\n\n## Findings\n\nNone.\n\n"
+            "## Summary\n\nNo findings.\n",
+        )
         write(os.path.join(self.experiment, "results.py"), WRITE_RESULTS)
         self.commit("Write the plan", folder=self.worktree)
 

@@ -48,15 +48,18 @@ with `python3 .agents/skills/harness/new_experiment.py <slug>`,
 which makes a branch and a worktree, `.worktrees/<YYYY-MM-DD>-<slug>/`, with
 the new experiment folder in it. The project folder is the folder that holds
 `.worktrees/`. Do the work of the experiment inside the worktree. Write
-`PLAN.md`, `README.md` and `STATE.md` under the headings they come with. When
-the user approves the plan, set the status to `active` and the phase to
-`executing`. Runs are refused until then.
+`PLAN.md`, `README.md` and `STATE.md` under the headings they come with. The
+plan is reviewed with the `review` skill, which keeps each review and the
+user's decisions in the experiment's `reviews/`. When the user approves the
+plan, set the status to `active` and the phase to `executing`. Runs are refused
+until then, and the phase is refused without a complete review of the plan.
 
 Run an approved plan with the `execute` skill, which runs it in waves and
 verifies it against the plan, and then write the report with the `report`
-skill. `python3 ../../.agents/skills/harness/check_experiment.py`, from inside
-the experiment folder, checks the files of an experiment and that the phase fits
-the status.
+skill. The report's PDF for the reader, `report/report.pdf`, is written only
+after a review of the report. `python3 ../../.agents/skills/harness/check_experiment.py`,
+from inside the experiment folder, checks the files of an experiment, its
+reviews, and that the phase fits the status.
 
 When the user agrees that an experiment is over, set the status in its
 `README.md` to `finished` or `abandoned` and the phase in its `STATE.md` to

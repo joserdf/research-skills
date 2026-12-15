@@ -37,11 +37,15 @@ user). If the idea is missing, ask what the user wants to find out.
    Link every ADR from the section of `PLAN.md` it bears on. Run
    `python3 ../../.agents/skills/harness/check_experiment.py --plan` from the
    experiment folder, fix what it lists, and commit.
-6. **Approve the plan.** Tell the user where `PLAN.md` is, name the choices in
+6. **Review the plan.** Run the `review` skill on `PLAN.md` (kind `plan`). It
+   asks the user for the roles, records every finding with the user's decision
+   in `reviews/`, and applies the accepted ones. `check_experiment.py` refuses
+   the phase `executing` without a complete review of the plan.
+7. **Approve the plan.** Tell the user where `PLAN.md` is, name the choices in
    it that no ADR covered, and ask for the approval of the plan. This approval
    is separate from the ADR approvals. Change the plan, and any ADR it touches
    (asking again for that ADR), and commit, until the user approves.
-7. **Hand over.** Set the status in `README.md` to `active` and the phase in
+8. **Hand over.** Set the status in `README.md` to `active` and the phase in
    `STATE.md` to `executing`, with the next step "run the plan with the
    `execute` skill" and a History line. Commit, and stop.
 

@@ -1,0 +1,124 @@
+"""Tests for skills/harness/reviews.py. Standard library only, so they also run on Python 3.6."""
+
+import ast
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
+SCRIPT = os.path.join(TOOLS, "reviews.py")
+sys.path.insert(0, TOOLS)
+import reviews  # noqa: E402
+
+FINDING = (
+    "### {n}. A point\n- **Severity:** {severity}\n- **Role:** methods\n- **Where:** PLAN.md, Method\n"
+    "- **Finding:** Something.\n- **Decision:** {decision}\n\n"
+)
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        handle.write(text)
+
+
+def review(findings="None.", kind="plan", roles="methods"):
+    return "# Review: {}\n\n**Date:** 2026-01-02\n**Roles:** {}\n\n## Findings\n\n{}\n\n## Summary\n\nDone.\n".format(
+        kind, roles, findings)
+
+
+class ReviewsTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.folder = os.path.realpath(self.temporary.name)
+        self.path = os.path.join(self.folder, "reviews", "2026-01-02-plan.md")
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def run_script(self, *arguments):
+        return subprocess.run(
+            [sys.executable, SCRIPT] + list(arguments),
+            cwd=self.folder,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            universal_newlines=True,
+        )
+
+    def problems(self, text):
+        write(self.path, text)
+        return reviews.parse(self.path)[2]
+
+    def test_a_review_without_findings_is_complete(self):
+        self.assertEqual(self.problems(review()), [])
+
+    def test_decided_findings_are_complete(self):
+        findings = FINDING.format(n=1, severity="critical", decision="accepted: rewrote the method") + FINDING.format(
+            n=2, severity="minor", decision="deferred: STATE.md, Pending decisions")
+        self.assertEqual(self.problems(review(findings)), [])
+
+    def test_each_problem_of_a_finding_is_listed(self):
+        findings = FINDING.format(n=1, severity="huge", decision="maybe: later") + FINDING.format(
+            n=3, severity="minor", decision="")
+        found = " ".join(self.problems(review(findings)))
+        self.assertIn("finding 1: the severity must be one of critical, major, minor", found)
+        self.assertIn("finding 1: the decision must read", found)
+        self.assertIn("numbered 1, 2, 3", found)
+        self.assertIn("finding 3 lacks Decision", found)
+
+    def test_the_header_lines_are_checked(self):
+        found = " ".join(self.problems("# A review\n\n**Roles:**\n\n## Findings\n\nNone.\n\n## Summary\n\nDone.\n"))
+        self.assertIn("'# Review: <kind>'", found)
+        self.assertIn("**Date:** YYYY-MM-DD", found)
+        self.assertIn("must name the roles", found)
+
+    def test_new_writes_an_incomplete_skeleton_with_a_fresh_name(self):
+        first = self.run_script("new", "plan")
+        second = self.run_script("new", "plan")
+        self.assertEqual((first.returncode, second.returncode), (0, 0), first.stderr + second.stderr)
+        self.assertNotEqual(first.stdout.strip(), second.stdout.strip())
+        self.assertTrue(second.stdout.strip().endswith("-plan-2.md"))
+        kind, covers, problems = reviews.parse(os.path.join(self.folder, first.stdout.strip()))
+        self.assertEqual(kind, "plan")
+        self.assertTrue(any("Findings is empty" in problem for problem in problems))
+
+    def test_seal_pins_the_files_and_covering_follows_them(self):
+        report = os.path.join(self.folder, "report", "report.tex")
+        write(report, "text\n")
+        write(self.path, review(kind="report"))
+        result = self.run_script("seal", self.path, "report/report.tex")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(report, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        with open(self.path) as handle:
+            self.assertIn("**Covers:** `report/report.tex` sha256:" + digest, handle.read())
+        self.assertEqual(reviews.covering(self.folder, "report", ["report/report.tex"]), self.path)
+        self.assertIsNone(reviews.covering(self.folder, "plan", ["report/report.tex"]))
+        write(report, "changed\n")
+        self.assertIsNone(reviews.covering(self.folder, "report", ["report/report.tex"]))
+
+    def test_seal_twice_keeps_one_covers_line(self):
+        write(os.path.join(self.folder, "a.tex"), "a\n")
+        write(self.path, review())
+        self.run_script("seal", self.path, "a.tex")
+        self.run_script("seal", self.path, "a.tex")
+        with open(self.path) as handle:
+            self.assertEqual(handle.read().count("**Covers:**"), 1)
+        self.assertEqual(reviews.parse(self.path)[2], [])
+
+    def test_check_exits_one_on_a_problem(self):
+        write(self.path, review(FINDING.format(n=1, severity="major", decision="")))
+        result = self.run_script("check", self.path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("finding 1 lacks Decision", result.stderr)
+
+    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
+        with open(SCRIPT) as handle:
+            ast.parse(handle.read(), feature_version=(3, 6))
+
+
+if __name__ == "__main__":
+    unittest.main()

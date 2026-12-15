@@ -5,6 +5,7 @@ Call it from inside an experiment folder:
 
     python3 <skill folder>/scripts/report.py start [--language en|pt]
     python3 <skill folder>/scripts/report.py build
+    python3 <skill folder>/scripts/report.py final
 
 start copies the template to report/report.tex and fills in the project, the
 experiment and the date. The template's language is the one given, else the
@@ -12,7 +13,10 @@ project's (`"language"` in .agents/research.json, which research-setup
 writes), else English. build checks report/report.tex against the template
 whose preamble it has, writes report/references.bib from the literature notes
 of the papers that report.tex cites (citations.py of the harness), and then
-makes report/report.pdf with latexmk.
+makes the draft report/build/report.pdf with latexmk. final does the same and
+then writes report/report.pdf, the PDF for the reader, but only when reviews/
+of the experiment holds a complete review of kind report whose Covers line
+matches report/report.tex as it is now (reviews.py of the harness).
 """
 
 import argparse
@@ -189,20 +193,36 @@ def run_problems(body):
     return problems
 
 
-def citations_module():
-    """citations.py of the harness: the one beside this skill, else the project's copy."""
+def harness_module(name):
+    """A module of the harness: the one beside this skill, else the project's copy."""
     folders = [os.path.join(HERE, "..", "..", "harness")]
     experiments = os.path.dirname(os.path.realpath(os.getcwd()))
     folders.append(os.path.join(os.path.dirname(experiments), ".agents", "skills", "harness"))
     for folder in folders:
-        if os.path.isfile(os.path.join(folder, "citations.py")):
+        if os.path.isfile(os.path.join(folder, name + ".py")):
+            sys.dont_write_bytecode = True  # no __pycache__ in the project's harness
             sys.path.insert(0, os.path.abspath(folder))
             try:
-                import citations
+                return __import__(name)
             finally:
                 sys.path.pop(0)
-            return citations
-    raise Refusal("citations.py of the harness was not found beside this skill nor in .agents/skills/harness/.")
+    raise Refusal("{}.py of the harness was not found beside this skill nor in .agents/skills/harness/.".format(name))
+
+
+def citations_module():
+    return harness_module("citations")
+
+
+def review_problems():
+    """Why report/report.pdf cannot be written yet: no complete report review that covers report.tex as it is."""
+    reviews = harness_module("reviews")
+    if reviews.covering(".", "report", ["report/report.tex"]):
+        return []
+    return [
+        "There is no complete review of kind report in reviews/ that covers report/report.tex as it is now. "
+        "Review the report with the review skill, decide every finding, apply the accepted ones, and seal "
+        "the review: reviews.py seal reviews/<review>.md report/report.tex. Any later edit needs a new review."
+    ]
 
 
 def bibliography(body):
@@ -304,13 +324,15 @@ def warn_figure_rng():
             return
 
 
-def build():
+def build(final=False):
     locate()
     if not os.path.isfile("report/report.tex"):
         raise Refusal("There is no report/report.tex. Run start first.")
     text = read("report/report.tex")
     language = template_of(text) or project_language(os.getcwd())
     problems = find_problems(text, read(TEMPLATES[language]), language)
+    if final:
+        problems += review_problems()
     if problems:
         print("report: not built. Fix these first:", file=sys.stderr)
         for problem in problems:
@@ -332,6 +354,10 @@ def build():
         for line in latex_errors():
             print("  " + line, file=sys.stderr)
         return 1
+    if not final:
+        print("report: wrote the draft report/build/report.pdf. After the review, final writes report/report.pdf.",
+              file=sys.stderr)
+        return 0
     shutil.copyfile("report/build/report.pdf", "report/report.pdf")
     print("report: wrote report/report.pdf", file=sys.stderr)
     return 0
@@ -339,11 +365,13 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(description="Start and build the report of an experiment.")
-    parser.add_argument("action", choices=["start", "build"])
+    parser.add_argument("action", choices=["start", "build", "final"])
     parser.add_argument("--language", choices=sorted(TEMPLATES), help="for start: the template's language")
     options = parser.parse_args()
     try:
-        return start(options.language) if options.action == "start" else build()
+        if options.action == "start":
+            return start(options.language)
+        return build(final=options.action == "final")
     except Refusal as refusal:
         print("report: {}".format(refusal), file=sys.stderr)
         return 2

@@ -12,7 +12,9 @@ before a run. finish_experiment.py runs the whole check before the merge.
 
 The title lines and the headings come from experiment-template/, which is
 beside this script. The plan of an abandoned experiment is not checked.
-STATE.md must have a phase that fits the status in README.md.
+STATE.md must have a phase that fits the status in README.md. Every file in
+reviews/ must have the form that reviews.py describes, and the phases executing,
+verifying and reporting need a complete review of the plan there.
 """
 
 import argparse
@@ -25,6 +27,9 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
+sys.path.insert(0, HERE)
+import reviews  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -39,6 +44,8 @@ PHASES_OF = {
     "finished": ["closed"],
     "abandoned": ["closed"],
 }
+# The phases that need a complete review of the plan in reviews/.
+REVIEWED = ["executing", "verifying", "reporting"]
 MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md"]
 FIGURE = [".py", ".pdf", ".csv"]
 
@@ -273,7 +280,22 @@ def find_problems(plan_only):
     else:
         problems += form_problems("STATE.md", state, read(os.path.join(TEMPLATE, "STATE.md")))
         problems += state_problems(state, status)
+        problems += review_problems(state)
     return problems + folder_problems() + run_problems()
+
+
+def review_problems(state):
+    """The form of every file in reviews/, and the plan review that executing needs."""
+    problems = reviews.problems_in(".")
+    found = PHASE.search(state)
+    phase = found.group(1) if found else None
+    if phase in REVIEWED and not reviews.complete(".", "plan"):
+        message = (
+            "STATE.md: the phase is `{}`, but reviews/ holds no complete review of the plan. "
+            "Review PLAN.md with the review skill, and decide every finding, before executing."
+        )
+        problems.append(message.format(phase))
+    return problems
 
 
 def main():

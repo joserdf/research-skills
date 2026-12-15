@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Review files: the record of one review of a plan, a report or a paper.
+
+The review skill writes one file per review in the reviews/ folder beside what
+it reviewed: experiments/<name>/reviews/ for a plan or a report, and
+papers/<name>/reviews/ for a paper. The file holds the roles that reviewed, each
+finding, and the user's decision on it:
+
+    # Review: plan
+    **Date:** 2026-12-15
+    **Roles:** methods, statistician
+    **Covers:** `report/report.tex` sha256:<hex>      (for a report or a paper)
+
+    ## Findings
+    ### 1. <short title>
+    - **Severity:** critical | major | minor
+    - **Role:** <one of the roles>
+    - **Where:** <file and section>
+    - **Finding:** <what is wrong, and why it matters>
+    - **Decision:** accepted: <what was changed> | rejected: <why> | deferred: <where it is recorded>
+
+    ## Summary
+    <a few lines>
+
+A review is complete when every finding has a decision. A Covers line pins the
+file the decisions were applied to: once that file changes, the review no longer
+covers it. The other scripts of the harness, and report.py, use this module.
+Called alone:
+
+    python3 .agents/skills/harness/reviews.py new KIND [FOLDER]
+    python3 .agents/skills/harness/reviews.py check REVIEW.md [...]
+    python3 .agents/skills/harness/reviews.py seal REVIEW.md PATH [PATH ...]
+
+new writes an empty review of that kind in FOLDER/reviews/ (FOLDER is the
+current folder by default) and prints its path. check lists the problems of
+review files. seal writes the Covers lines of a review for the files as they are
+now; PATH is relative to the folder that holds reviews/.
+"""
+
+import datetime
+import hashlib
+import os
+import re
+import sys
+
+TITLE = re.compile(r"^# Review: *([a-z0-9][a-z0-9-]*)\s*$")
+FIELD = re.compile(r"^\*\*{}:\*\* *(.*?)\s*$", flags=re.MULTILINE)
+COVERS = re.compile(r"^\*\*Covers:\*\* *`([^`]+)` *sha256:([0-9a-f]{64})\s*$", flags=re.MULTILINE)
+HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
+FINDING = re.compile(r"^### +(\d+)\. *(.*?)\s*$", flags=re.MULTILINE)
+ITEM = re.compile(r"^- \*\*([A-Za-z]+):\*\* *(.*?)\s*$", flags=re.MULTILINE)
+COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SEVERITIES = ["critical", "major", "minor"]
+DECISIONS = ["accepted", "rejected", "deferred"]
+SECTIONS = ["Findings", "Summary"]
+ITEMS = ["Severity", "Role", "Where", "Finding", "Decision"]
+NONE = re.compile(r"^none\.?$", flags=re.IGNORECASE)
+
+SKELETON = """# Review: {kind}
+
+**Date:** {date}
+**Roles:** <!-- the roles the user chose, separated by commas -->
+
+## Findings
+
+<!-- One block per finding, ordered by severity, numbered from 1, or the word None.
+
+### 1. <short title>
+- **Severity:** critical | major | minor
+- **Role:** <role>
+- **Where:** <file and section>
+- **Finding:** <what is wrong, and why it matters>
+- **Decision:** accepted: <what was changed> | rejected: <why> | deferred: <where it is recorded>
+-->
+
+## Summary
+
+<!-- A few lines: what the reviewers found, and what was decided. -->
+"""
+
+
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def field(text, name):
+    found = re.compile(FIELD.pattern.format(name), flags=re.MULTILINE).search(text)
+    return found.group(1) if found else None
+
+
+def sections_of(text):
+    pieces = HEADING.split(text)
+    return list(zip(pieces[1::2], (piece.strip() for piece in pieces[2::2])))
+
+
+def finding_problems(name, findings):
+    """The problems of the blocks under Findings."""
+    if NONE.match(findings):
+        return []
+    blocks = FINDING.split(findings)
+    if blocks[0].strip() or len(blocks) < 4:
+        return ["{}: Findings must hold '### 1. <title>' blocks, or the word None.".format(name)]
+    problems = []
+    numbers = [int(number) for number in blocks[1::3]]
+    if numbers != list(range(1, len(numbers) + 1)):
+        problems.append("{}: the findings must be numbered 1, 2, 3 and so on.".format(name))
+    for number, _title, body in zip(blocks[1::3], blocks[2::3], blocks[3::3]):
+        where = "{}: finding {}".format(name, number)
+        items = dict(ITEM.findall(body))
+        missing = [item for item in ITEMS if not items.get(item)]
+        if missing:
+            problems.append("{} lacks {}.".format(where, ", ".join(missing)))
+        severity = items.get("Severity", "")
+        if severity and severity not in SEVERITIES:
+            problems.append("{}: the severity must be one of {}.".format(where, ", ".join(SEVERITIES)))
+        decision = items.get("Decision", "")
+        word, _, reason = decision.partition(":")
+        if decision and (word.strip() not in DECISIONS or not reason.strip()):
+            problems.append("{}: the decision must read '<{}>: <text>', as the user gave it.".format(
+                where, "|".join(DECISIONS)))
+    return problems
+
+
+def parse(path):
+    """The kind, the covered files and the problems of a review file."""
+    name = os.path.basename(path)
+    try:
+        text = read(path)
+    except (OSError, UnicodeDecodeError) as error:
+        return None, [], ["{}: cannot be read: {}".format(name, error)]
+    text = COMMENT.sub("", text)
+    title = TITLE.match(text.split("\n", 1)[0])
+    kind = title.group(1) if title else None
+    problems = []
+    if kind is None:
+        problems.append("{}: the first line must read '# Review: <kind>', such as plan or report.".format(name))
+    if not DATE.match(field(text, "Date") or ""):
+        problems.append("{}: the date line must read **Date:** YYYY-MM-DD.".format(name))
+    if not (field(text, "Roles") or "").strip(" ,"):
+        problems.append("{}: the roles line must name the roles that reviewed.".format(name))
+    covers = COVERS.findall(text)
+    if field(text, "Covers") is not None and len(covers) != len(re.findall(r"^\*\*Covers:\*\*", text, re.M)):
+        problems.append("{}: a covers line must read **Covers:** `<path>` sha256:<hex>. Write it with seal.".format(name))
+    found = sections_of(text)
+    if [heading for heading, _ in found] != SECTIONS:
+        problems.append("{}: the headings must be exactly {}.".format(name, " and ".join(SECTIONS)))
+    sections = dict(found)
+    if not sections.get("Findings"):
+        problems.append("{}: Findings is empty. Write the findings, or the word None.".format(name))
+    else:
+        problems += finding_problems(name, sections["Findings"])
+    if "Summary" in sections and not sections["Summary"]:
+        problems.append("{}: the section 'Summary' is empty.".format(name))
+    return kind, covers, problems
+
+
+def review_files(folder):
+    """The review files in folder/reviews/, oldest name first."""
+    reviews = os.path.join(folder, "reviews")
+    if not os.path.isdir(reviews):
+        return []
+    return [os.path.join(reviews, name) for name in sorted(os.listdir(reviews)) if name.endswith(".md")]
+
+
+def problems_in(folder):
+    problems = []
+    for path in review_files(folder):
+        problems += ["reviews/" + problem for problem in parse(path)[2]]
+    return problems
+
+
+def complete(folder, kind):
+    """The complete reviews of a kind in folder/reviews/, newest name last."""
+    found = []
+    for path in review_files(folder):
+        review_kind, covers, problems = parse(path)
+        if review_kind == kind and not problems:
+            found.append((path, covers))
+    return found
+
+
+def covering(folder, kind, paths):
+    """The complete review of a kind whose Covers lines match every path as it is now, or None."""
+    current = {}
+    for path in paths:
+        full = os.path.join(folder, path)
+        if not os.path.isfile(full):
+            return None
+        current[path] = sha256_of(full)
+    for review, covers in reversed(complete(folder, kind)):
+        if current and all(dict(covers).get(path) == digest for path, digest in current.items()):
+            return review
+    return None
+
+
+def new(kind, folder):
+    if not re.match(r"^[a-z0-9][a-z0-9-]*$", kind):
+        raise ValueError("the kind must be lowercase letters, digits and hyphens, such as plan or report")
+    reviews = os.path.join(folder, "reviews")
+    if not os.path.isdir(reviews):
+        os.makedirs(reviews)
+    date = datetime.date.today().isoformat()
+    stem, number = "{}-{}".format(date, kind), 1
+    path = os.path.join(reviews, stem + ".md")
+    while os.path.exists(path):
+        number += 1
+        path = os.path.join(reviews, "{}-{}.md".format(stem, number))
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(SKELETON.format(kind=kind, date=date))
+    return path
+
+
+def seal(review, paths):
+    """Replace the Covers lines of a review with the files as they are now."""
+    base = os.path.dirname(os.path.dirname(os.path.abspath(review)))
+    lines = []
+    for path in paths:
+        full = os.path.join(base, path)
+        if not os.path.isfile(full):
+            raise ValueError("there is no file {} beside reviews/".format(path))
+        lines.append("**Covers:** `{}` sha256:{}".format(path, sha256_of(full)))
+    text = read(review)
+    kept = [line for line in text.split("\n") if not line.startswith("**Covers:**")]
+    at = next((index + 1 for index, line in enumerate(kept) if line.startswith("**Roles:**")), None)
+    if at is None:
+        raise ValueError("the review has no **Roles:** line to put the covers lines under")
+    with open(review, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(kept[:at] + lines + kept[at:]))
+
+
+def main(arguments):
+    usage = (__doc__ or "").strip()
+    if not arguments or arguments[0] not in ("new", "check", "seal"):
+        print(usage, file=sys.stderr)
+        return 2
+    action, rest = arguments[0], arguments[1:]
+    try:
+        if action == "new" and 1 <= len(rest) <= 2:
+            print(new(rest[0], rest[1] if len(rest) == 2 else "."))
+            return 0
+        if action == "seal" and len(rest) >= 2:
+            seal(rest[0], rest[1:])
+            print("reviews: sealed {} for {}".format(rest[0], ", ".join(rest[1:])), file=sys.stderr)
+            return 0
+        if action == "check" and rest:
+            problems = []
+            for path in rest:
+                problems += parse(path)[2]
+            if not problems:
+                return 0
+            print("reviews: these do not have the agreed form:", file=sys.stderr)
+            for problem in problems:
+                print("  - " + problem, file=sys.stderr)
+            return 1
+    except (OSError, ValueError) as error:
+        print("reviews: {}".format(error), file=sys.stderr)
+        return 2
+    print(usage, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

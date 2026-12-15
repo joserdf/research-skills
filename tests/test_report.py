@@ -11,6 +11,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "skills", "report", "scripts", "report.py")
+REVIEWS = os.path.join(HERE, "..", "skills", "harness", "reviews.py")
 RUN = "2026-01-01T000000Z-full"
 SECTIONS = [
     "Background and question", "What was run", "How the result was measured",
@@ -196,16 +197,18 @@ class ReportTest(unittest.TestCase):
         self.write_complete_report()
         result = self.report("build")
         self.assertEqual(result.returncode, 0, result.stderr)
-        with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
+        with open(os.path.join(self.experiment, "report", "build", "report.pdf"), "rb") as handle:
             self.assertEqual(handle.read(5), b"%PDF-")
+        self.assertFalse(os.path.exists(os.path.join(self.experiment, "report", "report.pdf")))
 
     @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
     def test_a_complete_portuguese_report_is_built(self):
         self.write_complete_report(language="pt")
         result = self.report("build")
         self.assertEqual(result.returncode, 0, result.stderr)
-        with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
+        with open(os.path.join(self.experiment, "report", "build", "report.pdf"), "rb") as handle:
             self.assertEqual(handle.read(5), b"%PDF-")
+        self.assertFalse(os.path.exists(os.path.join(self.experiment, "report", "report.pdf")))
 
     @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
     def test_build_warns_on_figure_csv_rng_match(self):
@@ -219,7 +222,65 @@ class ReportTest(unittest.TestCase):
         result = self.report("build")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("warning: RNG match in figures/curve.csv", result.stderr)
-        self.assertTrue(os.path.isfile(os.path.join(self.experiment, "report", "report.pdf")))
+        self.assertTrue(os.path.isfile(os.path.join(self.experiment, "report", "build", "report.pdf")))
+
+    def write_review(self, kind="report", decision="accepted: fixed the caption"):
+        findings = (
+            "### 1. Caption names no run\n- **Severity:** minor\n- **Role:** cold reader\n"
+            "- **Where:** What was found\n- **Finding:** The caption is vague.\n- **Decision:** %s\n" % decision
+        )
+        path = os.path.join(self.experiment, "reviews", "2026-01-02-%s.md" % kind)
+        write(path, "# Review: %s\n\n**Date:** 2026-01-02\n**Roles:** cold reader\n\n## Findings\n\n%s\n"
+                    "## Summary\n\nOne small point.\n" % (kind, findings))
+        return path
+
+    def seal(self, review):
+        sealed = subprocess.run(
+            [sys.executable, REVIEWS, "seal", review, "report/report.tex"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+        )
+        self.assertEqual(sealed.returncode, 0, sealed.stderr)
+
+    def assert_not_final(self, message):
+        result = self.report("final")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(message, result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.experiment, "report", "report.pdf")))
+
+    def test_final_needs_a_report_review(self):
+        self.write_complete_report()
+        self.assert_not_final("no complete review of kind report")
+
+    def test_final_needs_a_sealed_review(self):
+        self.write_complete_report()
+        self.write_review()
+        self.assert_not_final("no complete review of kind report")
+
+    def test_final_needs_every_finding_decided(self):
+        self.write_complete_report()
+        review = self.write_review(decision="")
+        self.seal(review)
+        self.assert_not_final("no complete review of kind report")
+
+    def test_a_plan_review_does_not_make_a_report_final(self):
+        self.write_complete_report()
+        self.seal(self.write_review(kind="plan"))
+        self.assert_not_final("no complete review of kind report")
+
+    def test_an_edit_after_the_seal_needs_a_new_review(self):
+        self.write_complete_report()
+        self.seal(self.write_review())
+        write(self.tex, self.read_tex().replace("It worked.", "It worked well."))
+        self.assert_not_final("Any later edit needs a new review")
+
+    @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
+    def test_a_sealed_review_makes_the_final_pdf(self):
+        self.write_complete_report()
+        self.seal(self.write_review())
+        result = self.report("final")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
+            self.assertEqual(handle.read(5), b"%PDF-")
 
     def write_note(self, name, bibtex=True):
         project = os.path.dirname(os.path.dirname(self.experiment))

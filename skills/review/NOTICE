@@ -1,0 +1,49 @@
+The review skill adapts ideas from three projects. No file was copied; the
+roles and the instructions in SKILL.md and references/roles.md were written for
+this skill.
+
+- Reader personas reviewing a text one at a time (target reader, hostile
+  reader, domain expert, editor, out-of-target): ghost-writer,
+  https://github.com/simonediroma/claude-ghost-writer, version 1.0.0,
+  skill demolish-persona. MIT License, notice below.
+- Stateless read-only reviewer agents with one lens each, a synthesizer that
+  merges and deduplicates their findings, "paraphrase first" for the naive
+  reader, and implementation readiness: Elephant-Goldfish Model (egm),
+  https://github.com/google/elephant-goldfish-model, commit
+  403d8881d62022490637d740657b33f01e321ea8, agents comprehension,
+  implementation_readiness, zoom_out and synthesizer. Apache License 2.0, a
+  copy of which is in LICENSE-egm. Changes: the lenses were turned into roles
+  for scientific plans, reports and papers (methods, statistician, domain
+  expert, hostile reader, plan readiness, cold reader), the user picks the
+  roles each time and decides every finding, and the result is a review file
+  that the harness checks.
+- Reviewer independence (a reviewer gets only paths, a role and the objective,
+  never the author's summary or earlier critique): ARIS,
+  https://github.com/wanshuiyin/Auto-claude-code-research-in-sleep,
+  skills/shared-references/reviewer-independence.md. MIT License; idea only.
+
+========================================================================
+ghost-writer, https://github.com/simonediroma/claude-ghost-writer
+========================================================================
+
+MIT License
+
+Copyright (c) 2026 Simone Di Roma (https://github.com/simonediroma)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

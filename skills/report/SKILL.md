@@ -43,11 +43,18 @@ an answer the user did not give.
 5. Write the sections (see Sections), in the report's language. Leave the lines
    above `\title` as they are.
 6. Run `python3 scripts/report.py build` and fix what it lists, until it writes
-   `report/report.pdf`.
+   the draft `report/build/report.pdf`.
 7. Have the report checked and revised (see Check).
-8. Add a line under History in `STATE.md` ("report written, checked and
-   revised"), set Next step to "the user reads the report; then finish the
-   experiment", and commit. Tell the user where the PDF and the check are.
+8. Run the `review` skill on the report (kind `report`). It records every
+   finding with the user's decision in `reviews/`, applies the accepted ones,
+   and seals the review on `report/report.tex` as it then is.
+9. Run `python3 scripts/report.py final`. It writes `report/report.pdf` only
+   when a complete, sealed review of kind `report` covers `report/report.tex`
+   as it is; after any later edit, review again.
+10. Add a line under History in `STATE.md` ("report written, checked, revised
+   and reviewed"), set Next step to "the user reads the report; then finish
+   the experiment", and commit. Tell the user where the PDF, the check and the
+   review are.
    The phase becomes `closed` when the experiment is finished, as `AGENTS.md`
    describes.
 

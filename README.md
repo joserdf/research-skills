@@ -64,6 +64,7 @@ start one by itself when your request plainly asks for it.
 | `experiment` | When you have an idea that you want to test | It looks at what the project has already done, then interviews you in rounds through the question tool, each question with its recommended answer, records each settled decision as an ADR you approve, and writes the plan. It stops when you approve the plan. |
 | `execute` | When the plan is approved | It runs the whole plan in waves of parallel runs, checks for blockers before each wave, logs blockers in `STATE.md` and keeps independent work going, and verifies the result against the plan. |
 | `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
+| `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text blind; you decide each finding, and the review is kept in `reviews/`. |
 | `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
 | `voice` | Once per language | It builds your voice profile from samples of your writing and an interview. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
@@ -171,7 +172,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
@@ -208,4 +209,6 @@ The project uses the MIT licence in `LICENSE`. The RNG checks include
 [material adapted from rngdetect](skills/harness/rng/NOTICE) under the
 [Apache 2.0 licence](skills/harness/rng/LICENSE). The catalogs of the `revise`
 skill are adapted from humanizer and academic-humanizer, both under the MIT
-licence; see [its NOTICE](skills/revise/NOTICE).
+licence; see [its NOTICE](skills/revise/NOTICE). The `review` skill adapts
+ideas from ghost-writer (MIT) and the Elephant-Goldfish Model (Apache 2.0); see
+[its NOTICE](skills/review/NOTICE).
