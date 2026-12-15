@@ -1,5 +1,12 @@
 # research-skills
 
+> This is a fork of [mpds/research-skills](https://github.com/mpds/research-skills)
+> (v0.2.0). It adds a grilling interview with decision records to planning,
+> asks every question through the agent's question tool, keeps a `STATE.md`
+> per experiment, runs plans in parallel waves with `execute`, and adds
+> `revise` and `voice` for writing, with reports in English or Portuguese.
+> See the [changelog](CHANGELOG.md) for what changed.
+
 `research-skills` is a way of working for computational research that is done
 together with a coding agent, such as Claude Code or Codex. It is meant for
 researchers who let an agent write code, run experiments and read papers with
@@ -41,7 +48,7 @@ project, the agent keeps four habits:
   with the same sections for every paper, and the agent goes back to these
   notes when it plans the next experiment.
 
-## The four skills, and the rules for everyday work
+## The skills, and the rules for everyday work
 
 A skill is a set of written instructions that an agent follows for one kind of
 task. You call a skill by its name when you want that task done, by typing
@@ -51,8 +58,11 @@ start one by itself when your request plainly asks for it.
 | Skill | When you use it | What the agent does |
 | --- | --- | --- |
 | `research-setup` | Once, when you start using `research-skills` in a project | It prepares the project. |
-| `experiment` | When you have an idea that you want to test | It looks at what the project has already done, asks you its questions in one message, and writes the plan. It stops when you approve the plan. |
-| `report` | When you want an experiment written up | It draws the figures from the recorded results and writes the PDF. |
+| `experiment` | When you have an idea that you want to test | It looks at what the project has already done, then interviews you in rounds through the question tool, each question with its recommended answer, records each settled decision as an ADR you approve, and writes the plan. It stops when you approve the plan. |
+| `execute` | When the plan is approved | It runs the whole plan in waves of parallel runs, checks for blockers before each wave, logs blockers in `STATE.md` and keeps independent work going, and verifies the result against the plan. |
+| `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
+| `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
+| `voice` | Once per language | It builds your voice profile from samples of your writing and an interview. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 
 The rest of the work needs no skill. To start a run, to send it to a cluster
@@ -67,16 +77,19 @@ Suppose you wonder whether doubling the training set improves your model on a
 benchmark.
 
 1. You tell the agent the idea. It reads what the project already has on the
-   subject and comes back with a few questions, each with the answer it would
+   subject and interviews you in rounds, each question with the answer it would
    suggest: how to word the question exactly, how the result will be judged,
-   which data to use.
+   which data to use. Each settled decision becomes a short decision record
+   that you approve.
 2. It writes the plan to a file and tells you where it is. You read it, ask for
    changes if you want any, and approve it.
-3. You ask for the runs. If a run belongs on another machine, such as a
+3. You ask it to execute the plan. It groups the runs into waves that can run
+   in parallel, shows you the waves and what could block them, and after your
+   approval runs them, recording where it stands in `STATE.md`. If a run belongs on another machine, such as a
    workstation with a GPU or a Slurm cluster, the agent sends the committed
    code there, starts the run, and brings the record and the small result files
    back. Large output files stay on the machine that made them, unless you ask
-   for a copy.
+   for a copy. When every wave is done, it checks the result against the plan.
 4. When you want the experiment written up, you ask for the report. When you
    agree that the experiment is over, the agent merges it into the project.
 
@@ -85,14 +98,17 @@ two experiments that are in progress do not disturb each other.
 
 ## What a project looks like afterwards
 
-Everything that `research-skills` adds lives inside your project, so a
-colleague who clones the project gets the same skills and scripts, at the same
-version.
+What `research-skills` adds lives inside your project, so a colleague who
+clones the project gets the same scripts, at the same version, and the same
+skills too when they were copied into the project rather than installed for
+your user.
 
     my-project/
       AGENTS.md          the rules for agents: your own, and a part that the setup writes
       README.md          what the project wants to find out
-      .agents/skills/    the four skills and their shared harness
+      .agents/skills/    the shared harness, and the skills when they are copied into the project
+      .agents/research.json  the project's settings, such as the language of its reports
+      .agents/voice/     your voice profiles for this project, if any
       .claude/skills     a link to .agents/skills, which is where Claude Code looks
       experiments/       one folder for each experiment: plan, runs, figures, report
       literature/        one note for each paper that was read
@@ -101,12 +117,29 @@ version.
 
 The last four folders appear when they are first used.
 
-## Installing it in a project
+## Installing it
 
-Open a terminal in the folder of your project. The folder may be empty, or it
-may already hold work. These four lines copy the skills into it:
+### For your user, once
 
-    git clone --depth 1 --branch v0.2.0 https://github.com/mpds/research-skills /tmp/research-skills
+Install the skills where your agent looks for personal skills, for Claude Code
+`~/.claude/skills/`:
+
+    git clone --depth 1 --branch v0.3.0 https://github.com/joserdf/research-skills /tmp/research-skills
+    mkdir -p ~/.claude/skills
+    cp -R /tmp/research-skills/skills/* ~/.claude/skills/
+
+Then, in each project, call `/research-setup`. It copies the `harness` folder
+into the project's `.agents/skills/harness/`, so that the scripts a project
+relies on are versioned with it, and asks in which language the reports are
+written.
+
+### Into one project
+
+Alternatively, open a terminal in the folder of your project. The folder may
+be empty, or it may already hold work. These four lines copy the skills into
+it:
+
+    git clone --depth 1 --branch v0.3.0 https://github.com/joserdf/research-skills /tmp/research-skills
     mkdir -p .agents/skills .claude
     cp -R /tmp/research-skills/skills/* .agents/skills/
     ln -s ../.agents/skills .claude/skills
@@ -129,15 +162,16 @@ before.
 
 ### Updating a project
 
-To update, replace `v0.2.0` in the following commands with the release tag
-you want and copy the skills again.
+To update, replace `v0.3.0` in the following commands with the release tag
+you want and copy the skills again, to `~/.claude/skills/` for an install for
+your user, or to `.agents/skills/` as below for a project copy.
 
-    git -C /tmp/research-skills fetch --depth 1 origin tag v0.2.0
-    git -C /tmp/research-skills checkout --detach v0.2.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/report .agents/skills/ingest .agents/skills/harness
+    git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
+    git -C /tmp/research-skills checkout --detach v0.3.0
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
-Then call `research-setup` again. It replaces the marked part of `AGENTS.md`
+Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
 and tells you what changed in the rules. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is
 after a restart, clone it again with the first line of the installation.
@@ -148,7 +182,8 @@ after a restart, clone it again with the first line of the installation.
 - For the automatic output checks, install [uv](https://docs.astral.sh/uv/)
   on the machine running the experiment. It supplies NumPy on demand and builds
   a local reference index on first use.
-- For the `report` skill, a LaTeX installation with `latexmk`, and
+- For the `report` skill, a LaTeX installation with `latexmk` (and babel's
+  Portuguese support for reports in Portuguese), and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.
 - An agent that is allowed to commit in your project, because the skills commit
@@ -168,4 +203,6 @@ The full suite needs git and Python 3.9 or later.
 
 The project uses the MIT licence in `LICENSE`. The RNG checks include
 [material adapted from rngdetect](skills/harness/rng/NOTICE) under the
-[Apache 2.0 licence](skills/harness/rng/LICENSE).
+[Apache 2.0 licence](skills/harness/rng/LICENSE). The catalogs of the `revise`
+skill are adapted from humanizer and academic-humanizer, both under the MIT
+licence; see [its NOTICE](skills/revise/NOTICE).
