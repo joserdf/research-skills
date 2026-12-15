@@ -12,7 +12,8 @@ record gets the time of the mark. The time the run ended stays empty, because
 nobody knows it. It refuses a run that is not recorded as running.
 
 It does not look whether the run is really over. That is for you to know, from
-remote.py wait or from the processes and the queue of the machine.
+remote.py wait, from watchdog.py (a DEAD run), or from the processes and the
+queue of the machine.
 """
 
 import argparse

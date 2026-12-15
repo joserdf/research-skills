@@ -86,6 +86,9 @@ the time you expect, and ask for approval of the waves.
 - Start each long run in the background (a background command, `remote.py run
   --detach`, or a cluster submission) and follow it with `remote.py wait`
   started as a background command. Go on with other work meanwhile.
+- Before the first long run on a machine, start its watchdog
+  (`watchdog.py add . --start`, see Long executions in `AGENTS.md`). Read its
+  status and alerts at every check: a DEAD or STALE run is a blocker.
 - Give self-contained work that would fill this conversation (writing a job
   script, inspecting a large log, analysing the outputs of one run) to a fresh
   subagent where you can start one. Give it the paths, the rules it needs from

@@ -174,6 +174,20 @@ inside the experiment folder:
   reads one of them runs there too.
 - Do not edit anything on the machine. Change it here, commit and run again.
 
+## Long executions
+
+- A watchdog on each machine that holds long runs writes down the runs in
+  trouble while nobody looks: DEAD (the `record_run.py` of a running record is
+  gone), STALE (no file of the run changed for 30 minutes, or `--stale-after`)
+  and IDLE (its GPUs unused). Register the experiment folder and start it,
+  there or through `remote.py run <machine> --detach --`:
+
+      python3 ../../.agents/skills/harness/watchdog.py add . --start
+
+  Read `watchdog.py status` and `watchdog.py alerts` at every check and at the
+  start of a session. It only reports: you decide, mark a dead run with
+  `mark_dead.py`, and record a blocker.
+
 ## Literature
 
 What the project knows about a paper is a note,
