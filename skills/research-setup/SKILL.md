@@ -5,31 +5,54 @@ description: Put the research-skills conventions in place in a project, new or e
 
 # Setting up a project
 
-This skill puts the conventions in place in the project that holds it. The
-project may be an empty folder or one with work in it. Calling the skill again
-after a newer version of the skills was copied into `.agents/skills/` brings
-the project up to date.
+This skill puts the conventions in place in a project. The project may be an
+empty folder or one with work in it. Calling the skill again after a newer
+version of the skills was installed brings the project up to date.
 
-Work in the project folder, which is the one that holds `.agents/`.
+The skills are installed in one of two ways. Installed for the user (in
+`~/.claude/skills/` or the like), this skill copies the `harness` folder that
+sits beside its own folder into the project's `.agents/skills/harness/`; the
+other skills stay installed for the user. Copied into the project's
+`.agents/skills/`, the skills are all there already.
+
+Work in the project folder, which is the one that holds `.agents/`, or will.
+
+Every question to the user goes through the user-question tool:
+`AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
+only when no such tool works. Put your recommended answer first. Never assume
+an answer the user did not give.
 
 ## Steps
 
-1. Run `python3 .agents/skills/harness/setup_project.py`. It makes
-   the git repository if there is none, writes the rules for agents into
-   `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
-   lacks, and makes `.claude/skills` a link to `.agents/skills`. It prints one
-   line for each. If it refuses, tell the user what it said and stop.
-2. If it printed that `CLAUDE.md` does not bring `AGENTS.md` in, add the line
+1. **Language.** On a first setup, ask in which language the project's
+   reports are written: English (recommended unless the user writes in
+   Portuguese) or Portuguese. On an update, keep the language that
+   `.agents/research.json` records unless the user asks to change it.
+2. Run the setup script, with `--language en` or `--language pt` when the
+   user chose one:
+   - where the skills are copied into the project:
+     `python3 .agents/skills/harness/setup_project.py`;
+   - where they are installed for the user, the script beside this skill's
+     folder, with the project folder:
+     `python3 <skills folder>/harness/setup_project.py --project .`, which first
+     copies the harness into `.agents/skills/harness/` and then runs that copy.
+
+   It makes the git repository if there is none, writes the rules for agents
+   into `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
+   lacks, makes `.claude/skills` a link to `.agents/skills`, and records the
+   language in `.agents/research.json`. It prints one line for each. If it
+   refuses, tell the user what it said and stop.
+3. If it printed that `CLAUDE.md` does not bring `AGENTS.md` in, add the line
    `@AGENTS.md` at the end of `CLAUDE.md`. Without that line Claude Code does
    not read the rules.
-3. Read `AGENTS.md` from the top, and work by it from here on. Where a rule
+4. Read `AGENTS.md` from the top, and work by it from here on. Where a rule
    outside the marker lines contradicts one between them, show the user both
    and ask which one holds (see Rules of the project).
-4. See to the `README.md` of the project (see README).
-5. Commit `.agents/`, `.claude/skills`, `AGENTS.md`, `.gitignore`, and
+5. See to the `README.md` of the project (see README).
+6. Commit `.agents/`, `.claude/skills`, `AGENTS.md`, `.gitignore`, and
    `README.md` and `CLAUDE.md` if you changed them. Commit nothing else that
    the project may hold uncommitted.
-6. Tell the user in a few lines what was put in place. On an update, say what
+7. Tell the user in a few lines what was put in place. On an update, say what
    changed in the rules, from `git diff` of `AGENTS.md`.
 
 Leave what the project already holds as it is. Experiments and literature
@@ -55,7 +78,7 @@ starts there.
 
 - If there is none, write one with a title and one paragraph that says what the
   project wants to find out. Take that from what the user said when calling the
-  skill, or ask them. Do not make it up. If they are not there to answer, write
+  skill, or ask them through the question tool. Do not make it up. If they are not there to answer, write
   no README and say so.
 - If there is one, do not rewrite it. If it does not say what the project wants
   to find out, propose a paragraph for its top and add it when the user agrees.
