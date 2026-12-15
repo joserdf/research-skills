@@ -1,0 +1,120 @@
+---
+name: execute
+description: Run the whole approved plan of an experiment in a research project that follows the research-skills conventions, in parallel waves of runs, watching for blockers, and verify it against the plan. Use when the user asks to run, execute or carry out an experiment's plan.
+---
+
+# Executing a plan
+
+This skill carries out every run that an approved `PLAN.md` describes and
+checks the result against the plan. It follows the rules for runs in
+`AGENTS.md` (`record_run.py`, `remote.py`, `list_runs.py`), and adds to them
+three habits: plan the runs as waves, keep looking for what can run in
+parallel and what blocks, and verify before calling the work done.
+
+Work inside the experiment's worktree. Every question to the user goes through
+the user-question tool, as the `experiment` skill describes under Asking the
+user: `AskUserQuestion` in Claude Code, plain chat only when no such tool
+works, a recommended answer first, never an assumed answer.
+
+## Steps
+
+1. **Read the state.** Read `README.md`, `STATE.md`, `PLAN.md` with its
+   Amendments, and the ADRs it links. The status must be `active` and the phase
+   `executing` or `verifying`. Otherwise tell the user what the state is and
+   stop. If `STATE.md` shows work in progress, resume it from Next step and
+   Waves rather than starting again.
+2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
+   Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
+   to approve the waves, once. Within the approved waves and the plan, go on
+   without asking again.
+3. **Run the waves.** Run them in order, every run of a wave in parallel (see
+   Running). After each wave, bring the run folders back where they ran
+   elsewhere, update the table of runs with `list_runs.py`, update Waves and
+   History in `STATE.md`, and commit.
+4. **Verify.** When every wave is done, set the phase to `verifying` and check
+   the experiment against the plan (see Verification).
+5. **Hand over.** When the verification passes, set the phase to `reporting`,
+   with the next step "write the report with the `report` skill", add a History
+   line, commit, and tell the user what ran, what it found in a sentence or
+   two, and what was left open. Stop there.
+
+## Pre-flight
+
+Read the table of planned runs in Method, and build a dependency graph:
+
+- A run depends on another when it reads that run's outputs, when its settings
+  come from that run's result, or when the plan orders them.
+- A wave is a set of runs whose dependencies are all in earlier waves. Put
+  every run in the earliest wave it can go into, so that waves are as wide as
+  the resources allow.
+- Look for more parallelism than the plan states: preparation steps (an
+  environment, a data download, a job script) that can go ahead of the runs,
+  and independent analyses that can run while later waves compute.
+
+Then look for what could block each wave before it starts, by checking it
+rather than assuming it:
+
+- the machines (`git remote -v`, whether each answers, its scheduler and
+  queue), and the environment each run needs there;
+- the inputs: each file the runs read exists, and has the hash an earlier run
+  recorded, where one did;
+- credentials, licences, quotas and disk space;
+- the time and the cost of the waves, from the plan and from earlier runs;
+- runs the plan does not describe. Those need an amendment before they start,
+  which the user approves.
+
+Show the user the waves, the order, what runs where, the blockers you found and
+the time you expect, and ask for approval of the waves.
+
+## Running
+
+- Commit before a wave: `record_run.py` refuses uncommitted changes outside
+  run folders. Runs of one wave may run at the same time.
+- Start each long run in the background (a background command, `remote.py run
+  --detach`, or a cluster submission) and follow it with `remote.py wait`
+  started as a background command. Go on with other work meanwhile.
+- Give self-contained work that would fill this conversation (writing a job
+  script, inspecting a large log, analysing the outputs of one run) to a fresh
+  subagent where you can start one. Give it the paths, the rules it needs from
+  `AGENTS.md` and the exact result to return. Keep this conversation for
+  coordination, so that it stays clear over a long execution.
+- After every finished run, read `extra.checks.rng` in its `run.json` and tell
+  the user about matches and gaps that affect a result, as `AGENTS.md` asks.
+
+## Blockers
+
+When something blocks (a failed run, a missing input, a machine that does not
+answer, a result that departs from what the plan assumed):
+
+1. Write it under Blockers in `STATE.md`: what, since when, which runs it
+   blocks, and what goes on meanwhile. Commit.
+2. Ask the user how to go on, with your recommended answer: retry, change
+   something within the plan, amend the plan, or drop the run. A change to how
+   the question is answered is an amendment, dated in `PLAN.md`, and the user
+   approves it before the run.
+3. Do not wait idle. Go on with every run and every wave that does not depend on
+   what is blocked.
+4. When it is resolved, remove it from Blockers and record how under History.
+
+A run that failed stays recorded. Never delete a run folder or rewrite a
+`run.json` to hide a failure.
+
+## Verification
+
+Before calling the work done, check it against the plan:
+
+- every planned run, and every amendment's run, has a run folder with a
+  `run.json` whose status is completed, or the user agreed to drop it;
+- each measurement in the plan's Measurements section has the result files it
+  needs;
+- `python3 ../../.agents/skills/harness/check_experiment.py` passes;
+- the `README.md` Result section states what was found so far, each number with
+  the result file it comes from.
+
+If something is missing, do not paper over it. Write the gaps under Blockers,
+and make a plan to correct them by grilling the user again, as the `experiment`
+skill describes under Grilling: one round per frontier, through the question
+tool, until every gap has an agreed fix. Record the decisions in ADRs and,
+where the fix changes how the question is answered, as a dated amendment the
+user approves. Then run the fix as new waves, with a short pre-flight, and
+verify again.

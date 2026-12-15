@@ -56,6 +56,7 @@ class FinishExperimentTest(unittest.TestCase):
         self.assertEqual(created.returncode, 0, created.stderr)
         write(os.path.join(self.experiment, "PLAN.md"), filled("PLAN.md"))
         write(os.path.join(self.experiment, "README.md"), filled("README.md"))
+        write(os.path.join(self.experiment, "STATE.md"), filled("STATE.md"))
         self.commit("Write the plan", folder=self.worktree)
 
     def tearDown(self):
@@ -87,6 +88,11 @@ class FinishExperimentTest(unittest.TestCase):
         changed = re.sub(r"(?m)^\*\*Status:\*\* `\w+`", "**Status:** `{}`".format(status), text)
         self.assertNotEqual(changed, text)
         write(readme, changed)
+        phase = {"planned": "planning", "active": "executing"}.get(status, "closed")
+        state = os.path.join(self.experiment, "STATE.md")
+        with open(state) as handle:
+            text = handle.read()
+        write(state, re.sub(r"(?m)^\*\*Phase:\*\* `\w+`", "**Phase:** `{}`".format(phase), text))
         self.commit("Mark the experiment as " + status, folder=self.worktree)
 
     def record_a_run(self):

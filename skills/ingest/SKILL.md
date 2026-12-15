@@ -13,6 +13,11 @@ The user names the paper when calling the skill: a link, a DOI, an arXiv number
 or a PDF file. Work in the project folder, not in the worktree of an
 experiment, so that the note and the file are there for every experiment.
 
+Every question to the user goes through the user-question tool:
+`AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
+only when no such tool works. Put your recommended answer first. Never assume
+an answer the user did not give.
+
 ## Steps
 
 1. Run `python3 .agents/skills/harness/list_notes.py`. If the

@@ -1,40 +1,53 @@
 #!/usr/bin/env python3
 """Put the conventions of research-skills in place in a project.
 
-Copy the skills into .agents/skills/ of the project first. Then call the copy
-of this script that is there:
+Where the skills are installed for the user (for example in ~/.claude/skills),
+call this script there with the project folder:
 
-    python3 .agents/skills/harness/setup_project.py
+    python3 <skills>/harness/setup_project.py --project <folder> [--language en|pt]
 
-The project is the folder that holds .agents/. The script does four things:
+It copies its own harness folder into <folder>/.agents/skills/harness,
+replacing an older copy, and then runs that copy. Where the skills were copied
+into .agents/skills/ of the project instead, call the copy that is there:
+
+    python3 .agents/skills/harness/setup_project.py [--language en|pt]
+
+The project is the folder that holds .agents/. The script does five things:
 
 - It makes the project a git repository, if it is not one.
 - It writes the rules for agents into AGENTS.md, between two marker lines. It
   makes the file, or adds the block at the end of the file that is there, or
   replaces the block that an earlier call wrote. It never changes the text
   outside the marker lines.
-- It adds to .gitignore the lines of assets/gitignore that are not in it.
+- It adds to .gitignore the lines of setup/gitignore that are not in it.
 - It makes .claude/skills a link to .agents/skills, which is where Claude Code
   looks for the skills.
+- It records the language of the project's reports in .agents/research.json:
+  the one given with --language, else the one recorded, else English.
 
-It checks everything before it writes anything, prints one line for each of
-the four, and commits nothing. Call it again after copying a newer version of
-the skills, and the project is up to date.
+Apart from that copy, it checks everything before it writes anything, prints
+one line for each of the five, and commits nothing. Call it again after a newer version of the
+skills, and the project is up to date.
 
 Where the project has a CLAUDE.md, Claude Code reads that file and not
-AGENTS.md. The script then prints a fifth line, which says whether CLAUDE.md
+AGENTS.md. The script then prints one more line, which says whether CLAUDE.md
 brings AGENTS.md in. It does not change CLAUDE.md.
 """
 
+import argparse
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 PLACE = os.path.join(".agents", "skills", "harness")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-ASSETS = os.path.join(os.path.dirname(HERE), "research-setup", "assets")
+ASSETS = os.path.join(HERE, "setup")
+LANGUAGES = ["en", "pt"]
+SETTINGS = os.path.join(".agents", "research.json")
 START = "<!-- research-skills: start -->"
 END = "<!-- research-skills: end -->"
 TITLE = "# Instructions for agents"
@@ -74,7 +87,7 @@ def git(*arguments):
 def has_repository():
     """Whether the project folder is a git repository. Refuse a folder that this script is not meant for."""
     if os.path.relpath(HERE, PROJECT) != PLACE:
-        message = "Copy the skills into .agents/skills/ of the project and call the copy of this script there. "
+        message = "Call this with --project <folder>, or call the copy in .agents/skills/harness/ of the project. "
         raise Refusal(message + "This one is in {}.".format(HERE))
     if os.path.isfile(os.path.join(PROJECT, ".git")):
         raise Refusal("Call this in the project folder, not in a worktree of it.")
@@ -126,7 +139,52 @@ def claude_file():
     return "it does not bring AGENTS.md in, so Claude Code will not read the rules. Add the line '@AGENTS.md' to it."
 
 
-def setup_project():
+def with_language(language):
+    """The settings of the project with its language, and what to say about it."""
+    path = os.path.join(PROJECT, SETTINGS)
+    settings = {}
+    if os.path.isfile(path):
+        try:
+            settings = json.loads(read(path))
+        except ValueError:
+            settings = None
+        if not isinstance(settings, dict):
+            raise Refusal("{} is not a JSON object. Fix it or remove it first.".format(SETTINGS))
+    recorded = settings.get("language")
+    if language is None:
+        language = recorded if recorded in LANGUAGES else "en"
+    if recorded == language:
+        return settings, "the language is {}".format(language)
+    settings = dict(settings, language=language)
+    if recorded is None:
+        return settings, "the language was set to {}".format(language)
+    return settings, "the language was changed from {} to {}".format(recorded, language)
+
+
+def install(project):
+    """Copy this harness into .agents/skills/harness of the project, and return the path of the copy's script."""
+    project = os.path.realpath(project)
+    if not os.path.isdir(project):
+        raise Refusal("The project folder {} does not exist.".format(project))
+    if os.path.isfile(os.path.join(project, ".git")):
+        raise Refusal("Call this in the project folder, not in a worktree of it.")
+    target = os.path.join(project, PLACE)
+    if os.path.realpath(target) != HERE:
+        if os.path.islink(target) or (os.path.exists(target) and not os.path.isdir(target)):
+            raise Refusal("{} is there and is not a folder. Remove it first.".format(PLACE))
+        fresh = target + ".new"
+        shutil.rmtree(fresh, ignore_errors=True)
+        shutil.copytree(HERE, fresh, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        if os.path.isdir(target):
+            shutil.rmtree(target)
+        os.rename(fresh, target)
+        print("harness: copied to {}".format(PLACE))
+    else:
+        print("harness: already in place")
+    return os.path.join(target, "setup_project.py")
+
+
+def setup_project(language=None):
     repository = has_repository()
     link = link_is_missing()
     agents = os.path.join(PROJECT, "AGENTS.md")
@@ -135,6 +193,7 @@ def setup_project():
     after = with_block(before or "", read(os.path.join(ASSETS, "agents-block.md")).strip())
     ignored = read(ignore) if os.path.isfile(ignore) else ""
     ignored_after, added = with_ignored(ignored, read(os.path.join(ASSETS, "gitignore")))
+    settings, said = with_language(language)
 
     if not repository:
         made, message = git("init", "--quiet")
@@ -147,6 +206,8 @@ def setup_project():
     if link:
         os.makedirs(os.path.join(PROJECT, ".claude"), exist_ok=True)
         os.symlink(TARGET, os.path.join(PROJECT, LINK))
+    if not said.startswith("the language is"):
+        write(os.path.join(PROJECT, SETTINGS), json.dumps(settings, indent=2, sort_keys=True) + "\n")
 
     if before is None:
         done = "made"
@@ -160,14 +221,24 @@ def setup_project():
     print("AGENTS.md: {}".format(done))
     print(".gitignore: {}".format("{} lines added".format(added) if added else "nothing to add"))
     print(".claude/skills: the link {}".format("was made" if link else "was already there"))
+    print("{}: {}".format(SETTINGS, said))
     if claude_file():
         print("CLAUDE.md: {}".format(claude_file()))
     return 0
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Put the conventions of research-skills in place in a project.")
+    parser.add_argument("--project", help="the project folder, when this script is not inside it")
+    parser.add_argument("--language", choices=LANGUAGES, help="the language of the project's reports")
+    options = parser.parse_args()
     try:
-        return setup_project()
+        if options.project and os.path.realpath(options.project) != PROJECT:
+            script = install(options.project)
+            sys.stdout.flush()
+            command = [sys.executable, script] + (["--language", options.language] if options.language else [])
+            return subprocess.call(command)
+        return setup_project(options.language)
     except Refusal as refusal:
         print("setup_project: {}".format(refusal), file=sys.stderr)
         return 2

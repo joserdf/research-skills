@@ -10,7 +10,7 @@ branch and of its worktree in .worktrees/. The script merges the branch into
 the branch the project folder is on, always with a merge commit. It then
 removes the worktree and deletes the branch. The outputs of the runs are not in
 the worktree, so they stay where they are, in outputs/<name>/ of the project
-folder. The leftovers that the lines of assets/gitignore make git ignore, such
+folder. The leftovers that the lines of setup/gitignore make git ignore, such
 as a build folder, are deleted with the worktree.
 
 It refuses while the worktree has uncommitted files, while the status in the
@@ -34,8 +34,7 @@ import sys
 STATUS = re.compile(r"^\*\*Status:\*\* `(\w+)`", flags=re.MULTILINE)
 VERBS = {"finished": "Finish", "abandoned": "Abandon"}
 WORKTREES = ".worktrees"
-SKILLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LEFTOVERS = os.path.join(SKILLS, "research-setup", "assets", "gitignore")
+LEFTOVERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup", "gitignore")
 SHOWN = 20
 
 
@@ -108,7 +107,7 @@ def outputs_inside(worktree):
 
 
 def ignored_to_keep(worktree):
-    """The files that git ignores in the worktree for a reason that the lines of assets/gitignore do not give."""
+    """The files that git ignores in the worktree for a reason that the lines of setup/gitignore do not give."""
     with open(LEFTOVERS, encoding="utf-8") as handle:
         leftovers = set(line.strip() for line in handle if line.strip())
     options = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "universal_newlines": True}

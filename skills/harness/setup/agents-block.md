@@ -3,6 +3,14 @@
 replaces it when the skills are updated. Put the rules of this project outside
 them. -->
 
+## Questions to the user
+
+Ask every question to the user through the user-question tool
+(`AskUserQuestion` in Claude Code, the question tool of other agents), and
+use plain chat only where no such tool works. Give your recommended answer
+first, and never act on an answer the user did not give. Find facts yourself,
+in the files, the code and the machines; ask the user only for decisions.
+
 ## Experiments
 
 An experiment answers one question. It lives in
@@ -14,6 +22,13 @@ An experiment answers one question. It lives in
   (`planned`, `active`, `finished` or `abandoned`), the question copied from
   the plan, the result so far and the list of runs. Rewrite it when the state
   changes. Do not append history to it.
+- `STATE.md`: where the work stands, for the next session. It gives the
+  phase (`planning`, `executing`, `verifying`, `reporting` or `closed`), the
+  next step, the waves of runs, the blockers and the pending decisions, and
+  ends in a History that only grows, one dated line per event. Update it when
+  the phase changes, a wave ends, or a blocker appears or is resolved.
+- `decisions/`, unless the project keeps decision records elsewhere: one ADR
+  per design decision, `NNNN-<topic>.md`, which the user approved.
 - `NOTES.md`, optional: working notes that a later session would need and that
   no other file holds, such as dead ends, surprises and the reasons for choices
   made during the work. Append them under a heading with the day's date.
@@ -33,11 +48,19 @@ with `python3 .agents/skills/harness/new_experiment.py <slug>`,
 which makes a branch and a worktree, `.worktrees/<YYYY-MM-DD>-<slug>/`, with
 the new experiment folder in it. The project folder is the folder that holds
 `.worktrees/`. Do the work of the experiment inside the worktree. Write
-`PLAN.md` and `README.md` under the headings they come with. When the user
-approves the plan, set the status to `active`. Runs are refused until then.
+`PLAN.md`, `README.md` and `STATE.md` under the headings they come with. When
+the user approves the plan, set the status to `active` and the phase to
+`executing`. Runs are refused until then.
+
+Run an approved plan with the `execute` skill, which runs it in waves and
+verifies it against the plan, and then write the report with the `report`
+skill. `python3 ../../.agents/skills/harness/check_experiment.py`, from inside
+the experiment folder, checks the files of an experiment and that the phase fits
+the status.
 
 When the user agrees that an experiment is over, set the status in its
-`README.md` to `finished` or `abandoned`, commit, and run
+`README.md` to `finished` or `abandoned` and the phase in its `STATE.md` to
+`closed`, with a last History line, commit, and run
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
 the project folder. It merges the branch and removes the worktree.
 
@@ -128,6 +151,15 @@ skill from a reading of the whole paper. The papers themselves are in
   read the notes that bear on it.
 - Literature is kept in the project folder. Read and write it there, also while
   you work in the worktree of an experiment.
+
+## Writing
+
+Reports are written in the project's language, `"language"` in
+`.agents/research.json` (`en` or `pt`). Revise a text with the `revise` skill,
+which keeps every number, citation and hedge. The author's voice is a profile
+per language that the `voice` skill makes, in `.agents/voice/<lang>.md` for
+this project or in `~/.config/research-skills/voice/<lang>.md` for every
+project. Ask before writing in it, each time.
 
 ## Directions
 

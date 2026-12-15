@@ -2,6 +2,7 @@
 
 import ast
 import datetime
+import json
 import os
 import shutil
 import subprocess
@@ -30,8 +31,8 @@ def write(path, text):
         handle.write(text)
 
 
-BLOCK = read(os.path.join(SKILLS, "research-setup", "assets", "agents-block.md")).strip()
-IGNORED = read(os.path.join(SKILLS, "research-setup", "assets", "gitignore"))
+BLOCK = read(os.path.join(SKILLS, "harness", "setup", "agents-block.md")).strip()
+IGNORED = read(os.path.join(SKILLS, "harness", "setup", "gitignore"))
 
 
 class SetupProjectTest(unittest.TestCase):
@@ -65,9 +66,12 @@ class SetupProjectTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()
 
-    def setup_project(self, script=None, folder=None):
+    def setup_project(self, script=None, folder=None, *options):
         script = script or os.path.join(self.project, PLACE, "setup_project.py")
-        return self.run_in(folder or self.project, [sys.executable, script])
+        return self.run_in(folder or self.project, [sys.executable, script] + list(options))
+
+    def settings(self, project=None):
+        return json.loads(read(os.path.join(project or self.project, ".agents", "research.json")))
 
     def assert_set_up(self, result):
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -96,6 +100,7 @@ class SetupProjectTest(unittest.TestCase):
             "AGENTS.md: made",
             ".gitignore: {} lines added".format(len(IGNORED.splitlines())),
             ".claude/skills: the link was made",
+            ".agents/research.json: the language was set to en",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -110,6 +115,7 @@ class SetupProjectTest(unittest.TestCase):
             "AGENTS.md: the block is up to date",
             ".gitignore: nothing to add",
             ".claude/skills: the link was already there",
+            ".agents/research.json: the language is en",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -178,7 +184,7 @@ class SetupProjectTest(unittest.TestCase):
         write(claude, "# Notes for Claude\n\nPrefer short answers.\n")
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(len(result.stdout.splitlines()), 5)
+        self.assertEqual(len(result.stdout.splitlines()), 6)
         self.assertIn("CLAUDE.md: it does not bring AGENTS.md in", result.stdout)
         self.assertIn("Add the line '@AGENTS.md' to it.", result.stdout)
         self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n")
@@ -214,7 +220,7 @@ class SetupProjectTest(unittest.TestCase):
 
     def test_it_refuses_the_copy_that_is_not_inside_a_project(self):
         script = os.path.join(SKILLS, "harness", "setup_project.py")
-        self.assert_refused(self.setup_project(script=script), "Copy the skills into .agents/skills/ of the project")
+        self.assert_refused(self.setup_project(script=script), "Call this with --project <folder>")
 
     def test_it_refuses_in_a_worktree(self):
         write(os.path.join(self.project, ".git"), "gitdir: /somewhere/else\n")
@@ -227,6 +233,65 @@ class SetupProjectTest(unittest.TestCase):
         self.assert_refused(self.setup_project(), "must be the top folder of its git repository")
         self.assertFalse(os.path.exists(self.agents))
         self.assertFalse(os.path.exists(os.path.join(self.project, ".git")))
+
+    def test_the_language_is_set_kept_and_changed(self):
+        result = self.setup_project(None, None, "--language", "pt")
+        self.assert_set_up(result)
+        self.assertEqual(self.settings(), {"language": "pt"})
+        self.assertIn(".agents/research.json: the language was set to pt", result.stdout)
+        self.assertIn(".agents/research.json: the language is pt", self.setup_project().stdout)
+        self.assertEqual(self.settings(), {"language": "pt"})
+        result = self.setup_project(None, None, "--language", "en")
+        self.assertIn("the language was changed from pt to en", result.stdout)
+        self.assertEqual(self.settings(), {"language": "en"})
+
+    def test_it_keeps_other_settings_and_refuses_settings_that_are_not_an_object(self):
+        settings = os.path.join(self.project, ".agents", "research.json")
+        write(settings, '{"other": 1}\n')
+        self.assert_set_up(self.setup_project())
+        self.assertEqual(self.settings(), {"language": "en", "other": 1})
+        write(settings, "[1, 2]\n")
+        os.remove(self.agents)
+        self.assert_refused(self.setup_project(), "is not a JSON object")
+        self.assertFalse(os.path.exists(self.agents))
+        self.assertEqual(read(settings), "[1, 2]\n")
+
+    def test_from_an_installed_copy_it_copies_the_harness_into_the_project(self):
+        project = os.path.join(os.path.dirname(self.project), "other_project")
+        os.makedirs(project)
+        script = os.path.join(SKILLS, "harness", "setup_project.py")
+        result = self.setup_project(script, None, "--project", project, "--language", "pt")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines()[0], "harness: copied to .agents/skills/harness")
+        self.assertIn("AGENTS.md: made", result.stdout)
+        harness = os.path.join(project, PLACE)
+        for name in ("record_run.py", "setup/agents-block.md", "experiment-template/STATE.md"):
+            self.assertTrue(os.path.isfile(os.path.join(harness, name)), name)
+        self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
+        self.assertEqual(self.settings(project), {"language": "pt"})
+        self.assertTrue(os.path.islink(os.path.join(project, ".claude", "skills")))
+
+    def test_an_update_from_an_installed_copy_replaces_the_old_harness(self):
+        project = os.path.join(os.path.dirname(self.project), "other_project")
+        stale = os.path.join(project, PLACE, "gone.py")
+        os.makedirs(os.path.dirname(stale))
+        write(stale, "x\n")
+        script = os.path.join(SKILLS, "harness", "setup_project.py")
+        result = self.setup_project(script, None, "--project", project)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(os.path.exists(stale))
+        self.assertTrue(os.path.isfile(os.path.join(project, PLACE, "setup_project.py")))
+        self.assertFalse(os.path.exists(os.path.join(project, PLACE + ".new")))
+
+    def test_an_installed_copy_refuses_a_worktree_and_a_missing_folder(self):
+        script = os.path.join(SKILLS, "harness", "setup_project.py")
+        missing = os.path.join(os.path.dirname(self.project), "nowhere")
+        self.assert_refused(self.setup_project(script, None, "--project", missing), "does not exist")
+        worktree = os.path.join(os.path.dirname(self.project), "worktree")
+        os.makedirs(worktree)
+        write(os.path.join(worktree, ".git"), "gitdir: /somewhere/else\n")
+        self.assert_refused(self.setup_project(script, None, "--project", worktree), "not in a worktree of it")
+        self.assertFalse(os.path.exists(os.path.join(worktree, ".agents")))
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         with open(os.path.join(SKILLS, "harness", "setup_project.py")) as handle:
