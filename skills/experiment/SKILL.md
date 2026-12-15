@@ -48,20 +48,27 @@ user). If the idea is missing, ask what the user wants to find out.
    Link every ADR from the section of `PLAN.md` it bears on. Run
    `python3 ../../.agents/skills/harness/check_experiment.py --plan` from the
    experiment folder, fix what it lists, and commit.
-6. **Review the plan.** Run the `review` skill on `PLAN.md` (kind `plan`). It
+6. **Write the validators.** Settle with the user, as part of the grilling,
+   how the experiment is checked from outside (see Validators), and have each
+   validator written into the vault. Put the lines that `vault.py add` prints
+   under Validators in `PLAN.md`, or `None: <why>` when the user agrees there
+   is none, and commit.
+7. **Review the plan.** Run the `review` skill on `PLAN.md` (kind `plan`). It
    asks the user for the roles, records every finding with the user's decision
    in `reviews/`, and applies the accepted ones. `check_experiment.py` refuses
    the phase `executing` without a complete review of the plan.
-7. **Approve the plan.** First bring in what other sessions committed with
+8. **Approve the plan.** First bring in what other sessions committed with
    `python3 ../../.agents/skills/harness/sync_worktree.py`, and read the new
    literature notes and finished experiments that bear on the plan. Tell the
    user where `PLAN.md` is, name the choices in it that no ADR covered, and
    ask for the approval of the plan. This approval
    is separate from the ADR approvals. Change the plan, and any ADR it touches
    (asking again for that ADR), and commit, until the user approves.
-8. **Hand over.** Set the status in `README.md` to `active` and the phase in
+9. **Hand over.** Set the status in `README.md` to `active` and the phase in
    `STATE.md` to `executing`, with the next step "run the plan with the
-   `execute` skill" and a History line. Commit, and stop.
+   `execute` skill, in a new session" and a History line. Commit, and stop.
+   Tell the user to execute in a new session: the `execute` skill refuses the
+   session that wrote the validators.
 
 Only the user approves an ADR or a plan. If they cannot answer, stop: the
 status stays `planned`, and `STATE.md` says what waits for them.
@@ -128,6 +135,37 @@ These are always settled:
 
 The other decisions cover what you could not settle yourself, such as the data,
 the baselines, the size of the runs, the machines, and what is left out.
+
+## Validators
+
+A validator checks the experiment with something its executor never sees, so
+that the executor cannot fit the work to the check. The kinds:
+- `script`: a script over the run outputs (a threshold, a sanity check);
+- `held-out`: held-out data and a scorer that calls the experiment's code
+  through an interface. Write that interface in `PLAN.md`, Validators or
+  Method: what the code must offer, never the data;
+- `tests`: hidden tests against the code;
+- `checklist`: points a person checks by hand.
+
+Ask the user which kinds fit, and what each validator checks and when it
+passes; recommend at least one wherever a check from outside is possible. The
+project needs a vault (`vault.py init`, run by the `research-setup` skill).
+
+Have each validator written by a fresh agent, never by yourself: give it the
+plan, the kind, what to check and when it passes, and tell it to:
+1. write the folder outside the project (in its scratch folder): `VALIDATOR.md`
+   with a `**Kind:** <kind>` line, what it checks and when it passes; and
+   `run.py`, called as `python3 run.py <experiment folder>`, exiting 0 when the
+   experiment passes (or `CHECKLIST.md` with `- [ ]` items for a checklist);
+2. try `run.py` on a made-up experiment folder, never on this one;
+3. run `python3 ../../.agents/skills/harness/vault.py add V<n> --from <folder>`
+   from the experiment folder, which moves it into the vault;
+4. answer with the line that `add` printed and one sentence on what it checks,
+   and nothing of the thresholds, data or tests.
+
+Do not read the vault yourself; the project's settings deny it. A change to a
+validator after the plan is approved is an amendment the user approves:
+`vault.py add V<n> --from <folder> --replace`, and the new line in `PLAN.md`.
 
 ## Decision records
 

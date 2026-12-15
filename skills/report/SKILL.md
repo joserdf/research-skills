@@ -32,6 +32,11 @@ an answer the user did not give.
    relevant gaps, including those in simulations. A match alone cannot
    establish how the data were produced. Then read `references/writing.md`,
    which applies to everything you write here, in either language.
+   When `PLAN.md` declares validators, run
+   `python3 ../../.agents/skills/harness/vault.py reveal` once the phase is
+   `reporting`. It writes `VALIDATION.md` with each validator, its result and
+   its output. Report each result in What was found, a failure as plainly as a
+   success, and list `VALIDATION.md` under Runs and files.
 2. **Voice.** Find the author's voice profile for the report's language with
    the `voice` skill's script, in the `voice` folder beside this skill's
    folder: `python3 <voice folder>/scripts/voice.py find <lang>`. If there is

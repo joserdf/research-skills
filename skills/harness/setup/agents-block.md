@@ -204,6 +204,17 @@ lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
 on the work. A lesson that no longer holds is retired with its reason, never
 deleted. Both files are shared (see Parallel work).
 
+## Validators
+
+An experiment is checked from outside by validators that its executor never
+sees, kept in the project's vault (`"vault"` in `.agents/research.json`, a
+git repository outside the project). Never read the vault or try to: reach
+it only through `.agents/skills/harness/vault.py`. A fresh agent writes the
+validators while the plan is made (the `experiment` skill); the plan is
+executed in another session (the `execute` skill refuses the planning one);
+a third session runs them (the `review` skill), and their results are revealed
+in `VALIDATION.md` at the phase reporting.
+
 ## Papers
 
 A paper reports closed experiments only. The `paper` skill writes it in

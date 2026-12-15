@@ -47,6 +47,12 @@ project, the agent keeps four habits:
 - **It writes a report when you ask for one.** The report is a short PDF for a
   human reader, which says what the experiment asked, what was done and what
   was found.
+- **It checks an experiment with validators its executor never sees.** While
+  planning, a fresh agent writes each check (a script, held-out data, hidden
+  tests or a checklist) into a vault outside the project, and the plan records
+  its sha256. Another session executes the plan, a third runs the validators
+  and learns only pass or fail, and the full results are revealed in the
+  report.
 - **It reads a paper in full before it summarises it.** The summary is a note
   with the same sections for every paper, and the agent goes back to these
   notes when it plans the next experiment.
@@ -91,8 +97,10 @@ benchmark.
    suggest: how to word the question exactly, how the result will be judged,
    which data to use. Each settled decision becomes a short decision record
    that you approve.
-2. It writes the plan to a file and tells you where it is. You read it, ask for
-   changes if you want any, and approve it.
+2. It writes the plan to a file and tells you where it is. You agree on how
+   the result will be checked from outside, and a fresh agent writes those
+   validators into the project's vault, out of the executing agent's sight.
+   You read the plan, ask for changes if you want any, and approve it.
 3. You ask it to execute the plan. It groups the runs into waves that can run
    in parallel, shows you the waves and what could block them, and after your
    approval runs them, recording where it stands in `STATE.md`. If a run belongs on another machine, such as a

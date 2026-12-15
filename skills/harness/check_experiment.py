@@ -16,7 +16,11 @@ STATE.md must have a phase that fits the status in README.md. Every file in
 reviews/ must have the form that reviews.py describes, and the phases executing,
 verifying and reporting need a complete review of the plan there. Every file in
 questionnaires/ must pass questionnaire.py check. The phase closed needs a
-RETRO.md that passes retro.py check.
+RETRO.md that passes retro.py check. The Validators section of PLAN.md must
+declare the validators or say why there are none; from the phase executing
+on, each must be in the vault (when the vault is on this machine) with the
+sha256 the plan declares, and from the phase reporting on VALIDATION.md must
+hold each result, a failure only with the decision result (vault.py).
 """
 
 import argparse
@@ -34,6 +38,7 @@ sys.path.insert(0, HERE)
 import questionnaire  # noqa: E402
 import retro  # noqa: E402
 import reviews  # noqa: E402
+import vault  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -50,7 +55,7 @@ PHASES_OF = {
 }
 # The phases that need a complete review of the plan in reviews/.
 REVIEWED = ["executing", "verifying", "reporting"]
-MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md", "RETRO.md"]
+MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md", "RETRO.md", "VALIDATION.md"]
 FIGURE = [".py", ".pdf", ".csv"]
 
 
@@ -271,6 +276,8 @@ def find_problems(plan_only):
             problems.append("PLAN.md is missing.")
         else:
             problems += form_problems("PLAN.md", plan, read(os.path.join(TEMPLATE, "PLAN.md")))
+            if "## Validators" in plan:
+                problems += vault.declared(plan)[1]
     if plan_only:
         return problems
     if readme is None:
@@ -290,7 +297,42 @@ def find_problems(plan_only):
         found = PHASE.search(state)
         if found and found.group(1) == "closed":
             problems += retro.retro_problems(".")
+        if plan is not None and status != "abandoned":
+            problems += validator_problems(plan, found.group(1) if found else None)
     return problems + folder_problems() + run_problems()
+
+
+def validator_problems(plan, phase):
+    """The validators of PLAN.md against the vault once executing, and VALIDATION.md once reporting."""
+    entries = vault.declared(plan)[0]
+    if not entries or phase not in REVIEWED + ["closed"]:
+        return []
+    problems = []
+    project = os.path.dirname(os.path.dirname(os.path.realpath(os.getcwd())))
+    folder = vault.vault_of(project)
+    if folder is None:
+        problems.append("PLAN.md declares validators, but the project has no vault. Run vault.py init.")
+    elif os.path.isdir(folder):
+        stored = vault.bundles(os.path.join(folder, os.path.basename(os.path.realpath(os.getcwd()))))
+        for name, kind, digest, what in entries:
+            if name not in stored:
+                problems.append("PLAN.md declares {}, which is not in the vault.".format(name))
+            elif stored[name][1] != digest:
+                problems.append("PLAN.md: {} in the vault is not the one the plan declares (sha256). A changed "
+                                "validator is a plan amendment, approved by the user.".format(name))
+    if phase in ("reporting", "closed"):
+        text = read("VALIDATION.md")
+        if text is None:
+            problems.append("VALIDATION.md is missing. At the phase reporting, write it with vault.py reveal.")
+        else:
+            for name, kind, digest, what in entries:
+                heading = re.search(r"(?m)^## {} \([a-z-]+\): (passed|failed)\s*$".format(name), text)
+                if not heading:
+                    problems.append("VALIDATION.md has no result of {}. Write it again with vault.py reveal.".format(name))
+                elif heading.group(1) == "failed" and not re.search(
+                        r"(?m)^\*\*Decision:\*\* result", text[heading.end():].split("\n## ", 1)[0]):
+                    problems.append("VALIDATION.md: {} failed without the decision result.".format(name))
+    return problems
 
 
 def review_problems(state):

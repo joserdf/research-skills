@@ -67,6 +67,30 @@ what it was, such as `design` or `notes`.
 8. **Commit** the review file and the changes together, and tell the user where
    the review is, how many findings were accepted, rejected and deferred.
 
+## Validators
+
+After the `execute` skill, the experiment's external validators are run by a
+session that neither planned nor executed it; `vault.py` refuses those. From
+inside the experiment folder:
+
+1. `python3 <harness>/vault.py run`. It runs every validator except the
+   checklists, on a copy, keeps the whole output in the vault, and prints only
+   `V<n>: passed` or `V<n>: failed`. Do not look for the output: it is revealed
+   at the phase reporting.
+2. For each checklist, `python3 <harness>/vault.py checklist V<n>` prints it.
+   Go through it with the user, then
+   `python3 <harness>/vault.py record V<n> --passed|--failed --note "<what they said>"`.
+3. When every validator passed, set the phase to `reporting` with the next
+   step "write the report with the `report` skill".
+4. For each failure, ask the user, with no recommendation pressed on them:
+   - `result`: the failure is a result, and the report says so;
+   - `reopen-new`: back to `executing` with new validators, a plan amendment
+     the user approves (the `experiment` skill, Validators);
+   - `reopen-same`: back to `executing`; the same validators run again after.
+   Record it with `python3 <harness>/vault.py decide V<n> <choice>`, under
+   History in `STATE.md`, and set the phase and next step to match.
+5. Commit `STATE.md`. The vault commits itself.
+
 ## The reviewers
 
 Use a subagent per role if you can start one. Otherwise start a new unattended

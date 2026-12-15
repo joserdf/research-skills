@@ -33,6 +33,16 @@ compared and how, and leave the verdict to the analysis. -->
 
 <!-- What the experiment leaves out on purpose. -->
 
+## Validators
+
+<!-- The external validators, written by a fresh agent straight into the
+vault (vault.py add) and never read by the agents that execute the plan. One
+line each, as vault.py add prints it, with what it checks:
+`- V1 (script) sha256:<hex>: <what it checks>`. Kinds: script (over the run
+outputs), held-out (held-out data and a scorer; say here the interface the
+code must offer), tests (hidden tests against the code), checklist (a person
+checks). An experiment without one says why: `None: <why>`. -->
+
 ## Amendments
 
 <!-- A change made after approval goes here, under a `###` heading with the

@@ -50,7 +50,8 @@ def read(path):
 def filled(name):
     """A template with a title, some text under every heading and the status active."""
     text = read(os.path.join(TOOLS, "experiment-template", name)).replace("TITLE", "A toy")
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text).replace("`planned`", "`active`")
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text).replace("`planned`", "`active`")
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.")
 
 
 class RemoteTest(unittest.TestCase):

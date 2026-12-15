@@ -41,7 +41,8 @@ def template(name):
 
 def filled(name):
     """A template with a title and some text under every heading."""
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.")
 
 
 class FinishExperimentTest(unittest.TestCase):

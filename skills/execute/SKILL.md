@@ -25,7 +25,11 @@ works, a recommended answer first, never an assumed answer.
    Waves rather than starting again. Claim the worktree with
    `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> execute <date>"`;
    if it warns that another session claimed it, tell the user and ask whether
-   to go on.
+   to go on. Then run `python3 ../../.agents/skills/harness/vault.py guard`.
+   Exit 2: this session wrote the validators; tell the user to execute in a new
+   session, and stop. Exit 3: the agent gives no session id; ask the user
+   whether this is a new session, not the one that planned, and record the
+   answer under History in `STATE.md`. Never read the vault.
 2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
    Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
    to approve the waves, once. Within the approved waves and the plan, go on
@@ -36,10 +40,13 @@ works, a recommended answer first, never an assumed answer.
    History in `STATE.md`, and commit.
 4. **Verify.** When every wave is done, set the phase to `verifying` and check
    the experiment against the plan (see Verification).
-5. **Hand over.** When the verification passes, set the phase to `reporting`,
-   with the next step "write the report with the `report` skill", add a History
-   line, commit, and tell the user what ran, what it found in a sentence or
-   two, and what was left open. Stop there.
+5. **Hand over.** When the verification passes and the plan declares
+   validators, keep the phase `verifying`, with the next step "run the
+   validators in a new session with the `review` skill (Validators)". Without
+   validators, set the phase to `reporting`, with the next step "write the
+   report with the `report` skill". Add a History line, commit, and tell the
+   user what ran, what it found in a sentence or two, and what was left open.
+   Stop there.
 
 ## Pre-flight
 

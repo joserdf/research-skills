@@ -26,7 +26,8 @@ def filled(name):
     """A template with a title and some text under every heading."""
     with open(os.path.join(TOOLS, "experiment-template", name)) as handle:
         text = handle.read().replace("TITLE", "A toy")
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text)
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text)
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.")
 
 
 class NewExperimentTest(unittest.TestCase):
