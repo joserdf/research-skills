@@ -5,6 +5,9 @@ Call it from anywhere in the project, by the path of this file:
 
     python3 .agents/skills/harness/list_notes.py
 
+The notes are those of the project folder, also when it is called from a
+worktree, whose copy of them may be older.
+
 It prints the name of each note in literature/notes/ and the first sentence of
 its Takeaway section. The list is made from the notes each time, so there is no
 index file to keep current.
@@ -26,15 +29,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 sys.path.insert(0, HERE)
 import citations  # noqa: E402  (beside this script)
+import worktrees  # noqa: E402
 
 TEMPLATE = os.path.join(HERE, "literature-template", "NOTE.md")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-NOTES = os.path.join(PROJECT, "literature", "notes")
 NAME = re.compile(r"[0-9]{4}(-[a-z0-9]+){2,}\.md$")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 FIRST_SENTENCE = re.compile(r"(.+?[.!?])(\s|$)")
 SHOWN = "Takeaway"
+
+
+def notes_folder():
+    """literature/notes/ of the project folder, also when this script is called in a worktree."""
+    try:
+        project = worktrees.project_folder(PROJECT)
+    except worktrees.Refusal:
+        project = PROJECT
+    return os.path.join(project, "literature", "notes")
 
 
 def read(path):
@@ -76,11 +88,12 @@ def first_sentence(text):
 
 
 def main():
-    names = sorted(name for name in os.listdir(NOTES) if name.endswith(".md")) if os.path.isdir(NOTES) else []
+    notes = notes_folder()
+    names = sorted(name for name in os.listdir(notes) if name.endswith(".md")) if os.path.isdir(notes) else []
     template = read(TEMPLATE)
     problems, uncitable = [], []
     for name in names:
-        text = read(os.path.join(NOTES, name))
+        text = read(os.path.join(notes, name))
         problems += form_problems(name, text, template)
         entry, found = citations.entry_of(name[:-3], text)
         problems += found

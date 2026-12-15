@@ -26,8 +26,10 @@ user). If the idea is missing, ask what the user wants to find out.
    experiment and its slug (see Grilling).
 3. **Create the experiment.** Run
    `python3 .agents/skills/harness/new_experiment.py <slug>` and work inside the
-   worktree whose path it prints. Fill in the title of `STATE.md`, keep the
-   phase `planning`, and add the first History line.
+   worktree whose path it prints. Claim it with
+   `python3 .agents/skills/harness/claim.py <name> --by "<agent> experiment <date>"`.
+   Fill in the title of `STATE.md`, keep the phase `planning`, and add the
+   first History line.
 4. **Grill the rest.** Continue the rounds. Each time a topic is settled, write
    its ADR and ask for its approval (see Decision records). Keep `STATE.md`
    current: the next step, and the questions still open under Pending
@@ -41,8 +43,11 @@ user). If the idea is missing, ask what the user wants to find out.
    asks the user for the roles, records every finding with the user's decision
    in `reviews/`, and applies the accepted ones. `check_experiment.py` refuses
    the phase `executing` without a complete review of the plan.
-7. **Approve the plan.** Tell the user where `PLAN.md` is, name the choices in
-   it that no ADR covered, and ask for the approval of the plan. This approval
+7. **Approve the plan.** First bring in what other sessions committed with
+   `python3 ../../.agents/skills/harness/sync_worktree.py`, and read the new
+   literature notes and finished experiments that bear on the plan. Tell the
+   user where `PLAN.md` is, name the choices in it that no ADR covered, and
+   ask for the approval of the plan. This approval
    is separate from the ADR approvals. Change the plan, and any ADR it touches
    (asking again for that ADR), and commit, until the user approves.
 8. **Hand over.** Set the status in `README.md` to `active` and the phase in

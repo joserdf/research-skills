@@ -10,8 +10,11 @@ from a reading of the whole paper, under the headings of
 `.agents/skills/harness/literature-template/NOTE.md`.
 
 The user names the paper when calling the skill: a link, a DOI, an arXiv number
-or a PDF file. Work in the project folder, not in the worktree of an
-experiment, so that the note and the file are there for every experiment.
+or a PDF file. Write the note and put the paper in the project folder, never
+in the worktree of an experiment, also when this session works in one, so that
+they are there for every experiment and every session.
+`python3 .agents/skills/harness/shared.py where literature/notes/<name>.md`
+prints the path of a note in the project folder.
 
 Every question to the user goes through the user-question tool:
 `AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
@@ -31,7 +34,10 @@ an answer the user did not give.
 5. Run `python3 .agents/skills/harness/list_notes.py` again and
    fix what it lists. Check that the line it prints for the note is a whole
    sentence that says what the paper claims.
-6. Commit the note, and tell the user where it is and what its takeaway says.
+6. Commit the note at once, in the project folder, with
+   `python3 .agents/skills/harness/shared.py commit -m "Add the note <name>" literature/notes/<name>.md`,
+   which commits that file and nothing else there. Tell the user where it is
+   and what its takeaway says.
 
 For several papers, do these steps for each one, with a reader of its own.
 
@@ -48,7 +54,7 @@ its key. `list_notes.py` checks the block.
 A note written before this rule has no block: `list_notes.py` warns, and that
 note cannot be cited until it has one. When the user asks to cite it, or to
 complete the old notes, add the entry under Reference, run `list_notes.py`, and
-commit.
+commit the notes with `shared.py commit`.
 
 ## Reading
 

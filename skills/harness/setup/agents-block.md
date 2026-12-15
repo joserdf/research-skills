@@ -67,6 +67,28 @@ When the user agrees that an experiment is over, set the status in its
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
 the project folder. It merges the branch and removes the worktree.
 
+## Parallel work
+
+Several sessions may work at once, each in the worktree of its experiment.
+
+- `python3 .agents/skills/harness/status.py` shows every worktree: status,
+  phase, next step, commits behind the main branch, uncommitted files, runs
+  still running, and the session that claimed it. Look at it before you start.
+- When you start to work in a worktree, claim it with
+  `python3 .agents/skills/harness/claim.py <name> --by "<agent> <skill> <date>"`.
+  A claim is a warning, not a lock: when another session claimed it in the
+  last 12 hours, tell the user and let them decide.
+- Shared files are `literature/`, `directions/`, `LESSONS.md` and `ROADMAP.md`.
+  Write them only in the project folder, never in a worktree, and commit them
+  there at once with
+  `python3 .agents/skills/harness/shared.py commit -m "<message>" <path>...`,
+  which commits those files and nothing else. `shared.py where <path>` prints
+  where a shared file is.
+- `python3 .agents/skills/harness/sync_worktree.py <name>` merges the main
+  branch into an experiment's branch, never a rebase. Sync before the plan is
+  approved and before the report is written; `finish_experiment.py` syncs
+  before it merges. Resolve a conflict in the worktree and commit there.
+
 ## Runs
 
 Every execution whose results you will use must be a run. Start a run with
@@ -153,7 +175,8 @@ skill from a reading of the whole paper. The papers themselves are in
   for each note. Start from that list when a task touches the literature, and
   read the notes that bear on it.
 - Literature is kept in the project folder. Read and write it there, also while
-  you work in the worktree of an experiment.
+  you work in the worktree of an experiment, and commit it with `shared.py`
+  (see Parallel work).
 
 ## Writing
 
@@ -171,7 +194,8 @@ to. Each has one file, `directions/<slug>.md`, which says where the direction
 stands, under the headings of
 `.agents/skills/harness/directions-template/DIRECTION.md`.
 
-- Write or update a direction file when the user asks for it.
+- Write or update a direction file when the user asks for it, in the project
+  folder, and commit it with `shared.py` (see Parallel work).
 - It holds the current state. Rewrite the text under a heading when the state
   changes, and do not append history to it.
 - Every claim in it names the note or the experiment that it rests on.

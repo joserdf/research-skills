@@ -22,7 +22,10 @@ works, a recommended answer first, never an assumed answer.
    Amendments, and the ADRs it links. The status must be `active` and the phase
    `executing` or `verifying`. Otherwise tell the user what the state is and
    stop. If `STATE.md` shows work in progress, resume it from Next step and
-   Waves rather than starting again.
+   Waves rather than starting again. Claim the worktree with
+   `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> execute <date>"`;
+   if it warns that another session claimed it, tell the user and ask whether
+   to go on.
 2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
    Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
    to approve the waves, once. Within the approved waves and the plan, go on

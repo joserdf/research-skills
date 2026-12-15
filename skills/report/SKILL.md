@@ -24,7 +24,11 @@ an answer the user did not give.
    redone. If it is earlier, tell the user what is left (the `execute` skill
    runs and verifies the plan) and ask whether to write the report anyway.
    Check `extra.checks.rng` in each `run.json` where present, and any figure
-   CSV warnings printed by `report.py build`. Describe any matches and
+   CSV warnings printed by `report.py build`. Claim the worktree with
+   `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> report <date>"`
+   (tell the user if it warns), and bring in what other sessions committed
+   with `python3 ../../.agents/skills/harness/sync_worktree.py`, so that
+   the notes the report cites are there. Describe any matches and
    relevant gaps, including those in simulations. A match alone cannot
    establish how the data were produced. Then read `references/writing.md`,
    which applies to everything you write here, in either language.

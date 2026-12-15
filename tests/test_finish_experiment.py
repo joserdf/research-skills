@@ -150,6 +150,23 @@ class FinishExperimentTest(unittest.TestCase):
         self.assert_finished(self.finish(), "Abandon experiment " + self.name)
         self.assertTrue(os.path.isfile(os.path.join(self.project, "experiments", self.name, "PLAN.md")))
 
+    def test_the_claim_on_the_worktree_is_dropped(self):
+        claimed = self.run_in(self.worktree, [sys.executable, os.path.join(TOOLS, "claim.py"), self.name, "--by", "one"])
+        self.assertEqual(claimed.returncode, 0, claimed.stderr)
+        claims = os.path.join(self.project, ".git", "research-skills", "claims")
+        self.assertEqual(os.listdir(claims), [self.name + ".json"])
+        self.set_status("finished")
+        self.assert_finished(self.finish(), "Finish experiment " + self.name)
+        self.assertEqual(os.listdir(claims), [])
+
+    def test_main_is_merged_into_the_branch_first_and_the_experiment_is_checked_as_it_lands(self):
+        write(os.path.join(self.project, "experiments", self.name, "NOTES-extra.md"), "x\n")
+        self.commit("A stray file in the experiment, on the main branch")
+        self.set_status("finished")
+        result = self.finish()
+        self.assert_refused(result, "After merging")
+        self.assertIn("NOTES-extra.md", result.stderr)
+
     def test_a_change_on_the_other_side_that_does_not_conflict_is_merged(self):
         write(os.path.join(self.project, "other.txt"), "x\n")
         self.commit("Something else")
@@ -164,12 +181,11 @@ class FinishExperimentTest(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         branch = self.git("rev-parse", "--abbrev-ref", "HEAD")
         result = self.finish()
-        self.assert_refused(result, "The merge into {} failed".format(branch))
-        self.assertIn("shared.txt", result.stderr)
+        self.assert_refused(result, "Merging {} into {} conflicts".format(branch, self.name))
+        self.assertIn("  shared.txt\n", result.stderr)
         self.assert_nothing_changed(head)
+        self.assertIn("UU shared.txt", self.git("status", "--porcelain", folder=self.worktree))
 
-        merge = self.run_in(self.worktree, ["git", "merge", "-q", branch])
-        self.assertNotEqual(merge.returncode, 0)
         write(os.path.join(self.worktree, "shared.txt"), "two and three\n")
         self.commit("Merge the other side", folder=self.worktree)
         self.assert_finished(self.finish(), "Finish experiment " + self.name)
