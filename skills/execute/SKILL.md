@@ -22,7 +22,8 @@ works, a recommended answer first, never an assumed answer.
    Amendments, and the ADRs it links. The status must be `active` and the phase
    `executing` or `verifying`. Otherwise tell the user what the state is and
    stop. If `STATE.md` shows work in progress, resume it from Next step and
-   Waves rather than starting again. Claim the worktree with
+   Waves rather than starting again: run `waves.py show` and go to the first
+   wave that is not accepted. Claim the worktree with
    `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> execute <date>"`;
    if it warns that another session claimed it, tell the user and ask whether
    to go on. Then run `python3 ../../.agents/skills/harness/vault.py guard`.
@@ -119,7 +120,10 @@ When something blocks (a failed run, a missing input, a machine that does not
 answer, a result that departs from what the plan assumed):
 
 1. Write it under Blockers in `STATE.md`: what, since when, which runs it
-   blocks, and what goes on meanwhile. Commit.
+   blocks, and what goes on meanwhile, with an `Attempts:` line that counts
+   each try to unblock it and what it changed. After two tries without
+   progress, change the approach, not a setting; after four, ask before
+   another. Commit.
 2. Ask the user how to go on, with your recommended answer: retry, change
    something within the plan, amend the plan, or drop the run. A change to how
    the question is answered is an amendment, dated in `PLAN.md`, and the user

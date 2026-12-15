@@ -236,6 +236,19 @@ caps what may be claimed from it, in reports, papers, directions and chat:
   never about the real system;
 - `human`: people judge: their view, with their number and their agreement.
 
+## Stalls
+
+Each blocker in `STATE.md` counts the attempts to unblock it, with what each
+one changed (`Attempts: 2 (more memory; a smaller batch)`). After two attempts
+without progress, change the approach, not a setting. After four, ask the user
+before another, and record the question under Pending decisions
+(`check_experiment.py` warns).
+
+In Claude Code a Stop hook (`stop_gate.py`, in `.claude/settings.json`)
+reminds you once of the open waves of an active experiment when you end a
+turn. Go on with what does not wait on them; when only background runs are
+left, say which ones and stop. `RESEARCH_STOP_GATE=off` turns it off.
+
 ## Validators
 
 An experiment is checked from outside by validators that its executor never

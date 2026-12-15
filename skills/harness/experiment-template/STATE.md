@@ -26,8 +26,14 @@ None yet.
 ## Blockers
 
 <!-- What stops work now: what blocks, since when, what it blocks, and what
-continues meanwhile. Remove an entry when it is resolved, and note how under
-History. -->
+continues meanwhile. Each entry ends with a line that counts the attempts to
+unblock it and says what each one changed:
+
+Attempts: 2 (more memory; a smaller batch)
+
+After 2 attempts without progress, change the approach, not a setting. After
+4, ask the user before another (check_experiment.py warns). Remove an entry
+when it is resolved, and note how under History. -->
 
 None.
 

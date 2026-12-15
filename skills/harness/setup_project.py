@@ -12,7 +12,7 @@ into .agents/skills/ of the project instead, call the copy that is there:
 
     python3 .agents/skills/harness/setup_project.py [--language en|pt]
 
-The project is the folder that holds .agents/. The script does five things:
+The project is the folder that holds .agents/. The script does six things:
 
 - It makes the project a git repository, if it is not one.
 - It writes the rules for agents into AGENTS.md, between two marker lines. It
@@ -28,9 +28,11 @@ The project is the folder that holds .agents/. The script does five things:
   (files, github or plane; files by default). A recorded roadmap backend is
   changed only by the roadmap skill, which moves the questions first, so a
   different --roadmap is refused.
+- It adds the stop gate (stop_gate.py) as a Stop hook to the committed
+  .claude/settings.json, keeping whatever else the file holds.
 
 Apart from that copy, it checks everything before it writes anything, prints
-one line for each of the five, and commits nothing. Call it again after a newer version of the
+one line for each of the six, and commits nothing. Call it again after a newer version of the
 skills, and the project is up to date.
 
 Where the project has a CLAUDE.md, Claude Code reads that file and not
@@ -46,6 +48,9 @@ import shutil
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
+import stop_gate  # noqa: E402
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 PLACE = os.path.join(".agents", "skills", "harness")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -57,6 +62,7 @@ START = "<!-- research-skills: start -->"
 END = "<!-- research-skills: end -->"
 TITLE = "# Instructions for agents"
 LINK = os.path.join(".claude", "skills")
+CLAUDE_SETTINGS = os.path.join(".claude", "settings.json")
 TARGET = os.path.join("..", ".agents", "skills")
 BRINGS_IN = re.compile(r"@(\./)?AGENTS\.md\b")
 
@@ -158,6 +164,24 @@ def recorded_settings():
     return settings
 
 
+def claude_settings():
+    """The Claude Code settings of the project with the stop gate in them, and whether they change."""
+    path = os.path.join(PROJECT, CLAUDE_SETTINGS)
+    found = {}
+    if os.path.isfile(path):
+        try:
+            found = json.loads(read(path))
+        except ValueError:
+            found = None
+        if not isinstance(found, dict):
+            raise Refusal("{} is not a JSON object. Fix it first.".format(CLAUDE_SETTINGS))
+    hooks = found.get("hooks", {})
+    if not isinstance(hooks, dict) or not isinstance(hooks.get("Stop", []), list):
+        raise Refusal("{}: hooks.Stop must be a list. Fix it first.".format(CLAUDE_SETTINGS))
+    settings, present = stop_gate.installed(json.loads(json.dumps(found)))
+    return settings, not present
+
+
 def with_roadmap(settings, backend):
     """The settings with the roadmap backend, and what to say about it. A recorded backend changes only by migration."""
     roadmap = settings.get("roadmap")
@@ -219,6 +243,7 @@ def setup_project(language=None, roadmap=None):
     recorded = recorded_settings()
     settings, said = with_language(recorded, language)
     settings, said_roadmap = with_roadmap(settings, roadmap)
+    claude, gate = claude_settings()
 
     if not repository:
         made, message = git("init", "--quiet")
@@ -233,6 +258,9 @@ def setup_project(language=None, roadmap=None):
         os.symlink(TARGET, os.path.join(PROJECT, LINK))
     if settings != recorded:
         write(os.path.join(PROJECT, SETTINGS), json.dumps(settings, indent=2, sort_keys=True) + "\n")
+    if gate:
+        os.makedirs(os.path.join(PROJECT, ".claude"), exist_ok=True)
+        write(os.path.join(PROJECT, CLAUDE_SETTINGS), json.dumps(claude, indent=2) + "\n")
 
     if before is None:
         done = "made"
@@ -248,6 +276,7 @@ def setup_project(language=None, roadmap=None):
     print(".claude/skills: the link {}".format("was made" if link else "was already there"))
     print("{}: {}".format(SETTINGS, said))
     print("{}: {}".format(SETTINGS, said_roadmap))
+    print("{}: the stop gate {}".format(CLAUDE_SETTINGS, "was added" if gate else "is in place"))
     if claude_file():
         print("CLAUDE.md: {}".format(claude_file()))
     return 0

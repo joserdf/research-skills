@@ -102,6 +102,7 @@ class SetupProjectTest(unittest.TestCase):
             ".claude/skills: the link was made",
             ".agents/research.json: the language was set to en",
             ".agents/research.json: the roadmap backend was set to files",
+            ".claude/settings.json: the stop gate was added",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -118,6 +119,7 @@ class SetupProjectTest(unittest.TestCase):
             ".claude/skills: the link was already there",
             ".agents/research.json: the language is en",
             ".agents/research.json: the roadmap backend is files",
+            ".claude/settings.json: the stop gate is in place",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -186,7 +188,7 @@ class SetupProjectTest(unittest.TestCase):
         write(claude, "# Notes for Claude\n\nPrefer short answers.\n")
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(len(result.stdout.splitlines()), 7)
+        self.assertEqual(len(result.stdout.splitlines()), 8)
         self.assertIn("CLAUDE.md: it does not bring AGENTS.md in", result.stdout)
         self.assertIn("Add the line '@AGENTS.md' to it.", result.stdout)
         self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n")
@@ -261,6 +263,20 @@ class SetupProjectTest(unittest.TestCase):
         os.remove(self.agents)
         self.assert_refused(self.setup_project(None, None, "--roadmap", "files"), "Change it with the roadmap skill")
         self.assertFalse(os.path.exists(self.agents))
+
+    def test_the_stop_gate_joins_the_claude_settings_once(self):
+        claude = os.path.join(self.project, ".claude", "settings.json")
+        os.makedirs(os.path.dirname(claude))
+        write(claude, '{"permissions": {"deny": ["Read(~/x/**)"]}, "hooks": {"Stop": [{"hooks": []}]}}\n')
+        self.assert_set_up(self.setup_project())
+        self.assert_set_up(self.setup_project())
+        found = json.loads(read(claude))
+        self.assertEqual(found["permissions"], {"deny": ["Read(~/x/**)"]})
+        commands = [hook["command"] for group in found["hooks"]["Stop"] for hook in group["hooks"]]
+        self.assertEqual(len(commands), 1)
+        self.assertIn(".agents/skills/harness/stop_gate.py", commands[0])
+        write(claude, "[]\n")
+        self.assert_refused(self.setup_project(), ".claude/settings.json is not a JSON object")
 
     def test_it_keeps_other_settings_and_refuses_settings_that_are_not_an_object(self):
         settings = os.path.join(self.project, ".agents", "research.json")

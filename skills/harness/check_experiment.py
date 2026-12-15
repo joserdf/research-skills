@@ -25,6 +25,11 @@ item of Measurements must declare its evaluation type, which caps the claims
 made from it (EVALUATIONS). The Waves of STATE.md must have the form that
 waves.py describes, a run marked done must have a completed run.json, and the
 phases reporting and closed need every wave accepted.
+
+It also warns, without failing, about a figure CSV that holds a seeded random
+sequence, and about a Blockers entry of STATE.md whose `Attempts:` line counts
+STALL_ASK or more attempts while Pending decisions is empty: the user is asked
+before another attempt.
 """
 
 import argparse
@@ -71,6 +76,9 @@ EVALUATIONS = {
     "human": "the judges' view, with their number and their agreement",
 }
 EVALUATION = re.compile(r"\(evaluation: *([a-z-]+)\)")
+# Attempts at one blocker: after 2 without progress the approach changes (agents block), after STALL_ASK the user decides.
+ATTEMPTS = re.compile(r"^\W*Attempts:\W*(\d+)", flags=re.MULTILINE)
+STALL_ASK = 4
 
 
 def read(path):
@@ -302,6 +310,19 @@ def figure_rng_warnings():
     return warnings
 
 
+def stall_warnings(state):
+    """A warning when a blocker took STALL_ASK attempts or more and no decision is pending with the user."""
+    pieces = HEADING.split(COMMENT.sub("", state or ""))
+    sections = dict(zip(pieces[1::2], pieces[2::2]))
+    pending = sections.get("Pending decisions", "").strip()
+    counts = [int(found) for found in ATTEMPTS.findall(sections.get("Blockers", ""))]
+    stalled = [count for count in counts if count >= STALL_ASK]
+    if not stalled or pending not in ("", "None", "None."):
+        return []
+    return ["STATE.md: a blocker took {} attempts. Ask the user how to go on before another, and record the "
+            "question under Pending decisions.".format(max(stalled))]
+
+
 def find_problems(plan_only):
     plan = read("PLAN.md")
     readme = read("README.md")
@@ -403,7 +424,7 @@ def main():
         return 2
     problems = find_problems(options.plan)
     if not options.plan:
-        for warning in figure_rng_warnings():
+        for warning in figure_rng_warnings() + stall_warnings(read("STATE.md")):
             print("check_experiment: warning: " + warning, file=sys.stderr)
     if not problems:
         return 0

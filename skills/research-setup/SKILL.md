@@ -47,8 +47,9 @@ an answer the user did not give.
    It makes the git repository if there is none, writes the rules for agents
    into `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
    lacks, makes `.claude/skills` a link to `.agents/skills`, and records the
-   language and the roadmap backend in `.agents/research.json`. It prints one
-   line for each. If it refuses, tell the user what it said and stop. With
+   language and the roadmap backend in `.agents/research.json`, and adds the
+   stop gate (a Claude Code Stop hook that reminds the agent of open waves) to
+   `.claude/settings.json`. It prints one line for each. If it refuses, tell the user what it said and stop. With
    GitHub or Plane, the Roadmap item is made later by the `roadmap` skill, the
    first time it is used.
    **Vault.** Where `.agents/research.json` records no vault, ask where the
