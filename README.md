@@ -69,6 +69,7 @@ start one by itself when your request plainly asks for it.
 | `voice` | Once per language | It builds your voice profile from samples of your writing and an interview. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 | `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
+| `roadmap` | When you want to see, add or settle the project's research questions | It keeps one item per question (hypothesis, prediction, refutation, prior evidence, cost, status) in the backend chosen at setup: files in `roadmap/`, GitHub issues or Plane work items. It shows you every write first, and moving to another backend migrates the questions. |
 
 The rest of the work needs no skill. To start a run, to send it to a cluster
 and follow it there, or to close an experiment, you ask in your own words, for
@@ -173,7 +174,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/roadmap .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`

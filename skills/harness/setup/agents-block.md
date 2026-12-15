@@ -65,7 +65,8 @@ When the user agrees that an experiment is over, set the status in its
 `README.md` to `finished` or `abandoned` and the phase in its `STATE.md` to
 `closed`, with a last History line, commit, and run
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
-the project folder. It merges the branch and removes the worktree.
+the project folder. It merges the branch and removes the worktree. Then
+update the experiment's question in the roadmap (see Roadmap).
 
 ## Parallel work
 
@@ -78,7 +79,7 @@ Several sessions may work at once, each in the worktree of its experiment.
   `python3 .agents/skills/harness/claim.py <name> --by "<agent> <skill> <date>"`.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
-- Shared files are `literature/`, `directions/`, `LESSONS.md` and `ROADMAP.md`.
+- Shared files are `literature/`, `directions/`, `LESSONS.md` and `roadmap/`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
   `python3 .agents/skills/harness/shared.py commit -m "<message>" <path>...`,
@@ -205,5 +206,21 @@ stands, under the headings of
 - It holds the current state. Rewrite the text under a heading when the state
   changes, and do not append history to it.
 - Every claim in it names the note or the experiment that it rests on.
+
+## Roadmap
+
+The roadmap holds the project's research questions, one item each, with
+hypothesis, prediction, refutation, prior evidence, cost and a status line.
+It lives in the backend recorded in `.agents/research.json` under `"roadmap"`:
+files in `roadmap/`, GitHub issues or Plane work items.
+`python3 .agents/skills/harness/roadmap.py backend` prints which one.
+
+- Read and change it with the `roadmap` skill. It follows the backend's
+  commands, writes nothing the user has not approved, and adds no labels.
+- An experiment names the roadmap question it works on in its `README.md`.
+  When it is closed, update that question: what the experiment found, and
+  `answered` only when the user agrees.
+- In the files backend, `roadmap/` is shared: write it in the project folder
+  and commit it with `shared.py` (see Parallel work).
 
 <!-- research-skills: end -->

@@ -28,8 +28,15 @@ an answer the user did not give.
    reports are written: English (recommended unless the user writes in
    Portuguese) or Portuguese. On an update, keep the language that
    `.agents/research.json` records unless the user asks to change it.
+   **Roadmap.** Where `.agents/research.json` records no roadmap backend, ask
+   where the research questions are kept: files in `roadmap/` (recommended:
+   versioned with the project, no account needed), GitHub issues (needs `gh`
+   and a GitHub remote), or Plane work items (needs the Plane tools). A
+   recorded backend stays; to change it, use the `roadmap` skill, which moves
+   the questions.
 2. Run the setup script, with `--language en` or `--language pt` when the
-   user chose one:
+   user chose one, and `--roadmap files`, `github` or `plane` when the user
+   chose a backend:
    - where the skills are copied into the project:
      `python3 .agents/skills/harness/setup_project.py`;
    - where they are installed for the user, the script beside this skill's
@@ -40,8 +47,10 @@ an answer the user did not give.
    It makes the git repository if there is none, writes the rules for agents
    into `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
    lacks, makes `.claude/skills` a link to `.agents/skills`, and records the
-   language in `.agents/research.json`. It prints one line for each. If it
-   refuses, tell the user what it said and stop.
+   language and the roadmap backend in `.agents/research.json`. It prints one
+   line for each. If it refuses, tell the user what it said and stop. With
+   GitHub or Plane, the Roadmap item is made later by the `roadmap` skill, the
+   first time it is used.
 3. If it printed that `CLAUDE.md` does not bring `AGENTS.md` in, add the line
    `@AGENTS.md` at the end of `CLAUDE.md`. Without that line Claude Code does
    not read the rules.

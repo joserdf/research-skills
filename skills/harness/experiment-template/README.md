@@ -4,7 +4,8 @@
 
 ## Question
 
-<!-- The question, copied word for word from PLAN.md. -->
+<!-- The question, copied word for word from PLAN.md, and the roadmap
+question it works on, if any: its slug, issue or work item. -->
 
 ## Result
 

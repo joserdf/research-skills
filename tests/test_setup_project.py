@@ -101,6 +101,7 @@ class SetupProjectTest(unittest.TestCase):
             ".gitignore: {} lines added".format(len(IGNORED.splitlines())),
             ".claude/skills: the link was made",
             ".agents/research.json: the language was set to en",
+            ".agents/research.json: the roadmap backend was set to files",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -116,6 +117,7 @@ class SetupProjectTest(unittest.TestCase):
             ".gitignore: nothing to add",
             ".claude/skills: the link was already there",
             ".agents/research.json: the language is en",
+            ".agents/research.json: the roadmap backend is files",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -184,7 +186,7 @@ class SetupProjectTest(unittest.TestCase):
         write(claude, "# Notes for Claude\n\nPrefer short answers.\n")
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(len(result.stdout.splitlines()), 6)
+        self.assertEqual(len(result.stdout.splitlines()), 7)
         self.assertIn("CLAUDE.md: it does not bring AGENTS.md in", result.stdout)
         self.assertIn("Add the line '@AGENTS.md' to it.", result.stdout)
         self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n")
@@ -237,19 +239,34 @@ class SetupProjectTest(unittest.TestCase):
     def test_the_language_is_set_kept_and_changed(self):
         result = self.setup_project(None, None, "--language", "pt")
         self.assert_set_up(result)
-        self.assertEqual(self.settings(), {"language": "pt"})
+        self.assertEqual(self.settings(), {"language": "pt", "roadmap": {"backend": "files"}})
         self.assertIn(".agents/research.json: the language was set to pt", result.stdout)
         self.assertIn(".agents/research.json: the language is pt", self.setup_project().stdout)
-        self.assertEqual(self.settings(), {"language": "pt"})
+        self.assertEqual(self.settings(), {"language": "pt", "roadmap": {"backend": "files"}})
         result = self.setup_project(None, None, "--language", "en")
         self.assertIn("the language was changed from pt to en", result.stdout)
-        self.assertEqual(self.settings(), {"language": "en"})
+        self.assertEqual(self.settings(), {"language": "en", "roadmap": {"backend": "files"}})
+
+    def test_the_roadmap_backend_is_set_once_and_changed_only_by_migration(self):
+        result = self.setup_project(None, None, "--roadmap", "github")
+        self.assert_set_up(result)
+        self.assertIn(".agents/research.json: the roadmap backend was set to github", result.stdout)
+        self.assertEqual(self.settings()["roadmap"], {"backend": "github"})
+        self.assertIn("the roadmap backend is github", self.setup_project(None, None, "--roadmap", "github").stdout)
+        settings = self.settings()
+        settings["roadmap"].update(repo="me/project", root=4)
+        write(os.path.join(self.project, ".agents", "research.json"), json.dumps(settings))
+        self.assert_set_up(self.setup_project())
+        self.assertEqual(self.settings()["roadmap"], {"backend": "github", "repo": "me/project", "root": 4})
+        os.remove(self.agents)
+        self.assert_refused(self.setup_project(None, None, "--roadmap", "files"), "Change it with the roadmap skill")
+        self.assertFalse(os.path.exists(self.agents))
 
     def test_it_keeps_other_settings_and_refuses_settings_that_are_not_an_object(self):
         settings = os.path.join(self.project, ".agents", "research.json")
         write(settings, '{"other": 1}\n')
         self.assert_set_up(self.setup_project())
-        self.assertEqual(self.settings(), {"language": "en", "other": 1})
+        self.assertEqual(self.settings(), {"language": "en", "other": 1, "roadmap": {"backend": "files"}})
         write(settings, "[1, 2]\n")
         os.remove(self.agents)
         self.assert_refused(self.setup_project(), "is not a JSON object")
@@ -268,7 +285,7 @@ class SetupProjectTest(unittest.TestCase):
         for name in ("record_run.py", "setup/agents-block.md", "experiment-template/STATE.md"):
             self.assertTrue(os.path.isfile(os.path.join(harness, name)), name)
         self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
-        self.assertEqual(self.settings(project), {"language": "pt"})
+        self.assertEqual(self.settings(project), {"language": "pt", "roadmap": {"backend": "files"}})
         self.assertTrue(os.path.islink(os.path.join(project, ".claude", "skills")))
 
     def test_an_update_from_an_installed_copy_replaces_the_old_harness(self):

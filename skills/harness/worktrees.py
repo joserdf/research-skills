@@ -18,7 +18,7 @@ import time
 
 WORKTREES = ".worktrees"
 # Paths shared by every session, relative to the project folder. A folder ends in "/".
-SHARED = ("literature/", "directions/", "LESSONS.md", "ROADMAP.md")
+SHARED = ("literature/", "directions/", "LESSONS.md", "roadmap/")
 CLAIMS = os.path.join("research-skills", "claims")
 STALE_HOURS = 12
 STATUS = re.compile(r"(?m)^\*\*Status:\*\* *`(\w+)`")

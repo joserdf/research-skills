@@ -25,13 +25,16 @@ user). If the idea is missing, ask what the user wants to find out.
    (a `docs/adr/`, `docs/decisions/` or `adr/` folder, or a rule in
    `AGENTS.md`). Finding facts is your job, never the user's.
 2. **Settle the root.** In the first round, settle the question of the
-   experiment and its slug (see Grilling).
+   experiment and its slug (see Grilling), and which roadmap question it works
+   on. Offer the open questions that are not blocked, listed with the
+   `roadmap` skill, and "none".
 3. **Create the experiment.** Run
    `python3 .agents/skills/harness/new_experiment.py <slug>` and work inside the
    worktree whose path it prints. Claim it with
    `python3 .agents/skills/harness/claim.py <name> --by "<agent> experiment <date>"`.
    Fill in the title of `STATE.md`, keep the phase `planning`, and add the
-   first History line.
+   first History line. When the experiment works on a roadmap question, set
+   that question to `in experiment <slug>` with the `roadmap` skill.
 4. **Grill the rest.** Continue the rounds. Each time a topic is settled, write
    its ADR and ask for its approval (see Decision records). Keep `STATE.md`
    current: the next step, and the questions still open under Pending
