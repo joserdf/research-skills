@@ -174,6 +174,12 @@ skill from a reading of the whole paper. The papers themselves are in
 - `python3 .agents/skills/harness/list_notes.py` prints one line
   for each note. Start from that list when a task touches the literature, and
   read the notes that bear on it.
+- What the literature says on a question is a search,
+  `literature/searches/<date>-<slug>.md` with its records `.csv`, made with
+  the `literature` skill. Read the searches that bear on a task too.
+  `python3 .agents/skills/harness/searches.py check <search.md>` lists what a
+  search still lacks; its flow counts come from the records file, never by
+  hand.
 - Literature is kept in the project folder. Read and write it there, also while
   you work in the worktree of an experiment, and commit it with `shared.py`
   (see Parallel work).
