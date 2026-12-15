@@ -7,6 +7,7 @@ reviewer's instructions as it stands. Recommended sets:
 - `report`: methods, statistician, hostile reader, cold reader.
 - `paper` or a section: domain expert, hostile reader, cold reader, and
   statistician for Results.
+- `wave-w<n>`: wave check, and statistician when the wave measures a result.
 
 ## methods
 
@@ -15,7 +16,10 @@ confounders, leakage between training and evaluation data, baselines that are
 too weak or missing, controls that are missing, conditions that differ in more
 than the one thing being compared, and measurements that do not measure what
 the question asks. For a report, check that what was run is what the plan said,
-and that every departure is listed as an amendment.
+and that every departure is listed as an amendment. Check that every claim
+stays within the evaluation type of its measurement in `PLAN.md`: a proxy
+result claimed as the real quantity, or a simulation result claimed for the
+real system, is a finding.
 
 ## statistician
 
@@ -59,3 +63,13 @@ in your own words, two or three sentences on what the text claims and how it
 got there; a section you cannot paraphrase is a finding. Then list terms and
 abbreviations used before they are defined, steps that rely on knowledge the
 text does not give, and figures or tables you cannot read without the text.
+
+## wave check
+
+You judge whether the runs of one wave produced what the plan asked of them,
+before later waves build on them. Read the plan's Method and Measurements, the
+wave in `STATE.md`, and each run's `run.json` and output files. Look for runs
+missing or failed, outputs that are empty, truncated or constant, values out
+of the range the plan expects, a run that used other inputs or settings than
+the plan says, and outputs that cannot give the measurement the plan defines.
+Say plainly whether the wave can be accepted.

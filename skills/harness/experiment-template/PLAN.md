@@ -27,7 +27,16 @@ compared and how, and leave the verdict to the analysis. -->
 
 ## Measurements
 
-<!-- Each quantity that will be reported, defined exactly. -->
+<!-- Each quantity that will be reported, defined exactly, one item each:
+- <name>: <definition> (evaluation: <type>)
+The type caps what may be claimed from the measurement:
+- ground-truth: against reference data independent of the method (dataset
+  labels, measured values); claims about performance on that data;
+- proxy: against a stand-in made by a model or a computation (a docking score
+  for affinity); claims of agreement with the proxy only;
+- self-supervised: no reference by design; relative change only;
+- simulation: in a simulated system; "in simulation" (in silico) claims only;
+- human: people judge; with their number and their agreement. -->
 
 ## Out of scope
 

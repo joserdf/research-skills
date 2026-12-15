@@ -30,6 +30,10 @@ the user did not give.
   percentage in the Abstract and the Results must appear, as written, in
   `report/report.tex` of one of the paper's experiments. `paper.py check`
   lists the others. Round in the report first, not in the paper.
+- **Claims stay within their evaluation type.** Each measurement of the
+  experiments declares one in its `PLAN.md` (ground-truth, proxy,
+  self-supervised, simulation, human), and a claim goes no further than its
+  ceiling (the agents block lists them), in the Abstract and the title too.
 - **Citations come from the notes.** Cite with `\cite{<note name>}` only papers
   with a literature note that holds a BibTeX entry (the `ingest` skill).
   `paper.py build` writes `references.bib` from them.

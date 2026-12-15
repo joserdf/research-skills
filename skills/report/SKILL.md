@@ -86,7 +86,10 @@ foi encontrado, Limitações, Mudanças no plano, Execuções e arquivos.
 | Runs and files | A table of every run, and where the files are |
 
 Every number comes from a result file in a run folder, and the caption of each
-figure and table names the run it comes from. Include a figure at its own size,
+figure and table names the run it comes from. Every claim stays within the
+evaluation type of its measurement in `PLAN.md` (the agents block lists the
+ceilings): a proxy result speaks of the proxy, a simulation result says "in
+simulation". Include a figure at its own size,
 without scaling, so that its text matches the page. Leave the layout to the
 template: do not add spacing or page-break commands.
 

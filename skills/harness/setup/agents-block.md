@@ -204,6 +204,38 @@ lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
 on the work. A lesson that no longer holds is retired with its reason, never
 deleted. Both files are shared (see Parallel work).
 
+## Gates
+
+Every point where work stops until something is settled is one of two gates:
+- **a fact**, which a script could answer: a run's `run.json` says completed,
+  `check_experiment.py` exits 0, a file exists, the PDF built. Tick it yourself,
+  from the script's output, never from what you believe happened;
+- **a judgment**, which needs taste or knowledge: the outputs are right, the
+  plan can answer its question, a claim is supported, a text is ready. Never
+  accept a judgment on work you did. The user accepts it, or a fresh reviewer
+  (the `review` skill) whose findings the user decides; record who.
+
+The judgment gates of the workflow: approving an ADR or the plan, accepting a
+wave of runs (`STATE.md` Waves, `waves.py`), deciding a validator's failure,
+deciding a review's findings, closing an experiment, and a report's or a
+paper's final PDF. Done is not accepted: a wave whose runs completed still
+waits for its acceptance.
+
+## Evaluation types
+
+Each measurement in `PLAN.md` declares what it is measured against, and that
+caps what may be claimed from it, in reports, papers, directions and chat:
+- `ground-truth`: reference data independent of the method (dataset labels,
+  measured values): claims of performance on that data;
+- `proxy`: a stand-in made by a model or a computation (a docking score for
+  binding affinity): claims of agreement with the proxy only, never about the
+  quantity it stands for;
+- `self-supervised`: no reference by design: a change relative to a baseline
+  under the same measure only;
+- `simulation`: a simulated system: results "in simulation" (in silico) only,
+  never about the real system;
+- `human`: people judge: their view, with their number and their agreement.
+
 ## Validators
 
 An experiment is checked from outside by validators that its executor never

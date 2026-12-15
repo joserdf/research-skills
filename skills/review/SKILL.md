@@ -25,6 +25,7 @@ an answer the user did not give.
 | `plan` | `experiments/<name>/PLAN.md` and its ADRs | `experiments/<name>/reviews/` | before the phase `executing` (`check_experiment.py`) |
 | `report` | `experiments/<name>/report/report.tex` | `experiments/<name>/reviews/` | before `report.py final` writes `report/report.pdf` |
 | `paper`, or a section name | `papers/<name>/` | `papers/<name>/reviews/` | by the paper skill |
+| `wave-w<n>` | the result files of the wave's runs, against `PLAN.md` | `experiments/<name>/reviews/` | to accept a wave, when the user asks for a reviewer (the execute skill) |
 
 The user may also ask for a review of anything else. Use a kind word that says
 what it was, such as `design` or `notes`.
@@ -34,7 +35,8 @@ what it was, such as `design` or `notes`.
 1. **Find the text and its context.** Settle the kind and the folder from the
    table. List the files a reviewer needs besides the text: the project's
    `README.md`; for a report, its `PLAN.md`, the ADRs and the result files of
-   the runs; the literature notes the text cites or rests on. Then run
+   the runs; for a wave, `PLAN.md`, `STATE.md` and the folders of the wave's
+   runs; the literature notes the text cites or rests on. Then run
    `python3 <harness>/reviews.py new <kind> <folder>`, which writes an empty
    review and prints its path.
 2. **Ask for the roles.** Show the catalog in `references/roles.md`, with the
@@ -96,6 +98,11 @@ inside the experiment folder:
 Use a subagent per role if you can start one. Otherwise start a new unattended
 session per role. Review alone only when neither works, one role at a time,
 and say so in the Summary.
+
+When the user has a model of another family at hand (a command such as `codex`
+or `opencode`, or a tool that runs other models), offer it for the reviewers:
+another family does not share the blind spots of the one that did the work.
+Name the model in the review's roles line, such as `methods (codex)`.
 
 Give each reviewer only:
 

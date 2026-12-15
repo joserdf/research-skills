@@ -20,7 +20,11 @@ RETRO.md that passes retro.py check. The Validators section of PLAN.md must
 declare the validators or say why there are none; from the phase executing
 on, each must be in the vault (when the vault is on this machine) with the
 sha256 the plan declares, and from the phase reporting on VALIDATION.md must
-hold each result, a failure only with the decision result (vault.py).
+hold each result, a failure only with the decision result (vault.py). Each
+item of Measurements must declare its evaluation type, which caps the claims
+made from it (EVALUATIONS). The Waves of STATE.md must have the form that
+waves.py describes, a run marked done must have a completed run.json, and the
+phases reporting and closed need every wave accepted.
 """
 
 import argparse
@@ -39,6 +43,7 @@ import questionnaire  # noqa: E402
 import retro  # noqa: E402
 import reviews  # noqa: E402
 import vault  # noqa: E402
+import waves  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -57,6 +62,15 @@ PHASES_OF = {
 REVIEWED = ["executing", "verifying", "reporting"]
 MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md", "RETRO.md", "VALIDATION.md"]
 FIGURE = [".py", ".pdf", ".csv"]
+# The evaluation types of a measurement, and the claim each allows (the agents block repeats them).
+EVALUATIONS = {
+    "ground-truth": "performance on that reference data",
+    "proxy": "agreement with the proxy, never the quantity it stands for",
+    "self-supervised": "a change relative to a baseline under the same measure",
+    "simulation": "a result in simulation (in silico), never about the real system",
+    "human": "the judges' view, with their number and their agreement",
+}
+EVALUATION = re.compile(r"\(evaluation: *([a-z-]+)\)")
 
 
 def read(path):
@@ -93,6 +107,29 @@ def form_problems(name, text, template):
 
 def question_of(text):
     return " ".join(dict(sections_of(text)).get("Question", "").split())
+
+
+def measurement_problems(plan):
+    """Each item of Measurements, with the lines indented under it, declares one evaluation type."""
+    text = dict(sections_of(plan)).get("Measurements")
+    if not text:
+        return []
+    items = []
+    for line in text.splitlines():
+        if line.startswith("- "):
+            items.append(line)
+        elif items and line[:1] in (" ", "\t"):
+            items[-1] += " " + line.strip()
+    form = "'- <name>: <definition> (evaluation: <type>)', with a type of: " + ", ".join(EVALUATIONS)
+    if not items:
+        return ["PLAN.md: Measurements must list each measurement as " + form + "."]
+    problems = []
+    for item in items:
+        found = EVALUATION.findall(item)
+        if len(found) != 1 or found[0] not in EVALUATIONS:
+            short = item if len(item) <= 70 else item[:67] + "..."
+            problems.append("PLAN.md: Measurements: '{}' must read {}.".format(short, form))
+    return problems
 
 
 def readme_problems(readme, plan, status):
@@ -278,6 +315,7 @@ def find_problems(plan_only):
             problems += form_problems("PLAN.md", plan, read(os.path.join(TEMPLATE, "PLAN.md")))
             if "## Validators" in plan:
                 problems += vault.declared(plan)[1]
+            problems += measurement_problems(plan)
     if plan_only:
         return problems
     if readme is None:
@@ -299,6 +337,8 @@ def find_problems(plan_only):
             problems += retro.retro_problems(".")
         if plan is not None and status != "abandoned":
             problems += validator_problems(plan, found.group(1) if found else None)
+        if status != "abandoned":
+            problems += waves.problems(state, found.group(1) if found else None, complete_review)
     return problems + folder_problems() + run_problems()
 
 
@@ -333,6 +373,11 @@ def validator_problems(plan, phase):
                         r"(?m)^\*\*Decision:\*\* result", text[heading.end():].split("\n## ", 1)[0]):
                     problems.append("VALIDATION.md: {} failed without the decision result.".format(name))
     return problems
+
+
+def complete_review(path, kind):
+    found_kind, covers, problems = reviews.parse(path)
+    return found_kind == kind and not problems
 
 
 def review_problems(state):

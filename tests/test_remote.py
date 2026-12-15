@@ -51,7 +51,9 @@ def filled(name):
     """A template with a title, some text under every heading and the status active."""
     text = read(os.path.join(TOOLS, "experiment-template", name)).replace("TITLE", "A toy")
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text).replace("`planned`", "`active`")
-    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.")
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
+        "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
 class RemoteTest(unittest.TestCase):

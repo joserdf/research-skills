@@ -47,6 +47,12 @@ project, the agent keeps four habits:
 - **It writes a report when you ask for one.** The report is a short PDF for a
   human reader, which says what the experiment asked, what was done and what
   was found.
+- **It keeps what ran apart from what was judged.** A wave of runs that
+  finished is done, read from the run records; it is accepted only when you or
+  a fresh reviewer has looked at its outputs, never by the agent that ran it.
+  Each measurement in the plan declares what it is measured against (ground
+  truth, a proxy, a simulation...), and no claim in a report or paper goes
+  further than that allows.
 - **It checks an experiment with validators its executor never sees.** While
   planning, a fresh agent writes each check (a script, held-out data, hidden
   tests or a checklist) into a vault outside the project, and the plan records

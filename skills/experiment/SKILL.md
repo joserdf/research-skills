@@ -126,9 +126,15 @@ These are always settled:
   - whether that number of runs can show a difference of the size the user
     cares about, or what size it can show (a power estimate where the user can
     name the effect, a plain statement where not);
-  - the unit of every measured quantity.
+  - the unit of every measured quantity;
+  - the evaluation type of every measurement: what it is measured against,
+    which caps what may be claimed from it (the agents block lists the types:
+    ground-truth, proxy, self-supervised, simulation, human). Say the ceiling
+    to the user, such as "a docking score is a proxy: the report may say the
+    poses score better, not that they bind better".
   Write the answers into Method (runs, seeds) and Measurements (spread, power,
-  units) of `PLAN.md`, not into a section of their own. Where a question does
+  units, `(evaluation: <type>)` on each item) of `PLAN.md`, not into a section
+  of their own. Where a question does
   not apply (one deterministic run), say why in one line instead of skipping
   it.
 - **The slug of the experiment**, before it is created.

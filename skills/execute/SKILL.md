@@ -36,10 +36,12 @@ works, a recommended answer first, never an assumed answer.
    without asking again.
 3. **Run the waves.** Run them in order, every run of a wave in parallel (see
    Running). After each wave, bring the run folders back where they ran
-   elsewhere, update the table of runs with `list_runs.py`, update Waves and
-   History in `STATE.md`, and commit.
-4. **Verify.** When every wave is done, set the phase to `verifying` and check
-   the experiment against the plan (see Verification).
+   elsewhere, update the table of runs with `list_runs.py`, set each run's
+   state in Waves from what `waves.py show` reads in its `run.json`, add a
+   History line, and commit. Then have the wave accepted (see Acceptance)
+   before a wave that depends on it starts.
+4. **Verify.** When every wave is accepted, set the phase to `verifying` and
+   check the experiment against the plan (see Verification).
 5. **Hand over.** When the verification passes and the plan declares
    validators, keep the phase `verifying`, with the next step "run the
    validators in a new session with the `review` skill (Validators)". Without
@@ -91,6 +93,26 @@ the time you expect, and ask for approval of the waves.
 - After every finished run, read `extra.checks.rng` in its `run.json` and tell
   the user about matches and gaps that affect a result, as `AGENTS.md` asks.
 
+## Acceptance
+
+A wave that ran is done; it is not yet accepted. Done is a fact that a script
+can read: the runs' `run.json` say completed. Accepted is a judgment: the
+outputs answer what the plan asked of the wave, with nothing wrong in them
+(empty files, a value out of range, a run that measured the wrong thing). You
+ran the wave, so you never accept it. Ask the user, with your recommendation:
+
+- **the user accepts**: show them what the wave produced (the result files, and
+  the numbers against the plan) and record their words:
+  `**Accepted:** YYYY-MM-DD by user: <their words>`;
+- **a fresh reviewer accepts**: run the `review` skill on the wave, kind
+  `wave-w<n>`. When the user has decided every finding, record
+  `**Accepted:** YYYY-MM-DD by review: reviews/<file>.md`.
+
+When the wave is not accepted, treat what is wrong as a blocker. Write the
+acceptance under the wave in `STATE.md`, commit, and go on.
+`python3 ../../.agents/skills/harness/waves.py show` prints what `STATE.md`
+says and what each `run.json` says.
+
 ## Blockers
 
 When something blocks (a failed run, a missing input, a machine that does not
@@ -117,6 +139,7 @@ Before calling the work done, check it against the plan:
 
 - every planned run, and every amendment's run, has a run folder with a
   `run.json` whose status is completed, or the user agreed to drop it;
+- every wave in `STATE.md` is accepted;
 - each measurement in the plan's Measurements section has the result files it
   needs;
 - `python3 ../../.agents/skills/harness/check_experiment.py` passes;
