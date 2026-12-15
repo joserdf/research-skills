@@ -12,8 +12,10 @@ index file to keep current.
 It also checks the form of each note: a name that reads
 <year>-<first author>-<slug>.md, a title line, the headings of
 literature-template/NOTE.md, which is beside this script, in the same order,
-and no empty section. It lists every problem it finds, and the exit code is
-then 1.
+and no empty section, and a ```bibtex block under Reference that citations.py
+accepts. It lists every problem it finds, and the exit code is then 1. A note
+without a ```bibtex block is listed as a warning only: such a note cannot be
+cited until its entry is added.
 """
 
 import os
@@ -21,6 +23,9 @@ import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import citations  # noqa: E402  (beside this script)
+
 TEMPLATE = os.path.join(HERE, "literature-template", "NOTE.md")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 NOTES = os.path.join(PROJECT, "literature", "notes")
@@ -72,11 +77,18 @@ def first_sentence(text):
 def main():
     names = sorted(name for name in os.listdir(NOTES) if name.endswith(".md")) if os.path.isdir(NOTES) else []
     template = read(TEMPLATE)
-    problems = []
+    problems, uncitable = [], []
     for name in names:
         text = read(os.path.join(NOTES, name))
         problems += form_problems(name, text, template)
+        entry, found = citations.entry_of(name[:-3], text)
+        problems += found
+        if entry is None and not found:
+            uncitable.append(name[:-3])
         print("{}: {}".format(name[:-3], first_sentence(dict(sections_of(text)).get(SHOWN, ""))))
+    if uncitable:
+        print("list_notes: warning: no ```bibtex block, so these cannot be cited yet: {}.".format(
+            ", ".join(uncitable)), file=sys.stderr)
     if not problems:
         return 0
     print("list_notes: these notes do not have the agreed form:", file=sys.stderr)

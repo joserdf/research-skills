@@ -74,6 +74,13 @@ figure and table names the run it comes from. Include a figure at its own size,
 without scaling, so that its text matches the page. Leave the layout to the
 template: do not add spacing or page-break commands.
 
+Cite a paper only when it has a literature note, by the note's name:
+`\cite{2024-silva-docking}`. `report.py build` writes `report/references.bib`
+from the notes' BibTeX entries and refuses a key with no note or no entry; the
+`ingest` skill writes a missing note or adds a missing entry. Never write
+`references.bib` by hand. Keep the template's `\IfFileExists{references.bib}`
+line before `\appendix`.
+
 Where a diagram or a small worked example explains something better than a
 paragraph would, add one, but none for decoration. Draw diagrams in TikZ, with
 the colours that the template defines.

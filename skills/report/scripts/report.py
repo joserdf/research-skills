@@ -10,7 +10,9 @@ start copies the template to report/report.tex and fills in the project, the
 experiment and the date. The template's language is the one given, else the
 project's (`"language"` in .agents/research.json, which research-setup
 writes), else English. build checks report/report.tex against the template
-whose preamble it has, and then makes report/report.pdf with latexmk.
+whose preamble it has, writes report/references.bib from the literature notes
+of the papers that report.tex cites (citations.py of the harness), and then
+makes report/report.pdf with latexmk.
 """
 
 import argparse
@@ -22,7 +24,9 @@ import shutil
 import subprocess
 import sys
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(HERE, "..", "assets")
+BIBLIOGRAPHY = "\\IfFileExists{references.bib}{\\bibliographystyle{unsrturl}\\bibliography{references}}{}"
 TEMPLATES = {"en": os.path.join(ASSETS, "report.tex"), "pt": os.path.join(ASSETS, "report-pt.tex")}
 PLACEHOLDERS = ["TITLE", "PROJECT", "EXPERIMENT", "AGENT", "MODEL", "DATE"]
 MONTHS = {
@@ -141,7 +145,7 @@ def section_problems(body, expected):
         problems.append("The summary, which is the abstract, is empty.")
     pieces = SECTION.split(body)[1:]
     for name, content in zip(pieces[0::2], pieces[1::2]):
-        content = content.replace("\\appendix", "").replace("\\end{document}", "")
+        content = content.replace("\\appendix", "").replace("\\end{document}", "").replace(BIBLIOGRAPHY, "")
         if not content.strip():
             problems.append("The section '{}' is empty.".format(name))
     return problems
@@ -185,6 +189,38 @@ def run_problems(body):
     return problems
 
 
+def citations_module():
+    """citations.py of the harness: the one beside this skill, else the project's copy."""
+    folders = [os.path.join(HERE, "..", "..", "harness")]
+    experiments = os.path.dirname(os.path.realpath(os.getcwd()))
+    folders.append(os.path.join(os.path.dirname(experiments), ".agents", "skills", "harness"))
+    for folder in folders:
+        if os.path.isfile(os.path.join(folder, "citations.py")):
+            sys.path.insert(0, os.path.abspath(folder))
+            try:
+                import citations
+            finally:
+                sys.path.pop(0)
+            return citations
+    raise Refusal("citations.py of the harness was not found beside this skill nor in .agents/skills/harness/.")
+
+
+def bibliography(body):
+    """The text of report/references.bib for the citations of the report, and the problems that stop it."""
+    citations = citations_module()
+    keys = citations.cited_keys(body)
+    if not keys:
+        return "", []
+    problems = []
+    if "\\bibliography{references}" not in body:
+        problems.append("The report cites papers but has no bibliography. Put this line before \\appendix: "
+                        + BIBLIOGRAPHY)
+    project = os.path.dirname(os.path.dirname(os.path.realpath(os.getcwd())))
+    roots = [project] + [root for root in citations.checkout_roots(os.getcwd()) if root != project]
+    text, found = citations.bibliography(keys, citations.notes_folders(roots))
+    return text, problems + found
+
+
 def find_problems(text, template, language="en"):
     problems = []
     if "\\title{" not in text or "\\begin{document}" not in text:
@@ -203,6 +239,7 @@ def find_problems(text, template, language="en"):
     problems += float_problems(body)
     problems += graphic_problems(body)
     problems += run_problems(body)
+    problems += bibliography(body)[1]
     return problems
 
 
@@ -280,6 +317,12 @@ def build():
             print("  - " + problem, file=sys.stderr)
         return 1
     warn_figure_rng()
+    references = bibliography(re.sub(r"(?<!\\)%.*", "", text))[0]
+    if references:
+        with open("report/references.bib", "w", encoding="utf-8") as handle:
+            handle.write(references)
+    elif os.path.exists("report/references.bib"):
+        os.remove("report/references.bib")
     if shutil.which("latexmk") is None:
         raise Refusal("latexmk is not installed.")
     command = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-outdir=build", "report.tex"]

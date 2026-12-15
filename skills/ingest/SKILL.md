@@ -35,6 +35,21 @@ an answer the user did not give.
 
 For several papers, do these steps for each one, with a reader of its own.
 
+## Citing a note
+
+Reports and papers cite a note by its name: `\cite{2024-silva-docking}` cites
+`literature/notes/2024-silva-docking.md`. The note's Reference section ends
+with the paper's BibTeX entry in a ```` ```bibtex ```` block, keyed by the name
+of the note, with a `doi` field, or `eprint` (arXiv) or `url` when the paper
+has no DOI. Take the entry from the publisher or from doi.org
+(`https://doi.org/<doi>` with `Accept: application/x-bibtex`) and change only
+its key. `list_notes.py` checks the block.
+
+A note written before this rule has no block: `list_notes.py` warns, and that
+note cannot be cited until it has one. When the user asks to cite it, or to
+complete the old notes, add the entry under Reference, run `list_notes.py`, and
+commit.
+
 ## Reading
 
 Give the reading to a fresh agent, if you can start one, so that the paper does
@@ -57,7 +72,8 @@ reading the whole paper:
   supplement where the claims rest on it. When a tool returns only a part of
   the file, go on until the last page.
 - Under Reference, say exactly what was read and what could not be read. Write
-  nothing about a part that was not read.
+  nothing about a part that was not read. End the section with the BibTeX
+  entry (see Citing a note).
 - Copy each number as it stands, and say where it stands in the paper.
 - Keep what the authors claim apart from what you conclude yourself.
 - A note stands in for a first reading of the paper. Keep what bears on its

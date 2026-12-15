@@ -5,7 +5,9 @@
 <!-- Authors, title, venue and year, and a link. The file in
 `literature/sources/` and its SHA-256. What was read: which pages and
 supplements, and what could not be read. The date, and the model that read
-it. -->
+it. End the section with the paper's BibTeX entry in a ```bibtex block. Its
+key is the name of this note, and it has a doi field, or eprint (arXiv) or url
+when the paper has no DOI. Reports and papers cite the note by that key. -->
 
 ## Takeaway
 

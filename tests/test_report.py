@@ -221,6 +221,59 @@ class ReportTest(unittest.TestCase):
         self.assertIn("warning: RNG match in figures/curve.csv", result.stderr)
         self.assertTrue(os.path.isfile(os.path.join(self.experiment, "report", "report.pdf")))
 
+    def write_note(self, name, bibtex=True):
+        project = os.path.dirname(os.path.dirname(self.experiment))
+        entry = "\n\n```bibtex\n@article{%s,\n  title = {A paper},\n  author = {Silva, Ana},\n" \
+                "  year = {2024},\n  doi = {10.1000/xyz},\n}\n```" % name if bibtex else ""
+        write(os.path.join(project, "literature", "notes", name + ".md"), "# A paper\n\n## Reference\n\nSilva." + entry)
+
+    def cite(self, key):
+        text = self.write_complete_report()
+        write(self.tex, text.replace("It worked.", "It worked, as before \\cite{%s}." % key))
+
+    def test_a_citation_without_a_note_stops_the_build(self):
+        self.cite("2024-silva-docking")
+        self.assert_not_built("there is no note literature/notes/2024-silva-docking.md")
+
+    def test_a_citation_of_a_note_without_bibtex_stops_the_build(self):
+        self.write_note("2024-silva-docking", bibtex=False)
+        self.cite("2024-silva-docking")
+        self.assert_not_built("the note has no ```bibtex block")
+
+    def test_a_report_from_before_citations_needs_the_bibliography_line(self):
+        self.write_note("2024-silva-docking")
+        self.cite("2024-silva-docking")
+        write(self.tex, self.read_tex().replace(
+            "\\IfFileExists{references.bib}{\\bibliographystyle{unsrturl}\\bibliography{references}}{}", ""))
+        self.assert_not_built("has no bibliography")
+
+    def test_a_commented_citation_is_ignored(self):
+        text = self.write_complete_report()
+        write(self.tex, text.replace("It worked.", "It worked. % \\cite{2024-nobody-nothing}"))
+        result = self.report("build")
+        self.assertNotIn("2024-nobody-nothing", result.stderr)
+
+    @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
+    def test_a_cited_note_goes_into_the_bibliography(self):
+        self.write_note("2024-silva-docking")
+        self.write_note("2023-souza-unused")
+        self.cite("2024-silva-docking")
+        result = self.report("build")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(self.experiment, "report", "references.bib")) as handle:
+            bib = handle.read()
+        self.assertIn("@article{2024-silva-docking,", bib)
+        self.assertNotIn("souza", bib)
+        with open(os.path.join(self.experiment, "report", "build", "report.bbl")) as handle:
+            self.assertIn("Silva", handle.read())
+
+    @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
+    def test_a_report_without_citations_has_no_bibliography_file(self):
+        self.write_complete_report()
+        write(os.path.join(self.experiment, "report", "references.bib"), "stale\n")
+        self.assertEqual(self.report("build").returncode, 0)
+        self.assertFalse(os.path.exists(os.path.join(self.experiment, "report", "references.bib")))
+
     @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
     def test_a_latex_error_is_reported(self):
         text = self.write_complete_report()
