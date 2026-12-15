@@ -92,11 +92,24 @@ These are always settled:
   and no. If the user sets one, use it. Where none can be set beforehand, the
   plan says what will be compared and how, and leaves the verdict to the
   analysis.
+- **The statistics of the result**, once what is compared is settled:
+  - how many runs or repeats each condition gets, and why that many;
+  - the seeds, fixed and recorded, and what varies between repeats (seed,
+    split, machine, data sample);
+  - how the spread is reported (standard deviation, standard error, interval,
+    every run shown) and over what;
+  - whether that number of runs can show a difference of the size the user
+    cares about, or what size it can show (a power estimate where the user can
+    name the effect, a plain statement where not);
+  - the unit of every measured quantity.
+  Write the answers into Method (runs, seeds) and Measurements (spread, power,
+  units) of `PLAN.md`, not into a section of their own. Where a question does
+  not apply (one deterministic run), say why in one line instead of skipping
+  it.
 - **The slug of the experiment**, before it is created.
 
 The other decisions cover what you could not settle yourself, such as the data,
-the baselines, the size and the number of runs, the machines, and what is left
-out.
+the baselines, the size of the runs, the machines, and what is left out.
 
 ## Decision records
 
