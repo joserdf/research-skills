@@ -14,7 +14,8 @@ The title lines and the headings come from experiment-template/, which is
 beside this script. The plan of an abandoned experiment is not checked.
 STATE.md must have a phase that fits the status in README.md. Every file in
 reviews/ must have the form that reviews.py describes, and the phases executing,
-verifying and reporting need a complete review of the plan there.
+verifying and reporting need a complete review of the plan there. Every file in
+questionnaires/ must pass questionnaire.py check.
 """
 
 import argparse
@@ -29,6 +30,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 sys.path.insert(0, HERE)
+import questionnaire  # noqa: E402
 import reviews  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
@@ -281,6 +283,8 @@ def find_problems(plan_only):
         problems += form_problems("STATE.md", state, read(os.path.join(TEMPLATE, "STATE.md")))
         problems += state_problems(state, status)
         problems += review_problems(state)
+        problems += ["questionnaires/" + problem if not problem.startswith("STATE.md") else problem
+                     for problem in questionnaire.problems_in(state)]
     return problems + folder_problems() + run_problems()
 
 

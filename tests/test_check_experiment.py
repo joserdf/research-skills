@@ -149,6 +149,15 @@ class CheckExperimentTest(unittest.TestCase):
         write(os.path.join(self.experiment, "figures", "other.pdf"), "x\n")
         self.assert_problem("figures/: the figure 'other' lacks other.py and other.csv.")
 
+    def test_questionnaires_and_their_pending_entries_are_checked(self):
+        with open(os.path.join(TOOLS, "questionnaire-template", "QUESTIONNAIRE.md")) as handle:
+            text = handle.read()
+        write(os.path.join(self.experiment, "questionnaires", "2026-01-02-plate.md"), text)
+        self.assert_problem("questionnaires/2026-01-02-plate.md: the first line must read")
+        os.remove(os.path.join(self.experiment, "questionnaires", "2026-01-02-plate.md"))
+        self.change(self.state, "## History", "- 2026-01-02 questionnaire 2026-01-02-plate: the plate.\n\n## History")
+        self.assert_problem("STATE.md: Pending decisions names questionnaire 2026-01-02-plate, which is not in")
+
     def test_a_missing_file_is_reported(self):
         os.remove(self.plan)
         self.assert_problem("PLAN.md is missing.")

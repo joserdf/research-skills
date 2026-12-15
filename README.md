@@ -70,6 +70,7 @@ start one by itself when your request plainly asks for it.
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 | `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
 | `brainstorm` | When you have an idea to shape before any experiment | It turns the idea into research questions and competing hypotheses (prediction, refutation, prior evidence, cost), ranks each question's hypotheses by an Elo tournament of debates between fresh agents, and puts the ones you choose on the roadmap. |
+| `questionnaire` | When a decision of an experiment waits on what someone outside knows | It writes a questionnaire that person can answer without the project, keeps the decision pending in `STATE.md` while you send it, and settles the decision from their answers, word for word, as an ADR. |
 | `roadmap` | When you want to see, add or settle the project's research questions | It keeps one item per question (hypothesis, prediction, refutation, prior evidence, cost, status) in the backend chosen at setup: files in `roadmap/`, GitHub issues or Plane work items. It shows you every write first, and moving to another backend migrates the questions. |
 
 The rest of the work needs no skill. To start a run, to send it to a cluster
@@ -175,7 +176,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`

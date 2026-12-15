@@ -32,6 +32,10 @@ An experiment answers one question. It lives in
 - `NOTES.md`, optional: working notes that a later session would need and that
   no other file holds, such as dead ends, surprises and the reasons for choices
   made during the work. Append them under a heading with the day's date.
+- `questionnaires/`, optional: questions to a person outside the session whose
+  answers settle a decision, written with the `questionnaire` skill. The user
+  sends them. While one is out, its decision stays under Pending decisions of
+  `STATE.md` as `questionnaire <date>-<slug>`.
 - `runs/`: one folder for each execution.
 - `figures/`: figures drawn from the results of runs. Each is a script, a PDF
   and a CSV file with the same name.

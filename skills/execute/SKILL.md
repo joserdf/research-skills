@@ -94,7 +94,9 @@ answer, a result that departs from what the plan assumed):
 2. Ask the user how to go on, with your recommended answer: retry, change
    something within the plan, amend the plan, or drop the run. A change to how
    the question is answered is an amendment, dated in `PLAN.md`, and the user
-   approves it before the run.
+   approves it before the run. When the way on depends on what a person
+   outside the session knows, offer a questionnaire with the `questionnaire`
+   skill.
 3. Do not wait idle. Go on with every run and every wave that does not depend on
    what is blocked.
 4. When it is resolved, remove it from Blockers and record how under History.

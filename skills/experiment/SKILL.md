@@ -38,7 +38,9 @@ user). If the idea is missing, ask what the user wants to find out.
 4. **Grill the rest.** Continue the rounds. Each time a topic is settled, write
    its ADR and ask for its approval (see Decision records). Keep `STATE.md`
    current: the next step, and the questions still open under Pending
-   decisions. Commit after each approved ADR.
+   decisions. Commit after each approved ADR. When a decision waits on what
+   a person outside the session knows, offer a questionnaire with the
+   `questionnaire` skill, and keep grilling the rest meanwhile.
 5. **Write the plan.** When the frontier is empty, write `PLAN.md`, and the
    title and the question in `README.md`, under the headings they come with.
    Link every ADR from the section of `PLAN.md` it bears on. Run
