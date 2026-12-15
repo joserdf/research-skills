@@ -11,6 +11,10 @@ import tempfile
 import unittest
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
+RETRO = (
+    "# Retro: A toy\n\n**Date:** 2026-01-09\n\n## Outcome\n\nIt answered.\n\n## What worked\n\nThe pilot.\n\n"
+    "## What went wrong\n\nNothing.\n\n## Surprises\n\nNone.\n\n## Lessons\n\nNone.\n\n## Proposals\n\nNone.\n"
+)
 SCRIPT = os.path.join(TOOLS, "finish_experiment.py")
 IDENTITY = {
     "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.org",
@@ -89,6 +93,8 @@ class FinishExperimentTest(unittest.TestCase):
         self.assertNotEqual(changed, text)
         write(readme, changed)
         phase = {"planned": "planning", "active": "executing"}.get(status, "closed")
+        if phase == "closed":
+            write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         state = os.path.join(self.experiment, "STATE.md")
         with open(state) as handle:
             text = handle.read()

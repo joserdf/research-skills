@@ -36,7 +36,7 @@ recommended answer.
 1. **Look at what is known.** Read:
    - the literature notes (`python3 <harness>/list_notes.py`) and the searches
      in `literature/searches/`;
-   - `LESSONS.md`, if the project has one;
+   - the active lessons (`python3 <harness>/retro.py lessons`);
    - the roadmap (`roadmap` skill);
    - the earlier brainstorms in `brainstorms/`;
    - the direction files;

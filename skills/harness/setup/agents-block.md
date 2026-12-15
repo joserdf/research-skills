@@ -29,6 +29,9 @@ An experiment answers one question. It lives in
   the phase changes, a wave ends, or a blocker appears or is resolved.
 - `decisions/`, unless the project keeps decision records elsewhere: one ADR
   per design decision, `NNNN-<topic>.md`, which the user approved.
+- `RETRO.md`: the retro, written with the `retro` skill before the experiment
+  is closed: what worked, what went wrong, and the lessons and proposals it
+  added to the project's shared files.
 - `NOTES.md`, optional: working notes that a later session would need and that
   no other file holds, such as dead ends, surprises and the reasons for choices
   made during the work. Append them under a heading with the day's date.
@@ -65,7 +68,8 @@ after a review of the report. `python3 ../../.agents/skills/harness/check_experi
 from inside the experiment folder, checks the files of an experiment, its
 reviews, and that the phase fits the status.
 
-When the user agrees that an experiment is over, set the status in its
+When the user agrees that an experiment is over, write its retro with the
+`retro` skill. Then set the status in its
 `README.md` to `finished` or `abandoned` and the phase in its `STATE.md` to
 `closed`, with a last History line, commit, and run
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
@@ -83,8 +87,8 @@ Several sessions may work at once, each in the worktree of its experiment.
   `python3 .agents/skills/harness/claim.py <name> --by "<agent> <skill> <date>"`.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
-- Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/` and
-  `brainstorms/`.
+- Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/`,
+  `brainstorms/` and `.agents/proposals.md`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
   `python3 .agents/skills/harness/shared.py commit -m "<message>" <path>...`,
@@ -189,6 +193,16 @@ skill from a reading of the whole paper. The papers themselves are in
 - Literature is kept in the project folder. Read and write it there, also while
   you work in the worktree of an experiment, and commit it with `shared.py`
   (see Parallel work).
+
+## Lessons
+
+`LESSONS.md` holds what the project learned from its experiments, one entry
+per lesson, each with when it applies; `.agents/proposals.md` holds the
+changes to the skills or the harness that retros proposed. The `retro` skill
+writes both. Before you plan an experiment or brainstorm, read the active
+lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
+on the work. A lesson that no longer holds is retired with its reason, never
+deleted. Both files are shared (see Parallel work).
 
 ## Writing
 

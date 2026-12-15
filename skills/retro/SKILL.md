@@ -1,0 +1,69 @@
+---
+name: retro
+description: Write the retro of an experiment before it is closed, finished or abandoned, in a project that follows the research-skills conventions - what worked, what went wrong, the surprises - and add the lessons the user approves to LESSONS.md and the changes to the skills or the harness to .agents/proposals.md. Use when an experiment is about to be closed, or when the user asks for a retro, the lessons of the project, or the open proposals.
+---
+
+# Retro
+
+A retro looks back at one experiment before it is closed, so that the next
+plans do not repeat its mistakes. It writes the experiment's `RETRO.md`, and
+puts what reaches beyond the experiment in two shared files of the project
+folder:
+- `LESSONS.md`: one entry per lesson, each with when it applies. The
+  `experiment` and `brainstorm` skills read the active ones.
+- `.agents/proposals.md`: one entry per change to the research skills or the
+  harness. The user decides where each goes; nothing is sent by itself.
+
+`check_experiment.py`, and so `finish_experiment.py`, refuse the phase
+`closed` without a `RETRO.md` that passes. An abandoned experiment needs one
+too: it often teaches the most.
+
+The harness is `.agents/skills/harness/`; from inside the experiment folder it
+is `../../.agents/skills/harness/`. Every question to the user goes through
+the user-question tool (`AskUserQuestion` in Claude Code, the question tool of
+other agents, plain chat only when no such tool works), with your recommended
+answer first.
+
+## Steps
+
+1. **Gather the record.** Work in the worktree of the experiment. Read:
+   - `STATE.md`: History, the blockers and how they were resolved;
+   - the Amendments of `PLAN.md`, and the ADRs;
+   - the runs: `python3 <harness>/list_runs.py`, the failed and dead ones,
+     and the ones run again;
+   - the reviews in `reviews/` and the decision on each finding;
+   - `NOTES.md`, the questionnaires, and the report if there is one.
+   Finding facts is your job, never the user's.
+2. **Start the file.** From inside the experiment folder, run
+   `python3 <harness>/retro.py new`. It writes `RETRO.md`, creates
+   `LESSONS.md` and `.agents/proposals.md` in the project folder when they are
+   missing, and prints the next free ids.
+3. **Write the draft.** Fill Outcome, What worked, What went wrong and
+   Surprises from the record. Each point names the file it comes from. Say
+   why things happened, not only what happened. Show the draft to the user,
+   and ask what they would add or correct: they know what the files do not.
+4. **Propose lessons.** A lesson is what a later plan should do differently,
+   beyond this experiment. Each has an Applies when line, specific enough that
+   a later plan can tell whether it applies. Read the active lessons first
+   (`python3 <harness>/retro.py lessons`):
+   - Where this experiment confirms an existing lesson, say so in the retro
+     and add nothing.
+   - Where it contradicts one, propose to retire it, with the reason.
+   Ask the user which lessons to add or retire. Write each approved one in the
+   project folder's `LESSONS.md` as the next `L<n>`, with From set to this
+   experiment's name. Retiring sets `**Status:** retired: <why>, <date>`;
+   never delete an entry.
+5. **Propose changes to the skills.** Where the trouble came from a skill or
+   a harness script (a missing check, a step in the wrong order, a rule that
+   misled), write what to change and the problem it fixes. Ask the user which
+   to keep. Write each approved one in `.agents/proposals.md` as the next
+   `P<n>`, status `open`. Show the open proposals at the end. The user sends
+   them where they choose. Mark each later with `sent: <where>, <date>`,
+   `done: <how>, <date>` or `dropped: <why>, <date>` when the user says so.
+6. **Link and check.**
+   - Under Lessons and Proposals of `RETRO.md`, list the new entries as
+     `- L<n>: <title>` and `- P<n>: <title>`, or write None.
+   - Run `python3 <harness>/retro.py check` and fix what it lists.
+   - Commit `RETRO.md` in the worktree. Commit the shared files in the project
+     folder with `python3 <harness>/shared.py commit -m "Retro <name>" LESSONS.md .agents/proposals.md`.
+   - Then close the experiment as `AGENTS.md` says.

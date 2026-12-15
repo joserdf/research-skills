@@ -15,7 +15,8 @@ beside this script. The plan of an abandoned experiment is not checked.
 STATE.md must have a phase that fits the status in README.md. Every file in
 reviews/ must have the form that reviews.py describes, and the phases executing,
 verifying and reporting need a complete review of the plan there. Every file in
-questionnaires/ must pass questionnaire.py check.
+questionnaires/ must pass questionnaire.py check. The phase closed needs a
+RETRO.md that passes retro.py check.
 """
 
 import argparse
@@ -31,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 sys.path.insert(0, HERE)
 import questionnaire  # noqa: E402
+import retro  # noqa: E402
 import reviews  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
@@ -48,7 +50,7 @@ PHASES_OF = {
 }
 # The phases that need a complete review of the plan in reviews/.
 REVIEWED = ["executing", "verifying", "reporting"]
-MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md"]
+MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md", "RETRO.md"]
 FIGURE = [".py", ".pdf", ".csv"]
 
 
@@ -285,6 +287,9 @@ def find_problems(plan_only):
         problems += review_problems(state)
         problems += ["questionnaires/" + problem if not problem.startswith("STATE.md") else problem
                      for problem in questionnaire.problems_in(state)]
+        found = PHASE.search(state)
+        if found and found.group(1) == "closed":
+            problems += retro.retro_problems(".")
     return problems + folder_problems() + run_problems()
 
 

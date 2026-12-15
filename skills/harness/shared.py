@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the files every session shares in the project folder, and commit them at once.
 
-The literature notes and searches, the directions, LESSONS.md, the roadmap questions and the brainstorms
-are shared by every session, also by those that work in the worktree of an
+The literature notes and searches, the directions, LESSONS.md, the roadmap questions, the brainstorms
+and .agents/proposals.md are shared by every session, also by those that work in the worktree of an
 experiment. They live in the project folder, the main checkout, and are written
 and committed only there, so that two sessions never hold different copies.
 

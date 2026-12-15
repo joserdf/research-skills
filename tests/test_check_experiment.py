@@ -27,6 +27,12 @@ def template(name):
         return handle.read()
 
 
+RETRO = (
+    "# Retro: A toy\n\n**Date:** 2026-01-09\n\n## Outcome\n\nIt answered.\n\n## What worked\n\nThe pilot.\n\n"
+    "## What went wrong\n\nNothing.\n\n## Surprises\n\nNone.\n\n## Lessons\n\nNone.\n\n## Proposals\n\nNone.\n"
+)
+
+
 def filled(name):
     """A template with a title and some text under every heading."""
     return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
@@ -188,6 +194,7 @@ class CheckExperimentTest(unittest.TestCase):
         }
         phases = ["planning", "executing", "verifying", "reporting", "closed"]
         self.write_review()
+        write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         for status, fitting in allowed.items():
             for phase in phases:
                 with self.subTest(status=status, phase=phase):
@@ -239,6 +246,8 @@ class CheckExperimentTest(unittest.TestCase):
         write(self.plan, template("PLAN.md"))
         self.change(self.readme, "`planned`", "`abandoned`")
         self.change(self.state, "`planning`", "`closed`")
+        self.assert_problem("RETRO.md is missing. Write the retro with the retro skill")
+        write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         self.assert_passes()
         self.assert_problem("PLAN.md: the section 'Question' is empty.", "--plan")
 

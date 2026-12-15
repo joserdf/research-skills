@@ -20,7 +20,9 @@ user). If the idea is missing, ask what the user wants to find out.
    detail. Run `python3 .agents/skills/harness/list_notes.py` and read the
    literature notes and the searches in `literature/searches/` that bear on
    the idea, and the file in `directions/` that the idea belongs to, if there
-   is one. When the project knows nothing of the literature the idea rests on,
+   is one. List the active lessons with
+   `python3 .agents/skills/harness/retro.py lessons` and heed the ones that
+   apply; name them to the user. When the project knows nothing of the literature the idea rests on,
    offer a search with the `literature` skill before the plan. Look for the project's ADR convention
    (a `docs/adr/`, `docs/decisions/` or `adr/` folder, or a rule in
    `AGENTS.md`). Finding facts is your job, never the user's.
