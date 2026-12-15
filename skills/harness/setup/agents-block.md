@@ -88,7 +88,7 @@ Several sessions may work at once, each in the worktree of its experiment.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
 - Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/`,
-  `brainstorms/` and `.agents/proposals.md`.
+  `brainstorms/`, `.agents/proposals.md`, `papers/` and `.gitmodules`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
   `python3 .agents/skills/harness/shared.py commit -m "<message>" <path>...`,
@@ -203,6 +203,14 @@ writes both. Before you plan an experiment or brainstorm, read the active
 lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
 on the work. A lesson that no longer holds is retired with its reason, never
 deleted. Both files are shared (see Parallel work).
+
+## Papers
+
+A paper reports closed experiments only. The `paper` skill writes it in
+`papers/<slug>/` step by step with the user, in a fixed order kept in its
+`STATE.md`. Every decimal number and percentage of its Abstract and Results
+must be in the report of one of its experiments. A paper kept on Overleaf is
+a git submodule; ask before every push to it.
 
 ## Writing
 

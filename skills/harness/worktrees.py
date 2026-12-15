@@ -6,7 +6,7 @@ with the experiment's name. `git worktree list` always gives the main checkout
 first, so every script finds the project folder from inside any worktree.
 
 Files that every session shares (the literature notes, the directions, the
-lessons, the roadmap) live only in the project folder, are written there, and
+lessons, the roadmap, the papers) live only in the project folder, are written there, and
 are committed there at once, so that a worktree gets them by merging the main
 branch (sync_worktree.py).
 """
@@ -18,7 +18,8 @@ import time
 
 WORKTREES = ".worktrees"
 # Paths shared by every session, relative to the project folder. A folder ends in "/".
-SHARED = ("literature/", "directions/", "LESSONS.md", "roadmap/", "brainstorms/", ".agents/proposals.md")
+SHARED = ("literature/", "directions/", "LESSONS.md", "roadmap/", "brainstorms/", ".agents/proposals.md",
+          "papers/", ".gitmodules")
 CLAIMS = os.path.join("research-skills", "claims")
 STALE_HOURS = 12
 STATUS = re.compile(r"(?m)^\*\*Status:\*\* *`(\w+)`")
