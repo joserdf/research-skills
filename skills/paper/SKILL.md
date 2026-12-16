@@ -104,7 +104,8 @@ commit after each step.
 15. **Revision of the whole.** Run the `revise` skill on each section, in the
     voice when the Voice line is `yes`, then one pass over the whole for
     consistent terms, symbols, tense and numbers. Run `paper.py check` again.
-    Then seal the review: from inside the paper folder,
+    Run the claim check of the `review` skill (Claim check) on `paper.tex`
+    and `supplement.tex`, each that cites notes. Then seal the review: from inside the paper folder,
     `python3 <harness>/reviews.py seal reviews/<review>.md paper.tex supplement.tex`.
     Any later edit needs a new review.
 16. **Venue formatting and its checklist.** Ask for the venue now, not before.
@@ -125,8 +126,9 @@ commit after each step.
   without a note; it prints the other problems as warnings.
 - `python3 scripts/paper.py final`: writes `paper.pdf` and `supplement.pdf`
   only when check passes, every step is ticked, no placeholder is left,
-  `venue/CHECKLIST.md` is all ticked, and a sealed review of kind `paper`
-  covers both files as they are.
+  `venue/CHECKLIST.md` is all ticked, a sealed review of kind `paper`
+  covers both files as they are, and their claims files back every sentence
+  that cites a note.
 
 Tell the user where the PDFs are. Commit them with the sources. For Overleaf,
 ask before every push (`references/overleaf.md`).

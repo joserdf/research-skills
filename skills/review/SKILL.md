@@ -93,6 +93,35 @@ inside the experiment folder:
    History in `STATE.md`, and set the phase and next step to match.
 5. Commit `STATE.md`. The vault commits itself.
 
+## Claim check
+
+Every sentence that cites a literature note gets a verdict on whether that
+note says what the sentence says. This is required for a report or a paper
+before its final PDF, and for a literature search before it is complete.
+`claimcheck.py` (in the harness) describes the claims file and the verdicts.
+
+1. `python3 <harness>/claimcheck.py pairs <text>`. It writes
+   `<text>.claims.md` beside the text: one entry per citing sentence. It
+   rules out a sentence whose numbers are in no cited note, and keeps the
+   verdicts of entries that did not change since the last run.
+2. Give the claims file to one fresh agent, or to several if it holds more
+   than about forty empty entries, each with its own share of entries. Give
+   it the brief in `references/claim-check.md`, the path of the claims file,
+   and the folder of the notes. Do not give it your view of the text. It fills
+   the empty Verdict and Evidence lines and changes nothing else.
+3. `python3 <harness>/claimcheck.py check <text>`. For each unsupported or
+   wrong-source sentence, propose a fix to the user: say only what the note
+   says, cite the note that says it, or drop the claim. Ask before you change
+   a sentence that a review accepted. Make the accepted fixes, then run
+   `pairs` again and have the new entries judged. Repeat until `check`
+   passes.
+4. Show the user the partial verdicts and the `[uncertain]` marks that `check`
+   lists. They do not stop the text, but each one weakens the sentence that
+   rests on it.
+5. Commit the claims file with the text. The claim check comes before the
+   report or paper review's seal. A fix made after the seal needs a new
+   review.
+
 ## The reviewers
 
 Use a subagent per role if you can start one. Otherwise start a new unattended

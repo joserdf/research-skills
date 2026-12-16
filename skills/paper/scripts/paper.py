@@ -29,7 +29,10 @@ build/supplement.pdf with latexmk. It stops only on a citation without a
 literature note and prints the other problems as warnings. final writes paper.pdf and supplement.pdf
 only when check passes, every step is ticked, no placeholder is left,
 venue/CHECKLIST.md has every item ticked, and reviews/ holds a complete review
-of kind paper that covers paper.tex and supplement.tex as they are now.
+of kind paper that covers paper.tex and supplement.tex as they are now, and,
+for each of them that cites notes, its claims file (paper.claims.md,
+supplement.claims.md) gives every citing sentence a verdict and none is
+unsupported or from the wrong source (claimcheck.py of the harness).
 """
 
 import argparse
@@ -322,6 +325,10 @@ def final_problems():
         problems.append("There is no complete review of kind paper in reviews/ that covers paper.tex and supplement.tex "
                         "as they are now. Review with the review skill and seal it: reviews.py seal reviews/<review>.md "
                         "paper.tex supplement.tex.")
+    claimcheck = harness_module("claimcheck")
+    for name in SOURCES:
+        if os.path.isfile(name):
+            problems += claimcheck.problems(name)
     return problems
 
 

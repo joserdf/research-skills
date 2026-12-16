@@ -16,7 +16,9 @@ of the papers that report.tex cites (citations.py of the harness), and then
 makes the draft report/build/report.pdf with latexmk. final does the same and
 then writes report/report.pdf, the PDF for the reader, but only when reviews/
 of the experiment holds a complete review of kind report whose Covers line
-matches report/report.tex as it is now (reviews.py of the harness).
+matches report/report.tex as it is now (reviews.py of the harness), and, when
+the report cites notes, report/report.claims.md gives every citing sentence a
+verdict and none is unsupported or from the wrong source (claimcheck.py).
 """
 
 import argparse
@@ -333,6 +335,7 @@ def build(final=False):
     problems = find_problems(text, read(TEMPLATES[language]), language)
     if final:
         problems += review_problems()
+        problems += harness_module("claimcheck").problems("report/report.tex")
     if problems:
         print("report: not built. Fix these first:", file=sys.stderr)
         for problem in problems:

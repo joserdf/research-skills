@@ -30,6 +30,11 @@ check reads the form of the search file, the queries table against the records
 (decisions, reasons, notes that exist), the Flow section against the records,
 the evidence matrix against the included notes, and the notes the Review cites.
 A record still awaiting a decision is a problem: the search is not finished.
+A matrix cell may mark what the reader could not verify with
+[uncertain: <why>]; a mark without the why is a problem. Each sentence of the
+Review that cites a note needs a verdict in the search's claims file,
+<date>-<slug>.claims.md (claimcheck.py); check lists the unsupported ones as
+problems, and the partial verdicts and the [uncertain] marks as notices.
 """
 
 import argparse
@@ -58,6 +63,7 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 NO_FULL_TEXT = "no-full-text"
 QUERY_COLUMNS = ["id", "database", "query", "date", "reported", "retrieved"]
 MATRIX_COLUMNS = ["note", "design", "data", "finding", "limits"]
+BARE_UNCERTAIN = re.compile(r"\[uncertain\s*(?::\s*)?\]", flags=re.IGNORECASE)
 
 
 class Refusal(Exception):
@@ -285,6 +291,10 @@ def matrix_problems(text, records):
     for row in matrix:
         if not all(row[column] for column in MATRIX_COLUMNS):
             problems.append("the Evidence matrix row of {} has an empty cell".format(row["note"] or "?"))
+        for column in MATRIX_COLUMNS:
+            if BARE_UNCERTAIN.search(row[column] or ""):
+                problems.append("the Evidence matrix row of {} marks {} [uncertain] without saying why; write "
+                                "[uncertain: <why>]".format(row["note"] or "?", column))
     if sorted(listed) != sorted(included):
         missing, extra = sorted(included - set(listed)), sorted(set(listed) - included)
         if missing:
@@ -330,13 +340,21 @@ def problems_of(search):
         problems.append("the Flow section does not match the records; run searches.py flow")
     problems += matrix_problems(text, records)
     problems += review_problems(text, records, notes)
+    import claimcheck  # here, not at the top: claimcheck imports citations, and the check needs it only now
+    problems += claimcheck.problems(search)
     return problems
 
 
 def check(paths):
     failed = False
     for path in paths:
+        if path.endswith(".claims.md"):
+            continue  # the claims file of a search, checked with its search
         problems = problems_of(path)
+        if os.path.isfile(path):
+            import claimcheck
+            for notice in claimcheck.review(path)[1]:
+                print(notice)
         if problems:
             failed = True
             print("{}:".format(path), file=sys.stderr)

@@ -11,6 +11,7 @@ import unittest
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
 SCRIPT = os.path.join(TOOLS, "searches.py")
+CLAIMCHECK = os.path.join(TOOLS, "claimcheck.py")
 HEADER = "key,title,year,found_in,decision,reason,note\n"
 RECORDS = HEADER + (
     "doi:10.1/a,Docking A,2024,openalex;pubmed,included,,2024-silva-docking\n"
@@ -85,10 +86,36 @@ class SearchesTest(unittest.TestCase):
         self.assertEqual(self.run_script("new", "docking-scores").returncode, 2)
         self.assertEqual(self.run_script("new", "Bad Slug").returncode, 2)
 
+    def judge(self, verdict):
+        """Pair the Review's sentences with their notes and give each the verdict, as a fresh agent would."""
+        paired = subprocess.run([sys.executable, "-B", CLAIMCHECK, "pairs", self.search], cwd=self.project,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(paired.returncode, 0, paired.stderr)
+        claims = self.search[:-3] + ".claims.md"
+        write(claims, read(claims).replace("- **Verdict:** \n", "- **Verdict:** {}\n".format(verdict)))
+        return claims
+
     def test_a_finished_search_is_complete(self):
         self.fill()
+        self.assertIn("no claims file", self.problems())
+        claims = self.judge("supported")
+        result = self.run_script("check", self.search, claims)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("complete"), 1)
+
+    def test_unsupported_review_claims_and_bare_uncertain_marks_are_problems(self):
+        self.fill()
+        claims = self.judge("unsupported: the note says nothing about ranking")
+        self.assertIn("unsupported: the note says nothing about ranking", self.problems())
+        write(self.search, read(self.search).replace("| PDBbind |", "| PDBbind [uncertain] |"))
+        self.assertIn("marks data [uncertain] without saying why", self.problems())
+        write(self.search, read(self.search).replace("[uncertain]", "[uncertain: a subset, not named]"))
+        write(claims, read(claims).replace("unsupported: the note says nothing about ranking",
+                                           "partial: one target class only"))
         result = self.run_script("check", self.search)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("partial: one target class only", result.stdout)
+        self.assertIn("uncertain: 2024-silva-docking: matrix data", result.stdout)
 
     def test_the_flow_counts_come_from_the_records(self):
         self.fill()

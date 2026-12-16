@@ -282,6 +282,12 @@ class ReportTest(unittest.TestCase):
         with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
             self.assertEqual(handle.read(5), b"%PDF-")
 
+    def test_final_needs_a_verdict_for_each_citing_sentence(self):
+        self.write_note("2024-silva-docking")
+        self.cite("2024-silva-docking")
+        self.seal(self.write_review())
+        self.assert_not_final("1 sentence cites a note and there is no claims file")
+
     def write_note(self, name, bibtex=True):
         project = os.path.dirname(os.path.dirname(self.experiment))
         entry = "\n\n```bibtex\n@article{%s,\n  title = {A paper},\n  author = {Silva, Ana},\n" \

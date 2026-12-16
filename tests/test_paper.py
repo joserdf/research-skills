@@ -172,6 +172,14 @@ class PaperTest(unittest.TestCase):
         write(path, read(path) + "% an edit after the seal\n")
         self.assertIn("There is no complete review of kind paper", self.run_script("final").stderr)
 
+    def test_final_needs_a_verdict_for_each_citing_sentence(self):
+        self.start()
+        write(os.path.join(self.project, "literature", "notes", "2024-silva-docking.md"), NOTE.format("2024-silva-docking"))
+        self.results("As shown before \\cite{2024-silva-docking}.")
+        refused = self.run_script("final").stderr
+        self.assertIn("paper.tex: 1 sentence cites a note and there is no claims file", refused)
+        self.assertNotIn("supplement.tex: ", refused)
+
     def test_build_writes_the_drafts(self):
         if shutil.which("latexmk") is None:
             self.skipTest("latexmk is not installed")

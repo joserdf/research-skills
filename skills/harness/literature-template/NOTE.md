@@ -22,7 +22,9 @@ follow the evidence. -->
 ## Evidence
 
 <!-- What was measured, on which data and against what, with the numbers that
-matter. Say where each number stands in the paper: table, figure or page. -->
+matter. Say where each number stands in the paper: table, figure or page.
+Mark what you could not verify, such as a number read off a plot, with
+[uncertain: <why>] right after it. -->
 
 ## Limits
 

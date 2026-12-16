@@ -68,6 +68,13 @@ project, the agent keeps four habits:
 - **It reads a paper in full before it summarises it.** The summary is a note
   with the same sections for every paper, and the agent goes back to these
   notes when it plans the next experiment.
+- **It checks that each cited note says what the text says.** Before a final
+  report, a paper or a literature search, a fresh agent gives every sentence
+  that cites a note a verdict: supported, partial, unsupported or from the
+  wrong source. A number missing from the cited notes is caught by a script.
+  Doubts the reader marked as `[uncertain: <why>]` are listed, and text from
+  outside the project reaches other agents fenced as data, never as
+  instructions.
 
 ## The skills, and the rules for everyday work
 

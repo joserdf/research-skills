@@ -35,7 +35,8 @@ it by hand. -->
 ## Evidence matrix
 
 <!-- One row per included paper, by the name of its literature note. Say what
-the paper measured, on what, what it found and how far that carries. -->
+the paper measured, on what, what it found and how far that carries. Copy an
+[uncertain: <why>] mark of the note into the cell that rests on it. -->
 
 | note | design | data | finding | limits |
 |---|---|---|---|---|

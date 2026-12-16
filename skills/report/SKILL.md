@@ -54,13 +54,17 @@ an answer the user did not give.
 6. Run `python3 scripts/report.py build` and fix what it lists, until it writes
    the draft `report/build/report.pdf`.
 7. Have the report checked and revised (see Check).
-8. Run the `review` skill on the report (kind `report`). It records every
+8. When the report cites notes, run the claim check of the `review` skill
+   (Claim check) on `report/report.tex`: every citing sentence gets a verdict
+   in `report/report.claims.md`, and no sentence may stay unsupported.
+9. Run the `review` skill on the report (kind `report`). It records every
    finding with the user's decision in `reviews/`, applies the accepted ones,
    and seals the review on `report/report.tex` as it then is.
-9. Run `python3 scripts/report.py final`. It writes `report/report.pdf` only
+10. Run `python3 scripts/report.py final`. It writes `report/report.pdf` only
    when a complete, sealed review of kind `report` covers `report/report.tex`
-   as it is; after any later edit, review again.
-10. Add a line under History in `STATE.md` ("report written, checked, revised
+   as it is, and the claims file backs every citing sentence; after any later
+   edit, check the claims and review again.
+11. Add a line under History in `STATE.md` ("report written, checked, revised
    and reviewed"), set Next step to "the user reads the report; then finish
    the experiment", and commit. Tell the user where the PDF, the check and the
    review are.
