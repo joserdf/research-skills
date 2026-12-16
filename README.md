@@ -75,6 +75,10 @@ project, the agent keeps four habits:
   Doubts the reader marked as `[uncertain: <why>]` are listed, and text from
   outside the project reaches other agents fenced as data, never as
   instructions.
+- **It researches a question on the web without making things up.** An
+  investigation keeps the passages each researcher relied on, its report
+  cites only those, and the same claim check holds every cited sentence to
+  them.
 
 ## The skills, and the rules for everyday work
 
@@ -94,6 +98,7 @@ start one by itself when your request plainly asks for it.
 | `voice` | Once per language | It builds your voice profile from samples of your writing and an interview. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 | `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
+| `investigate` | When you want a question answered from the web and the papers in hours, such as which tool, dataset or method to use | It plans the research with you, sends parallel researchers that save the passages they rely on, has one writer report only what those passages say, checks every cited sentence against them, and passes the papers you pick to `ingest` or starts a literature search from it. |
 | `brainstorm` | When you have an idea to shape before any experiment | It turns the idea into research questions and competing hypotheses (prediction, refutation, prior evidence, cost), ranks each question's hypotheses by an Elo tournament of debates between fresh agents, and puts the ones you choose on the roadmap. |
 | `questionnaire` | When a decision of an experiment waits on what someone outside knows | It writes a questionnaire that person can answer without the project, keeps the decision pending in `STATE.md` while you send it, and settles the decision from their answers, word for word, as an ADR. |
 | `retro` | Before an experiment is closed, finished or abandoned | It goes through the experiment's history, blockers, amendments, failed runs and reviews with you, writes `RETRO.md`, adds the lessons you approve to `LESSONS.md` (read by later plans and brainstorms) and the changes to the skills you approve to `.agents/proposals.md`. Closing an experiment needs it. |
@@ -205,7 +210,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`

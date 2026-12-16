@@ -383,8 +383,7 @@ def new(slug):
         handle.write(read(TEMPLATE).replace("DATE", today))
     with open(records_path(search), "w", encoding="utf-8", newline="") as handle:
         handle.write(",".join(COLUMNS) + "\n")
-    print(search)
-    return 0
+    return search
 
 
 def main():
@@ -396,7 +395,8 @@ def main():
     options = parser.parse_args()
     try:
         if options.command == "new":
-            return new(options.slug)
+            print(new(options.slug))
+            return 0
         if options.command == "flow":
             return flow(options.search)
         if options.command == "check":

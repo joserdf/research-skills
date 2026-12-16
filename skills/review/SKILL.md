@@ -97,8 +97,11 @@ inside the experiment folder:
 
 Every sentence that cites a literature note gets a verdict on whether that
 note says what the sentence says. This is required for a report or a paper
-before its final PDF, and for a literature search before it is complete.
-`claimcheck.py` (in the harness) describes the claims file and the verdicts.
+before its final PDF, and for a literature search before it is complete. The
+report of an investigation (`literature/research/<name>/report.md`) is checked
+the same way against the sources it cites, the passages saved in its
+`sources/` folder. `claimcheck.py` (in the harness) describes the claims file
+and the verdicts.
 
 1. `python3 <harness>/claimcheck.py pairs <text>`. It writes
    `<text>.claims.md` beside the text: one entry per citing sentence. It
@@ -107,7 +110,8 @@ before its final PDF, and for a literature search before it is complete.
 2. Give the claims file to one fresh agent, or to several if it holds more
    than about forty empty entries, each with its own share of entries. Give
    it the brief in `references/claim-check.md`, the path of the claims file,
-   and the folder of the notes. Do not give it your view of the text. It fills
+   and the folder of the notes (for an investigation, its `sources/` folder).
+   Do not give it your view of the text. It fills
    the empty Verdict and Evidence lines and changes nothing else.
 3. `python3 <harness>/claimcheck.py check <text>`. For each unsupported or
    wrong-source sentence, propose a fix to the user: say only what the note

@@ -148,6 +148,8 @@ class FenceTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"<\s*/?\s*untrusted-source(?![-\w])", fenced, flags=re.IGNORECASE)), 2)
         self.assertIn("</untrusted-source-inner>", fenced)
         self.assertTrue(fenced.endswith("untrusted-source-inner from=\"x\">\n</untrusted-source>\n"))
+        self.assertEqual(fence.body(fence.wrap("Hi.\n", "x")), "Hi.\n")
+        self.assertEqual(fence.body("Not fenced.\n"), "Not fenced.\n")
 
     def test_the_command_reads_a_file_or_the_standard_input(self):
         result = subprocess.run([sys.executable, "-B", FENCE, "--source", "stdin"], input="Hello.\n",

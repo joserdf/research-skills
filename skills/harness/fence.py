@@ -42,6 +42,16 @@ def wrap(text, source):
         label, PREAMBLE.format(label=label), safe.rstrip("\n"))
 
 
+def body(text):
+    """The fenced text of what wrap wrote, without the tags and the preamble; the whole text when it holds no fence."""
+    start = re.search(r'<untrusted-source from="[^"\n]*">\n\[The text below comes from outside the project.*?\]\n\n',
+                      text, flags=re.DOTALL)
+    end = text.rfind("</untrusted-source>")
+    if not start or end < start.end():
+        return text
+    return text[start.end():end]
+
+
 def main(arguments):
     parser = argparse.ArgumentParser(description="Fence text from outside the project before an agent reads it.")
     parser.add_argument("--source", required=True, metavar="LABEL", help="where the text came from")

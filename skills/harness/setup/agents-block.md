@@ -216,12 +216,21 @@ skill from a reading of the whole paper. The papers themselves are in
   `python3 .agents/skills/harness/searches.py check <search.md>` lists what a
   search still lacks; its flow counts come from the records file, never by
   hand.
+- A question that needs the web as much as papers (tools, datasets, methods,
+  the state of a field) is an investigation,
+  `literature/research/<date>-<slug>/`, made with the `investigate` skill:
+  researchers save the passages they rely on in its `sources/`, and its
+  report cites only those. `python3 .agents/skills/harness/investigate.py
+  check <folder>` lists what it still lacks. An experiment's report or a
+  paper never cites an investigation: read the paper behind a claim with
+  `ingest` and cite the note.
 - A note or an evidence-matrix cell marks what its reader could not verify
   from the paper (a number read off a plot, an ambiguous table, a part not
   read) with `[uncertain: <why>]` right after it. A claim that rests only on
   such a mark is partial at best.
 - Each sentence that cites a note (in a report, a paper or a search's Review)
-  needs a verdict that the note says it, in the text's claims file:
+  or a source (in an investigation's report) needs a verdict that it says it,
+  in the text's claims file:
   `python3 .agents/skills/harness/claimcheck.py pairs|check <text>`, judged by
   a fresh agent (the `review` skill, Claim check). An unsupported or
   wrong-source sentence stops the final PDF and the search.

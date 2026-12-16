@@ -36,7 +36,10 @@ an answer the user did not give.
    `references/sources.md`); and how many papers at most the user wants read in
    full. The criteria are fixed before screening.
 3. **Start the search.** Run `python3 <harness>/searches.py new <slug>`. Write
-   the title, the Question and the Criteria.
+   the title, the Question and the Criteria. A search seeded from an
+   investigation (the `investigate` skill) exists already, with its Question
+   and, in the Queries section, the investigation's queries: adapt them to
+   each database and run them as below.
 4. **Run the queries.** For each database, run the query and write it in the
    Queries table exactly as it was run, with the date, the number the database
    reported and the number of records you took. Add each record to the records

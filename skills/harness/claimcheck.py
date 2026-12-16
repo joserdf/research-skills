@@ -5,7 +5,12 @@ A sentence that cites a literature note claims that the note, and so the
 paper read in full, says what the sentence says. Three kinds of text cite
 notes: an experiment's report/report.tex and a paper's paper.tex and
 supplement.tex (\\cite{<note name>}), and the Review of a literature search
-(literature/searches/<name>.md, [<note name>]).
+(literature/searches/<name>.md, [<note name>]). A fourth kind cites sources
+instead of notes: the report of an investigation
+(literature/research/<name>/report.md, [s001]) cites the snapshots its
+researchers saved in sources/<id>.txt (investigate.py), and only the fenced
+passages of a snapshot count. What is said below of a note holds for such a
+source.
 
     python3 .agents/skills/harness/claimcheck.py pairs TEXT [TEXT ...]
     python3 .agents/skills/harness/claimcheck.py check TEXT [TEXT ...]
@@ -35,8 +40,8 @@ date, a verdict missing, and every unsupported or wrong-source verdict. Fix the
 sentence (say only what the note says, cite the note that says it, or drop
 the claim), run pairs and have the new entries judged. Partial verdicts and
 [uncertain] marks are listed but do not stop the text. A text that cites no
-note needs no claims file. report.py final, paper.py final and searches.py
-check use this module.
+note needs no claims file. report.py final, paper.py final, searches.py check
+and investigate.py check use this module.
 """
 
 import argparse
@@ -49,16 +54,20 @@ sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harn
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import citations  # noqa: E402
+import fence  # noqa: E402
 
 VERDICTS = ["supported", "partial", "unsupported", "wrong-source"]
 OPEN = ["unsupported", "wrong-source"]
 SCRIPT = "claimcheck.py"
 UNCERTAIN = re.compile(r"\[uncertain(?::\s*([^\]]*))?\]", flags=re.IGNORECASE)
 MD_CITE = re.compile(r"\[([0-9]{4}(?:-[a-z0-9]+){2,})\]")
+SOURCE_CITE = re.compile(r"\[(s[0-9]{3,}(?:\s*,\s*s[0-9]{3,})*)\]")
 TEX_CITE = citations.CITE
+UNCHECKED = re.compile(r"^## +(?:Sources|Papers to read)\s*\n.*?(?=^## |\Z)", flags=re.MULTILINE | re.DOTALL)
 TEX_COMMENT = re.compile(r"(?<!\\)%[^\n]*")
 TEX_REFERENCE = re.compile(r"\\(?:label|ref|eqref|autoref|cref|Cref|pageref)\{[^}]*\}")
 HTML_COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
+MD_HEADING = re.compile(r"^[ \t]*#{1,6}[ \t][^\n]*", flags=re.MULTILINE)
 DOCUMENT = re.compile(r"\\begin\{document\}(.*)\\end\{document\}", flags=re.DOTALL)
 REVIEW = re.compile(r"^## +Review\s*\n(.*?)(?=^## |\Z)", flags=re.MULTILINE | re.DOTALL)
 MATRIX = re.compile(r"^## +Evidence matrix\s*\n(.*?)(?=^## |\Z)", flags=re.MULTILINE | re.DOTALL)
@@ -86,6 +95,17 @@ def claims_path(text_path):
     return os.path.splitext(text_path)[0] + ".claims.md"
 
 
+def is_research(text_path):
+    """Whether the text is the report of an investigation, literature/research/<name>/report.md."""
+    folder = os.path.dirname(os.path.dirname(os.path.abspath(text_path)))
+    return (text_path.endswith(".md") and os.path.basename(folder) == "research"
+            and os.path.basename(os.path.dirname(folder)) == "literature")
+
+
+def noun(text_path):
+    return "source" if is_research(text_path) else "note"
+
+
 def blank(match):
     """The matched text with every character but the newlines turned into a space, so offsets keep their lines."""
     return re.sub(r"[^\n]", " ", match.group(0))
@@ -108,9 +128,13 @@ def masked(text_path, text):
             text = keep_only(text, DOCUMENT.search(text))
         return text, TEX_CITE
     text = HTML_COMMENT.sub(blank, text)
-    if REVIEW.search(text):
-        text = keep_only(text, REVIEW.search(text))
-    return text, MD_CITE
+    if is_research(text_path):
+        text, pattern = UNCHECKED.sub(blank, text), SOURCE_CITE
+    else:
+        if REVIEW.search(text):
+            text = keep_only(text, REVIEW.search(text))
+        pattern = MD_CITE
+    return MD_HEADING.sub(blank, text), pattern
 
 
 def cited_in(sentence, pattern):
@@ -155,7 +179,11 @@ def sentences(text_path, text):
 
 
 def note_texts(text_path, names):
-    """The text of each cited note, or None for a note that is missing."""
+    """The text of each cited note, or None for a note that is missing. For an investigation, its sources' passages."""
+    if is_research(text_path):
+        folder = os.path.join(os.path.dirname(os.path.abspath(text_path)), "sources")
+        return {name: fence.body(read(os.path.join(folder, name + ".txt")))
+                if os.path.isfile(os.path.join(folder, name + ".txt")) else None for name in names}
     folders = citations.notes_folders(citations.checkout_roots(os.path.dirname(os.path.abspath(text_path))))
     found = {}
     for name in names:
@@ -199,6 +227,8 @@ def pairs_of(text_path):
     found = sentences(text_path, text)
     notes = note_texts(text_path, sorted({name for _, _, names in found for name in names}))
     marks = matrix_marks(text_path, text)
+    kind = noun(text_path)
+    research = is_research(text_path)
     entries, seen = [], set()
     for line, sentence, names in found:
         identifier = entry_id(sentence, names, notes)
@@ -206,7 +236,7 @@ def pairs_of(text_path):
             continue
         seen.add(identifier)
         missing = [name for name in names if notes[name] is None]
-        numbers = numbers_in(TEX_CITE.sub(" ", MD_CITE.sub(" ", sentence)))
+        numbers = numbers_in(TEX_CITE.sub(" ", MD_CITE.sub(" ", SOURCE_CITE.sub(" ", sentence))))
         in_notes = set()
         for name in names:
             if notes[name] is not None:
@@ -217,11 +247,13 @@ def pairs_of(text_path):
                  for number in numbers}
         mechanical = None
         if missing:
-            mechanical = "unsupported: cites {}, which has no note".format(", ".join(missing))
+            mechanical = "unsupported: cites {}, which has no {}".format(", ".join(missing), kind)
         elif absent:
-            mechanical = "unsupported: {} in no cited note".format(", ".join(shown[number] for number in absent))
+            mechanical = "unsupported: {} in no cited {}".format(", ".join(shown[number] for number in absent), kind)
         uncertain = []
         for name in names:
+            if research:
+                break  # a source is text from outside; [uncertain] marks belong to the project's own readers
             count = len(UNCERTAIN.findall(notes[name] or ""))
             if count:
                 uncertain.append("{}: {} mark{} in the note".format(name, count, "" if count == 1 else "s"))
@@ -230,9 +262,9 @@ def pairs_of(text_path):
         if not numbers:
             said = "none"
         elif absent:
-            said = "{} in no cited note".format(", ".join(shown[number] for number in absent))
+            said = "{} in no cited {}".format(", ".join(shown[number] for number in absent), kind)
         else:
-            said = "{} in the cited notes".format(", ".join(shown[number] for number in numbers))
+            said = "{} in the cited {}s".format(", ".join(shown[number] for number in numbers), kind)
         entries.append({"id": identifier, "line": line, "sentence": sentence, "cites": names, "numbers": said,
                         "uncertain": "; ".join(uncertain) or "none", "mechanical": mechanical})
     return entries
@@ -300,13 +332,14 @@ def review(text_path):
     target = claims_path(text_path)
     rerun = "run claimcheck.py pairs {} and have the new entries judged (the review skill, Claim check)".format(text_path)
     if not os.path.isfile(target):
-        return ["{}: {} a note and there is no claims file; {}".format(
-            name, counted(len(entries), "sentence cites", "sentences cite"), rerun)], []
+        return ["{}: {} a {} and there is no claims file; {}".format(
+            name, counted(len(entries), "sentence cites", "sentences cite"), noun(text_path), rerun)], []
     written = parse(target)
     problems, notices = [], []
     current = {entry["id"] for entry in entries}
     if current - set(written) or set(written) - current:
-        problems.append("{}: the claims file is out of date (the text or a cited note changed); {}".format(name, rerun))
+        problems.append("{}: the claims file is out of date (the text or a cited {} changed); {}".format(
+            name, noun(text_path), rerun))
     waiting = 0
     for entry in entries:
         verdict = written.get(entry["id"], {}).get("Verdict", "")
@@ -349,7 +382,7 @@ def main(arguments):
         if options.action == "pairs":
             target, entries = write_pairs(text_path)
             if target is None:
-                print("{}: cites no note; nothing to check".format(text_path))
+                print("{}: cites no {}; nothing to check".format(text_path, noun(text_path)))
                 continue
             waiting = sum(1 for entry in entries if not entry["verdict"])
             stopped = sum(1 for entry in entries if verdict_word(entry["verdict"]) in OPEN)
@@ -365,7 +398,7 @@ def main(arguments):
             for problem in found:
                 print("  - " + problem, file=sys.stderr)
         else:
-            print("{}: every claim is backed by its notes".format(text_path))
+            print("{}: every claim is backed by its {}s".format(text_path, noun(text_path)))
     return 1 if failed else 0
 
 
