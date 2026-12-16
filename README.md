@@ -53,6 +53,12 @@ project, the agent keeps four habits:
   Each measurement in the plan declares what it is measured against (ground
   truth, a proxy, a simulation...), and no claim in a report or paper goes
   further than that allows.
+- **It keeps long executions going while nobody looks.** A wave too large to
+  start at once runs as a queue, with a cap on parallel runs, GPU slots and
+  retries after running out of memory, or as a Slurm job array. A watchdog on
+  each machine writes down runs that died, went quiet or left their GPUs idle.
+  In Claude Code, a stop hook reminds the agent of waves still open before it
+  ends its turn.
 - **It checks an experiment with validators its executor never sees.** While
   planning, a fresh agent writes each check (a script, held-out data, hidden
   tests or a checklist) into a vault outside the project, and the plan records

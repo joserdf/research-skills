@@ -187,6 +187,18 @@ inside the experiment folder:
   Read `watchdog.py status` and `watchdog.py alerts` at every check and at the
   start of a session. It only reports: you decide, mark a dead run with
   `mark_dead.py`, and record a blocker.
+- A wave with more runs than can start at once runs as a queue. Write its
+  manifest, `queues/<wave>.json` (the jobs or a grid of them, a parallel cap,
+  GPU slots, out-of-memory retries; the format is at the top of
+  `wave_queue.py`), commit it, check it and start it in the background, there
+  or through `remote.py run <machine> --detach --`:
+
+      python3 ../../.agents/skills/harness/wave_queue.py check queues/W2.json
+      python3 ../../.agents/skills/harness/wave_queue.py run queues/W2.json
+
+  `wave_queue.py show` prints each job's state. A stuck or blocked job is a
+  blocker. On a Slurm cluster, `wave_queue.py slurm queues/W2.json --submit`
+  submits the wave as one job array; follow it with `remote.py wait --job`.
 
 ## Literature
 

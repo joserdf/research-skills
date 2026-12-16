@@ -89,6 +89,11 @@ the time you expect, and ask for approval of the waves.
 - Before the first long run on a machine, start its watchdog
   (`watchdog.py add . --start`, see Long executions in `AGENTS.md`). Read its
   status and alerts at every check: a DEAD or STALE run is a blocker.
+- Run a wave with more runs than the machine can take at once as a queue
+  (`wave_queue.py`, see Long executions in `AGENTS.md`): write and commit its
+  manifest, run `wave_queue.py check`, then start `wave_queue.py run` in the
+  background, or `wave_queue.py slurm --submit` on a cluster. Read
+  `wave_queue.py show` at every check: a stuck or blocked job is a blocker.
 - Give self-contained work that would fill this conversation (writing a job
   script, inspecting a large log, analysing the outputs of one run) to a fresh
   subagent where you can start one. Give it the paths, the rules it needs from

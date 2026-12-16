@@ -1,6 +1,7 @@
 experiments/*/runs/*/outputs
 /outputs/
 experiments/*/report/build/
+experiments/*/queues/state/
 .worktrees/
 slurm-*.out
 __pycache__/
