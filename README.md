@@ -91,6 +91,7 @@ start one by itself when your request plainly asks for it.
 | --- | --- | --- |
 | `research-setup` | Once, when you start using `research-skills` in a project | It prepares the project. |
 | `experiment` | When you have an idea that you want to test | It looks at what the project has already done, then interviews you in rounds through the question tool, each question with its recommended answer, records each settled decision as an ADR you approve, and writes the plan. It stops when you approve the plan. |
+| `reproduce` | When you want to reproduce a paper's results | It plans the reproduction as an experiment: an ambiguity audit of the method with a quote or the alternatives for every choice, a look for the authors' code, the open choices settled as ADRs, the reported numbers sealed in validators, and the paper hidden from the session that implements it. |
 | `execute` | When the plan is approved | It runs the whole plan in waves of parallel runs, checks for blockers before each wave, logs blockers in `STATE.md` and keeps independent work going, and verifies the result against the plan. |
 | `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
 | `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text blind; you decide each finding, and the review is kept in `reviews/`. |
@@ -216,7 +217,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`

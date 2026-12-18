@@ -33,7 +33,8 @@ the session has no id (ask the user); otherwise it records the session as an
 executor and exits 0. run refuses those sessions, refuses a validator whose
 sha256 is not the one PLAN.md declares, runs each one on a copy, and keeps the
 whole output in the vault. reveal refuses before the phase reporting, and
-while a validator has no result or a failure has no decision `result`.
+while a validator has no result or a failure has no decision `result`; in a
+reproduction it also lifts the hiding of the paper (reproduction.py unhide).
 """
 
 import argparse
@@ -473,6 +474,8 @@ def reveal():
     if problems:
         raise Refusal(" ".join(problems))
     write(os.path.join(experiment, "VALIDATION.md"), "\n".join(parts).rstrip("\n") + "\n")
+    import reproduction  # a reproduction's paper, kept from the executor, is shown again with the results
+    reproduction.unhide(experiment, worktrees.project_folder(experiment))
     return os.path.join(experiment, "VALIDATION.md")
 
 

@@ -321,6 +321,12 @@ executed in another session (the `execute` skill refuses the planning one);
 a third session runs them (the `review` skill), and their results are revealed
 in `VALIDATION.md` at the phase reporting.
 
+An experiment whose folder holds `AMBIGUITY.md` reproduces a paper (the
+`reproduce` skill). Until its phase is reporting, never open that paper, its
+text or its note (named on the `**Paper:**` line), by any tool, and never
+look up its results elsewhere; build from `AMBIGUITY.md` and the ADRs, and
+cite each entry the code follows as `[A<n>]`.
+
 ## Papers
 
 A paper reports closed experiments only. The `paper` skill writes it in

@@ -133,8 +133,17 @@ class VaultTest(unittest.TestCase):
         self.assertIn("V1 failed and its decision is 'none'", self.run_script("reveal").stderr)
         self.assertIn("only a failure", self.run_script("decide", "V2", "result").stderr)
         self.assertEqual(self.run_script("decide", "V1", "result").returncode, 0)
+        write(os.path.join(self.project, "literature", "notes", "2024-silva-gnn.md"), "# Note\n")
+        hidden = subprocess.run([sys.executable, os.path.join(TOOLS, "reproduction.py"), "hide", "2024-silva-gnn"],
+                                cwd=self.experiment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                universal_newlines=True, env=dict(os.environ, HOME=self.home))
+        self.assertEqual(hidden.returncode, 0, hidden.stderr)
+        settings = os.path.join(self.project, ".claude", "settings.json")
+        self.assertIn("2024-silva-gnn", read(settings))
         revealed = self.run_script("reveal")
         self.assertEqual(revealed.returncode, 0, revealed.stderr)
+        self.assertNotIn("2024-silva-gnn", read(settings))
+        self.assertIn("Read(~/research-vaults/project/**)", read(settings))
         text = read(os.path.join(self.experiment, "VALIDATION.md"))
         self.assertIn("## V1 (script): failed", text)
         self.assertRegex(text, r"\*\*Decision:\*\* result, \d{4}-\d{2}-\d{2}")

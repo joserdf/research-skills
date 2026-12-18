@@ -30,7 +30,9 @@ works, a recommended answer first, never an assumed answer.
    Exit 2: this session wrote the validators; tell the user to execute in a new
    session, and stop. Exit 3: the agent gives no session id; ask the user
    whether this is a new session, not the one that planned, and record the
-   answer under History in `STATE.md`. Never read the vault.
+   answer under History in `STATE.md`. Never read the vault. When the
+   experiment folder holds `AMBIGUITY.md`, it reproduces a paper: follow
+   Reproductions as well.
 2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
    Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
    to approve the waves, once. Within the approved waves and the plan, go on
@@ -145,6 +147,29 @@ answer, a result that departs from what the plan assumed):
 A run that failed stays recorded. Never delete a run folder or rewrite a
 `run.json` to hide a failure.
 
+## Reproductions
+
+An experiment with `AMBIGUITY.md` reproduces a paper, planned by the
+`reproduce` skill. Its results are judged against the paper's reported
+numbers, held in the validators, so:
+
+- Never open the paper, its text or its note: `literature/sources/<name>*`
+  and `literature/notes/<name>.md`, where `<name>` is on the `**Paper:**`
+  line of `AMBIGUITY.md`. The deny rules stop the file tools; do not reach
+  them through the shell, a subagent or a search either. Do not look up the
+  paper's results anywhere else.
+- Build from `AMBIGUITY.md`, the ADRs and `PLAN.md`. Cite each entry the code
+  follows as `[A<n>]`, with where it stands in the paper when it has a quote:
+  `# [A3] §4.1 Eq. 2`, or `# [A7] unspecified, ADR 0003`. Mark a choice no
+  code makes with `- **Code:** not in code: <why>` under its entry.
+- A choice the audit lacks is a blocker: ask the user, add it as a new
+  `unspecified` entry with their choice and an amendment, and go on.
+- Write `REPRODUCTION_NOTES.md` with `reproduction.py notes` once the code
+  stands, and fill every section except Verified against and Expected results,
+  which wait for the reporting.
+- Run `reproduction.py check` (add `--code <folder>` for code kept outside the
+  experiment folder) and fix what it lists before Verification.
+
 ## Verification
 
 Before calling the work done, check it against the plan:
@@ -155,6 +180,8 @@ Before calling the work done, check it against the plan:
 - each measurement in the plan's Measurements section has the result files it
   needs;
 - `python3 ../../.agents/skills/harness/check_experiment.py` passes;
+- in a reproduction, `python3 ../../.agents/skills/harness/reproduction.py check --notes`
+  passes;
 - the `README.md` Result section states what was found so far, each number with
   the result file it comes from.
 

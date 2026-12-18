@@ -37,7 +37,9 @@ an answer the user did not give.
 6. Commit the note at once, in the project folder, with
    `python3 .agents/skills/harness/shared.py commit -m "Add the note <name>" literature/notes/<name>.md`,
    which commits that file and nothing else there. Tell the user where it is
-   and what its takeaway says.
+   and what its takeaway says. When the paper reports results that the
+   project could implement and check, ask whether to plan a reproduction of
+   it with the `reproduce` skill (recommended: no, unless the user said so).
 
 For several papers, do these steps for each one, with a reader of its own.
 

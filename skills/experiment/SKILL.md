@@ -9,7 +9,10 @@ This skill takes the user's idea to an approved plan. It ends there and starts
 no run: the runs are the work of the `execute` skill, on a separate request.
 
 Every question to the user goes through the user-question tool (see Asking the
-user). If the idea is missing, ask what the user wants to find out.
+user). If the idea is missing, ask what the user wants to find out. When the
+idea is to reproduce a paper's results, plan it with the `reproduce` skill,
+which follows these steps and adds the ambiguity audit and the hiding of the
+paper.
 
 ## Steps
 
