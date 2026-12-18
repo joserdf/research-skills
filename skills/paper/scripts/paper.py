@@ -33,6 +33,10 @@ of kind paper that covers paper.tex and supplement.tex as they are now, and,
 for each of them that cites notes, its claims file (paper.claims.md,
 supplement.claims.md) gives every citing sentence a verdict and none is
 unsupported or from the wrong source (claimcheck.py of the harness).
+After LaTeX, build and final read each build/<name>.log with latexlog.py of
+the harness and print what it lists; final also refuses while it lists an
+undefined reference or citation, a pending rerun, a BibTeX or Biber error or a
+missing font or character.
 """
 
 import argparse
@@ -359,15 +363,17 @@ def final_problems():
     return problems
 
 
-def latex(name):
+def latex(name, latexlog):
+    """(errors, log problems) of one latexmk run; errors stop every build, log problems only the final one."""
     command = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-outdir=build", name]
-    result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if result.returncode == 0:
-        return []
+    environment = dict(os.environ, max_print_line="10000")  # unwrapped log lines, for latexlog
+    result = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=environment)
     log = os.path.join("build", os.path.splitext(name)[0] + ".log")
-    lines = read(log).splitlines() if os.path.isfile(log) else []
-    errors = [line for index, line in enumerate(lines) if line.startswith("!") or (index and lines[index - 1].startswith("!"))]
-    return ["LaTeX stopped on {}:".format(name)] + ["  " + line for line in errors]
+    if result.returncode != 0:
+        return ["LaTeX stopped on {}:".format(name)] + ["  " + line for line in latexlog.errors(log)], []
+    for line in latexlog.warnings(log):
+        print("paper: warning: {}: {}".format(name, line), file=sys.stderr)
+    return [], ["{} (LaTeX log): {}".format(name, line) for line in latexlog.problems(log)]
 
 
 def build(final=False):
@@ -386,9 +392,18 @@ def build(final=False):
         os.remove("references.bib")
     if shutil.which("latexmk") is None:
         raise Refusal("latexmk is not installed.")
-    errors = latex("paper.tex") + latex("supplement.tex")
+    latexlog = harness_module("latexlog")
+    errors, logged = [], []
+    for name in SOURCES:
+        failed, listed = latex(name, latexlog)
+        errors += failed
+        logged += listed
     if errors:
         raise Refusal("\n".join(errors))
+    if logged and final:
+        raise Refusal("not final. Fix these first:\n  - " + "\n  - ".join(logged))
+    for line in logged:
+        print("paper: warning (final refuses it): " + line, file=sys.stderr)
     if not final:
         print("paper: wrote build/paper.pdf and build/supplement.pdf (drafts).", file=sys.stderr)
         return 0

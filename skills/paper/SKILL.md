@@ -133,13 +133,17 @@ commit after each step.
   no report.
 - `python3 scripts/paper.py build`: writes `references.bib` and the drafts
   `build/paper.pdf` and `build/supplement.pdf`. It stops only on a citation
-  without a note; it prints the other problems as warnings.
+  without a note; it prints the other problems as warnings, with what the
+  LaTeX log of each file says (`latexlog.py` of the harness; the `latex`
+  skill, beside this one, says how to fix each item).
 - `python3 scripts/paper.py final`: writes `paper.pdf` and `supplement.pdf`
   only when check passes, every step is ticked, no placeholder is left,
   `venue/CHECKLIST.md` is all ticked, a sealed review of kind `paper`
   covers both files as they are, their claims files back every sentence
-  that cites a note, and every figure they include is unscaled and passes the
-  `figures` skill's check.
+  that cites a note, every figure they include is unscaled and passes the
+  `figures` skill's check, and neither LaTeX log lists an undefined
+  reference or citation, a pending rerun, a bibliography error or a missing
+  font or character.
 
 Tell the user where the PDFs are. Commit them with the sources. For Overleaf,
 ask before every push (`references/overleaf.md`).

@@ -19,6 +19,10 @@ of the experiment holds a complete review of kind report whose Covers line
 matches report/report.tex as it is now (reviews.py of the harness), and, when
 the report cites notes, report/report.claims.md gives every citing sentence a
 verdict and none is unsupported or from the wrong source (claimcheck.py).
+After LaTeX, both read report/build/report.log with latexlog.py of the
+harness and print what it lists; final also refuses while it lists an
+undefined reference or citation, a pending rerun, a BibTeX error or a missing
+font or character.
 """
 
 import argparse
@@ -283,19 +287,6 @@ def find_problems(text, template, language="en"):
     return problems
 
 
-def latex_errors():
-    try:
-        with open("report/build/report.log", encoding="utf-8", errors="replace") as handle:
-            lines = handle.read().splitlines()
-    except OSError:
-        return []
-    errors = []
-    for index, line in enumerate(lines):
-        if line.startswith("!"):
-            errors += lines[index : index + 3]
-    return errors
-
-
 def warn_figure_rng():
     if not os.path.isdir("figures"):
         return
@@ -369,13 +360,27 @@ def build(final=False):
         os.remove("report/references.bib")
     if shutil.which("latexmk") is None:
         raise Refusal("latexmk is not installed.")
+    latexlog = harness_module("latexlog")
     command = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-outdir=build", "report.tex"]
-    result = subprocess.run(command, cwd="report", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    environment = dict(os.environ, max_print_line="10000")  # unwrapped log lines, for latexlog
+    result = subprocess.run(command, cwd="report", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            env=environment)
+    log = "report/build/report.log"
     if result.returncode != 0:
-        print("report: LaTeX stopped with an error. From report/build/report.log:", file=sys.stderr)
-        for line in latex_errors():
+        print("report: LaTeX stopped with an error. From {}:".format(log), file=sys.stderr)
+        for line in latexlog.errors(log):
             print("  " + line, file=sys.stderr)
         return 1
+    stops = latexlog.problems(log)
+    for line in latexlog.warnings(log):
+        print("report: warning: " + line, file=sys.stderr)
+    if stops and final:
+        print("report: not final. The LaTeX log ({}) lists:".format(log), file=sys.stderr)
+        for line in stops:
+            print("  - " + line, file=sys.stderr)
+        return 1
+    for line in stops:
+        print("report: warning (final refuses it): " + line, file=sys.stderr)
     if not final:
         print("report: wrote the draft report/build/report.pdf. After the review, final writes report/report.pdf.",
               file=sys.stderr)

@@ -297,6 +297,17 @@ class ReportTest(unittest.TestCase):
         with open(os.path.join(self.experiment, "report", "report.pdf"), "rb") as handle:
             self.assertEqual(handle.read(5), b"%PDF-")
 
+    @unittest.skipIf(shutil.which("latexmk") is None, "latexmk is not installed")
+    def test_an_undefined_reference_is_a_warning_in_the_draft_and_stops_the_final(self):
+        text = self.write_complete_report()
+        write(self.tex, text.replace("It worked.", "It worked (Figure~\\ref{fig:nowhere})."))
+        draft = self.report("build")
+        self.assertEqual(draft.returncode, 0, draft.stderr)
+        self.assertIn("report: warning (final refuses it): undefined reference 'fig:nowhere' (report.tex:", draft.stderr)
+        self.seal(self.write_review())
+        self.assert_not_final("undefined reference 'fig:nowhere'")
+        self.assertTrue(os.path.isfile(os.path.join(self.experiment, "report", "build", "report.pdf")))
+
     def test_final_needs_a_verdict_for_each_citing_sentence(self):
         self.write_note("2024-silva-docking")
         self.cite("2024-silva-docking")

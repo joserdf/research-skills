@@ -54,7 +54,10 @@ an answer the user did not give.
 5. Write the sections (see Sections), in the report's language. Leave the lines
    above `\title` as they are.
 6. Run `python3 scripts/report.py build` and fix what it lists, until it writes
-   the draft `report/build/report.pdf`.
+   the draft `report/build/report.pdf`. After LaTeX it prints what the log
+   says (`latexlog.py` of the harness); the `latex` skill, beside this one,
+   says how to fix each item. Lines marked "final refuses it" must be gone
+   before step 10.
 7. Have the report checked and revised (see Check).
 8. When the report cites notes, run the claim check of the `review` skill
    (Claim check) on `report/report.tex`: every citing sentence gets a verdict
@@ -67,7 +70,9 @@ an answer the user did not give.
    as it is, the claims file backs every citing sentence, and every figure
    passes the `figures` skill's check (an approved plan with its inputs as
    pinned, and a last critic round of the figure as it is, with no open
-   finding); after any later edit, check the claims and review again.
+   finding), and the LaTeX log lists no undefined reference or citation, no
+   pending rerun, no bibliography error and no missing font or character;
+   after any later edit, check the claims and review again.
 11. Add a line under History in `STATE.md` ("report written, checked, revised
    and reviewed"), set Next step to "the user reads the report; then finish
    the experiment", and commit. Tell the user where the PDF, the check and the

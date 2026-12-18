@@ -214,6 +214,16 @@ class PaperTest(unittest.TestCase):
         for name in ("paper.pdf", "supplement.pdf"):
             self.assertTrue(os.path.isfile(os.path.join(self.paper, "build", name)))
 
+    def test_the_draft_lists_what_the_latex_log_would_stop_in_the_final(self):
+        if shutil.which("latexmk") is None:
+            self.skipTest("latexmk is not installed")
+        self.start()
+        self.results("See Table~\\ref{tab:nowhere}.")
+        built = self.run_script("build")
+        self.assertEqual(built.returncode, 0, built.stderr)
+        self.assertIn("paper: warning (final refuses it): paper.tex (LaTeX log): undefined reference 'tab:nowhere'",
+                      built.stderr)
+
     def test_overleaf_is_a_submodule_and_nothing_is_pushed(self):
         remote = os.path.join(os.path.dirname(self.project), "overleaf.git")
         seed = os.path.join(os.path.dirname(self.project), "seed")
