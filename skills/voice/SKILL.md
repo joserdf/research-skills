@@ -1,6 +1,6 @@
 ---
 name: voice
-description: Build or update the author's voice profile for one language (English or Portuguese) from an interview and samples of their own writing, so that the revise and report skills can write in that voice. Use when the user wants to set up, update or check their writing voice or style profile.
+description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), and the figure style for documents or for slides (plots, diagrams, structures, images) - so that the revise, report and paper skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides voice, or figure or plot style.
 ---
 
 # The author's voice
@@ -9,7 +9,19 @@ A voice profile records how the author writes in one language: register,
 sentences, words, how they hedge, punctuation, and what a revision must not
 change. The `revise` and `report` skills ask, each time, whether to apply it.
 
-Paths that start with `scripts/` or `assets/` are inside this skill's folder.
+The same skill builds two other kinds of profile, each from its own samples
+and interview:
+
+- the **slides voice** (`slides-en.md`, `slides-pt.md`): how the author writes
+  slides and talks, applied by `revise` to a Beamer deck or a talk script
+  (see Slides voice);
+- the **figure style** (`figures.md` for reports and papers,
+  `figures-slides.md` for slides): how the author's figures look, applied by
+  the `report` and `paper` skills and judged by their figure critic (see
+  Figure style).
+
+Paths that start with `scripts/`, `assets/` or `references/` are inside this
+skill's folder.
 
 Every question to the user goes through the user-question tool:
 `AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
@@ -18,14 +30,15 @@ an answer the user did not give.
 
 ## Where profiles live
 
-One file per language, `en.md` or `pt.md`:
+One file per profile: `en.md`, `pt.md`, `slides-en.md`, `slides-pt.md`,
+`figures.md`, `figures-slides.md`:
 
 - global, for every project: `~/.config/research-skills/voice/` (under
   `$XDG_CONFIG_HOME` when it is set);
-- per project, overriding the global one for that language:
+- per project, overriding the global one of the same name:
   `.agents/voice/` at the project root, committed with the project.
 
-`python3 scripts/voice.py find <lang>` prints the profile in use and where it
+`python3 scripts/voice.py find <name>` prints the profile in use and where it
 comes from. `python3 scripts/voice.py check <file>` lists what a profile
 lacks.
 
@@ -75,3 +88,68 @@ When another skill applies a profile, it:
   strength of each hedge stay as the evidence sets them, whatever the author's
   habit;
 - never imitates the samples' content, only their manner.
+
+## Slides voice
+
+The steps above, with these differences:
+
+- the template is `assets/slides.md`, and the file is `slides-<lang>.md`;
+- the samples are decks (PDF, Beamer `.tex`, PowerPoint) and talk scripts or
+  speaker notes the author made alone; ask how long each talk was;
+- read each deck slide by slide: count the words per slide, note whether the
+  titles are claims or topics, and how text and figures share a slide;
+- the interview also asks how many slides a minute, whether a talk opens with
+  the question, a picture or a result, and how it ends.
+
+The `revise` skill applies it to a Beamer deck or a talk script in place of
+the prose profile, following Applying a profile; a deck's numbers and
+citations stay as the evidence sets them.
+
+## Figure style
+
+A figure profile records how the author's figures look: venues and sizes,
+type, colour roles, lines and axes, labels and panels, uncertainty, diagrams,
+what they avoid, and which rules are hard. Its Settings block holds the values
+the scripts apply. `figures.md` serves reports and papers; `figures-slides.md`
+is a separate profile for slides, with its own palette and sizes.
+
+1. **Scope.** Ask which profile (documents or slides), and whether global or
+   for this project. If one exists, read it and ask whether to refine it or
+   start again.
+2. **Samples.** Ask for three to eight figures the author likes and one or two
+   they dislike, of the kinds they make (plots, diagrams, chemical
+   structures, renders, images, composites). Prefer, in this order, the
+   script or style file that drew it, the vector PDF or SVG, then a PNG. Ask
+   whether each was made for print or for slides.
+3. **Measure.** For each PDF, SVG or image, run
+   `uv run --script scripts/measure_figure.py <file> --png <file>.png`. It
+   prints the size in mm, the fonts and whether they are embedded, the text
+   sizes, the line widths and the colours; look at the PNG for what numbers do
+   not catch. For a raster sample, pass `--width-mm` with its printed width.
+   A screenshot gives a style, never data. Show the author the measured values
+   and ask whether they hold for all their figures.
+4. **Interview**, in rounds, each with the answer the samples suggest as the
+   recommendation: venues (widths, fonts and line weights from each venue's
+   author guidelines; venue rules win over taste); colour roles and
+   colormaps; type and sizes; line, marker and axis conventions; legends or
+   direct labels; panel labels; uncertainty; diagrams (shapes, arrows and
+   what each means, flow direction); what they avoid; which rules are hard.
+   `references/figure-baseline.md` holds the rules every figure keeps, with
+   or without a profile; the profile adds to them and never relaxes them.
+5. **Write the profile.** Copy `assets/figures.md` to the chosen place (for
+   slides, name it `figures-slides.md` and make its first line
+   `# Figures: slides`), and fill every section and the Settings block from
+   the samples and the answers. Leave `**Approved:** never`.
+6. **Approve** section by section, as for a voice profile, then run
+   `voice.py check` until it passes.
+7. **Try it.** Run `python3 scripts/voice.py figures <folder> --profile
+   <file>`, draw one of the samples again with the result, and show the
+   author both. Adjust the profile until they accept it.
+
+The `report` and `paper` skills ask once per text whether to apply it. When
+they do, `voice.py figures <figures folder>` writes `profile.mplstyle`
+(stacked last by the figure scripts), `figstyle.sty` (colours and TikZ
+styles for diagrams) and, when the profile has `[structure]`,
+`structure.json` (RDKit drawing options for 2D structures). `[panels]`,
+`[render]` and `[raster]` write nothing; the figure critic judges against
+them and against the rest of the profile.

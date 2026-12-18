@@ -1,6 +1,6 @@
 ---
 name: revise
-description: Revise a text in English or Portuguese for clarity and for the patterns of generated or padded prose, without changing what it claims. A fresh reviewer lists the problems first, the user picks what to fix, and every number, citation, unit and hedge stays as it was. Use when the user asks to revise, edit, polish or "humanize" a text, a report or a section, or to remove signs of AI writing.
+description: Revise a text in English or Portuguese for clarity and for the patterns of generated or padded prose, without changing what it claims. A fresh reviewer lists the problems first, the user picks what to fix, and every number, citation, unit and hedge stays as it was. Use when the user asks to revise, edit, polish or "humanize" a text, a report, a section, a slide deck or a talk script, or to remove signs of AI writing.
 ---
 
 # Revising a text
@@ -53,7 +53,12 @@ skill does not make it.
    language: `.agents/voice/<lang>.md` in the project first, then
    `~/.config/research-skills/voice/<lang>.md` (`<lang>` is `en` or `pt`). If
    one exists, ask whether to apply it to this revision. Without one, revise
-   to plain, neutral prose; the `voice` skill makes a profile.
+   to plain, neutral prose; the `voice` skill makes a profile. For a slide
+   deck (a Beamer `.tex`) or a talk script, look for the slides voice
+   `slides-<lang>.md` instead (`python3 <voice skill>/scripts/voice.py find
+   slides-<lang>`): it sets the words per slide, the titles and the spoken
+   register. In a Beamer file, revise only the text the audience reads or
+   hears (frame titles, items, notes), never the LaTeX around it.
 3. **Keep the original.** Do not commit or stash anything; leave uncommitted
    changes in the file as they are. Copy the text as it is now to a temporary file outside the
    project. `scripts/fidelity.py` compares against it at the end.
