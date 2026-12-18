@@ -1,0 +1,36 @@
+draw.io diagram skill, changed copy
+
+Source:   https://github.com/jgraph/drawio-mcp
+Commit:   ff097cca30c8de99c0c3233c1bccecc0220588f5 (2026-12-17)
+Copied:   2026-12-18
+Licence:  Apache License 2.0, in LICENSE (copied unchanged from the
+          repository root).
+
+Files taken
+- plugins/claude-code/skills/drawio/SKILL.md -> SKILL.md (changed)
+
+Not taken
+- plugins/claude-code/skills/drawio/scripts/find-shapes.js: it looks up
+  shapes in draw.io's online index and icon service.
+- plugins/claude-code/skills/drawio/scripts/mermaid-to-drawio.js: it
+  downloads draw.io's converter from viewer.diagrams.net into a headless
+  browser, or builds an app.diagrams.net link.
+
+Changes to SKILL.md (research-skills, 2026-12-18)
+- New description, and a note at the top that marks the file as changed and
+  says how it is used from the figures skill (kind external).
+- The source is kept: the .mmd of a Mermaid diagram and the .drawio stay in
+  figures/ after the export (upstream deletes both).
+- The export is figures/<name>.pdf (or .png / .svg) without the double
+  extension, and the plan's Build line records the command and version.
+- Removed: the inline-viewer (MCP create_diagram) paragraph, the Chrome
+  converter fallback and its --link mode, the browser URL output, opening
+  the result, the shape lookup script, and the troubleshooting rows about
+  them. Without the desktop CLI the copy says to tell the user, or to plan
+  a TikZ diagram.
+- The Mermaid and XML reference links point at the commit above instead of
+  main, and say that reading them is the only network use.
+- The ELK section says to lay out the .drawio in place before an export,
+  so the kept .drawio matches the figure.
+- Labels follow the language of the text the figure goes into; colours and
+  fonts follow the figure profile or the baseline.

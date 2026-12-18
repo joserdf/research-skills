@@ -18,7 +18,8 @@ goes into a final PDF:
 `report.py final` and `paper.py final` refuse a figure that misses any of
 this. They compare hashes only; they never rebuild a figure.
 
-Paths that start with `references/` are inside this skill's folder. The
+Paths that start with `references/`, `assets/` or `vendor/` are inside this
+skill's folder. The
 script is the harness's `figcritic.py`: `../harness/figcritic.py` beside this
 skill, or `.agents/skills/harness/figcritic.py` in a project. Run it from the
 folder that holds `figures/` (the experiment, or the paper).
@@ -30,21 +31,44 @@ an answer the user did not give.
 
 ## Kinds
 
-| Kind | Files in `figures/` | Inputs the plan pins |
-|---|---|---|
-| plot | `<name>.py`, `<name>.csv`, `<name>.pdf` | none: the script and the CSV are the record |
-| diagram | `<name>.tex` (standalone), `<name>.pdf`, `<name>.plan.md` | `<name>.tex`, `figstyle.sty` |
-| structure | `<name>.png` or `.svg` drawn by RDKit, its script, `<name>.plan.md` | the `.smi`, `.mol` or `.sdf`, the script, `structure.json` |
-| render | `<name>.png`, `<name>.plan.md` | the structure file, the PyMOL, ChimeraX or Blender script |
-| image | `<name>.png`/`.tif`, `<name>.plan.md` | the original image, the crop and annotation script |
-| screenshot | `<name>.png`, `<name>.plan.md` | the capture script; the page or app version in Build |
-| composite | `<name>.pdf`, `<name>.plan.md` | each panel's file and the script that places them |
-| external | `<name>.pdf`/`.png`, `<name>.plan.md` | the tool's source file (`.drawio`, `.svg`) |
-| hand-made | the exported file, `<name>.plan.md` | none; Source names the editable file or link |
+| Kind | Files in `figures/` | Inputs the plan pins | How to build it |
+|---|---|---|---|
+| plot | `<name>.py`, `<name>.csv`, `<name>.pdf` | none: the script and the CSV are the record | the `report` skill's Figures section |
+| diagram | `<name>.tex` (standalone), `<name>.pdf`, `<name>.plan.md` | `<name>.tex`, `figstyle.sty` | `references/diagram.md` |
+| structure | `<name>.png` or `.svg` drawn by RDKit, its script, `<name>.plan.md` | the `.smi`, `.mol` or `.sdf`, the script, `structure.json` | `references/structure.md` |
+| render | `<name>.png`, `<name>.plan.md` | the structure file, the PyMOL, ChimeraX or Blender script | `references/render.md` |
+| image | `<name>.png`/`.tif`, `<name>.plan.md` | the original image, the crop and annotation script | `references/image.md` |
+| screenshot | `<name>.png`, `<name>.plan.md` | the capture script; the page or app version in Build | `references/screenshot.md` |
+| composite | `<name>.pdf`, `<name>.plan.md` | each panel's file and the script that places them | `references/composite.md` |
+| external | `<name>.pdf`/`.png`, `<name>.plan.md` | the tool's source file (`.drawio`, `.svg`) | `references/external.md` |
+| hand-made | the exported file, `<name>.plan.md` | none; Source names the editable file or link | `references/hand-made.md` |
 
 A plot follows the `report` skill's Figures section: one script that reads run
 results, writes the CSV of exactly the plotted numbers and draws the PDF. Its
 script's docstring and its CSV are its plan.
+
+Read the reference of a figure's kind before you plan it. The references
+send you to the tools below; each tool's own instructions say how to call it.
+
+## Tools
+
+- **Skills of this repository**: `molrender` (PyMOL, ChimeraX), `blender`
+  (Blender with Molecular Nodes) and `images` (crop, scale bar, screenshot),
+  beside this skill, and `assets/structure.py` here (RDKit drawings).
+- **Copies of outside skills** in `vendor/`, each with its licence and a
+  `NOTICE` that gives the source commit and every change:
+  - `vendor/drawio/`: draw.io's diagram skill, for external figures;
+  - `vendor/webapp-testing/`: Anthropic's webapp-testing skill, to explore
+    an app before a screenshot;
+  - `vendor/theme-factory/`: Anthropic's theme-factory skill, colour and
+    font themes to propose for a slides or poster profile;
+  - `vendor/scientific-visualization/`: two scripts of K-Dense's
+    scientific-visualization skill, `image_metadata.py` (size, dpi at a
+    width, fonts of a figure file) and `palette_audit.py` (contrast of a
+    colour against a background, grey-scale separation).
+- None of them uses the network, a browser URL or an MCP server in a build.
+  Never install a tool without asking the user; when one is missing, say
+  which and offer another kind that needs none.
 
 ## Steps
 
@@ -71,7 +95,8 @@ script's docstring and its CSV are its plan.
    record, and no live connection to a running app. A diagram is a
    standalone `figures/<name>.tex` that loads `figstyle` (the template
    `figcritic.py plan` writes); the text never draws TikZ inline. A 2D
-   structure is drawn by RDKit with `structure.json` applied, as a PNG (its
+   structure is drawn by RDKit (`assets/structure.py`) with `structure.json`
+   applied, as a PNG (its
    metadata are on by default) or an SVG with `AddMoleculeMetadata`, so that
    the molecule can be read back.
 4. **Pin.** Run `python3 figcritic.py pin figures/<name>.plan.md`. Pin again
@@ -120,3 +145,9 @@ from a render on faithfulness, conciseness, readability and aesthetics,
 follows the pattern described by Zhu et al., "PaperBanana: Automating Academic
 Illustration for AI Scientists", arXiv:2601.23265 (2026). Only the pattern is
 followed; no text, prompt or code was copied.
+
+The `vendor/` copies keep their licences: draw.io's skill
+(jgraph/drawio-mcp, Apache-2.0), Anthropic's webapp-testing and theme-factory
+skills (anthropics/skills, Apache-2.0), and K-Dense's scientific-visualization
+scripts (K-Dense-AI/scientific-agent-skills, MIT, Copyright (c) 2025 K-Dense
+Inc.).

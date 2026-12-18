@@ -97,6 +97,9 @@ start one by itself when your request plainly asks for it.
 | `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
 | `voice` | Once per language, and once for your figures | It builds your voice profile from samples of your writing and an interview, and in the same way your slides voice and your figure style. |
 | `figures` | For every figure of a report or a paper | It plans each figure that is not a plot with you before drawing it (diagrams, chemical structures, renders, images, composites, hand-made ones), builds it from pinned inputs, measures it against your figure style or the baseline, and has a fresh critic judge it in rounds until no finding is open. |
+| `molrender` | When a figure shows a 3D structure drawn by PyMOL or ChimeraX | It builds the render from a script with a fixed view, at the printed size, and records the tool's version for the figure's plan. |
+| `blender` | When a figure needs a Blender render of a structure | It renders with Molecular Nodes from a locked script, headless, so that a rebuild gives the same file. |
+| `images` | When a figure is a micrograph, a gel, a photograph or a screenshot | It crops, draws scale bars and captures pages at a fixed size, and writes a provenance file that chains every step back to the original. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 | `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
 | `investigate` | When you want a question answered from the web and the papers in hours, such as which tool, dataset or method to use | It plans the research with you, sends parallel researchers that save the passages they rely on, has one writer report only what those passages say, checks every cited sentence against them, and passes the papers you pick to `ingest` or starts a literature search from it. |
@@ -211,7 +214,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
@@ -229,6 +232,11 @@ after a restart, clone it again with the first line of the installation.
   Portuguese support for reports in Portuguese), and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.
+- For the `figures` skill, only what each kind of figure uses: RDKit
+  (fetched by uv) for chemical structures, PyMOL or ChimeraX for renders
+  (Blender and Molecular Nodes are fetched by uv), Playwright's Chromium or
+  Google Chrome for screenshots, and the draw.io desktop app or Inkscape for
+  figures drawn in them. The skills never install them for you.
 - An agent that is allowed to commit in your project, because the skills commit
   their work. For a run on another machine the agent also needs the network,
   since it reaches the machine over SSH. Codex blocks both in its default
