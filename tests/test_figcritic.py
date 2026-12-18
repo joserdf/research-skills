@@ -244,5 +244,85 @@ class FigcriticTest(unittest.TestCase):
         self.assertIn("**Measured:** pass", text)
 
 
+LIMITS = {"page": {"width_mm": 1189.0, "height_mm": 841.0, "margin_mm": 5.0},
+          "type": {"title_pt": 72.0, "heading_pt": 48.0, "body_pt": 28.0, "caption_pt": 24.0, "footer_pt": 24.0},
+          "grid": {"columns": 3.0, "gutter_mm": 29.7, "side_mm": 29.7}, "column_mm": 356.7, "raster_min_dpi": 300}
+
+
+def line(text, size, x0, y0, x1, y1):
+    return {"text": text, "size": size, "bbox_mm": [x0, y0, x1, y1]}
+
+
+def poster(lines, images=(), width=1189.0, height=841.0, pages=1, embedded=True):
+    return {"kind": "vector", "width_mm": width, "height_mm": height, "pages": pages,
+            "fonts": [{"name": "Lato-Light", "type": "TrueType", "embedded": embedded}],
+            "layout": {"lines": list(lines), "images": list(images)}}
+
+
+GOOD_LINES = [line("A title", 74.0, 300, 20, 890, 50), line("Question", 51.4, 150, 120, 240, 140),
+              line("Body text", 29.75, 30, 150, 380, 162), line("More body", 29.75, 30, 165, 380, 177),
+              line("A caption", 24.8, 420, 400, 760, 410)]
+
+
+class PosterFindingsTest(unittest.TestCase):
+    def test_a_poster_within_every_limit_has_no_finding(self):
+        self.assertEqual(figcritic.poster_findings(poster(GOOD_LINES), LIMITS), [])
+
+    def test_a_poster_built_smaller_is_measured_at_print_size(self):
+        half = [dict(item, size=item["size"] / 2, bbox_mm=[value / 2 for value in item["bbox_mm"]]) for item in GOOD_LINES]
+        self.assertEqual(figcritic.poster_findings(poster(half, width=594.5, height=420.5), LIMITS), [])
+
+    def test_type_below_the_floors(self):
+        lines = [line("Title", 60.0, 300, 20, 890, 50), line("Body", 22.0, 30, 150, 380, 162),
+                 line("Body", 22.0, 30, 165, 380, 177), line("Tiny", 12.0, 30, 180, 100, 185)]
+        found = " | ".join(figcritic.poster_findings(poster(lines), LIMITS))
+        self.assertIn("text of 12 pt at print size, below 24 pt: 'Tiny'; 'Body'; 'Body'", found)
+        self.assertIn("the largest text is 60 pt at print size, below the title's 72 pt", found)
+        self.assertIn("most text lines are 22 pt at print size, below the body's 28 pt", found)
+
+    def test_page_margin_gutter_overlap_images_and_fonts(self):
+        lines = GOOD_LINES + [line("At the edge", 29.75, 2, 300, 200, 312), line("In a gutter", 29.75, 395, 320, 500, 332),
+                              line("Over it", 29.75, 30, 152, 380, 164)]
+        images = [{"bbox_mm": [420, 200, 760, 380], "pixels": [800, 420]}]
+        found = " | ".join(figcritic.poster_findings(poster(lines, images, embedded=False), LIMITS))
+        self.assertIn("1 text lines or images inside the printer's 5 mm margin: 'At the edge'", found)
+        self.assertIn("1 text lines start or end in a gutter of the 3-column grid: 'In a gutter'", found)
+        self.assertIn("pairs of text lines overlap: 'Body text' over 'Over it'", found)
+        self.assertIn("1 placed images below 300 ppi at print size: '800 x 420 px at 60 ppi'", found)
+        self.assertIn("fonts not embedded: Lato-Light", found)
+        found = " | ".join(figcritic.poster_findings(poster(GOOD_LINES, width=841.0, height=1189.0, pages=2), LIMITS))
+        self.assertIn("2 pages: a poster is one page", found)
+        self.assertIn("the page is 841 x 1189 mm, not the shape of the profile's 1189 x 841 mm page", found)
+        self.assertNotIn("margin", found)
+
+    def test_the_baseline_checks_type_resolution_pages_overlap_and_fonts_only(self):
+        limits = {"type": {"title_pt": 72.0, "body_pt": 24.0, "caption_pt": 18.0}, "raster_min_dpi": 300}
+        lines = GOOD_LINES + [line("At the edge", 29.75, 0, 300, 200, 312)]
+        self.assertEqual(figcritic.poster_findings(poster(lines, width=500.0, height=500.0), limits), [])
+
+    def test_a_poster_round_writes_its_critique_and_the_gate_reads_it(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = os.path.realpath(temporary.name)
+        pdf, critique = os.path.join(folder, "poster.pdf"), os.path.join(folder, "poster.critique.md")
+        write(pdf, "x\n")
+        saved, streams = figcritic.measure, (sys.stdout, sys.stderr)
+        figcritic.measure = lambda output, picture, width_mm=None, layout=False: (poster(GOOD_LINES[1:]), None)
+        sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
+        try:
+            figcritic.poster_round(pdf, critique)
+        finally:
+            figcritic.measure = saved
+            sys.stdout, sys.stderr = streams
+        text = read(critique)
+        self.assertIn("- M1 [measured] the largest text is 51.4 pt at print size, below the title's 72 pt -- open", text)
+        found = " ".join(figcritic.critique_problems(pdf, critique))
+        self.assertIn("no critic has judged round 1", found)
+        self.assertIn("open findings: M1", found)
+        write(critique, text.replace("**Critic:** not yet", "**Critic:** fresh subagent")
+              .replace("-- open", "-- kept: the title is an image of the logo"))
+        self.assertEqual(figcritic.critique_problems(pdf, critique), [])
+
+
 if __name__ == "__main__":
     unittest.main()

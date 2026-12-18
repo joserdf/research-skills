@@ -23,6 +23,7 @@ def filled(template="profile.md"):
         text = handle.read()
     text = text.replace("# Voice: LANGUAGE", "# Voice: English").replace(
         "# Slides voice: LANGUAGE", "# Slides voice: English").replace(
+        "# Poster voice: LANGUAGE", "# Poster voice: English").replace(
         "**Approved:** never", "**Approved:** 2026-12-14")
     return text.replace("-->\n", "-->\nFilled from the interview.\n")
 
@@ -196,6 +197,59 @@ class VoiceTest(unittest.TestCase):
         self.assertIn("(venue slides)", style)
         self.assertIn("figure.figsize : 6.299, 4.724", style)
 
+    def test_a_poster_voice_is_checked_against_its_own_template(self):
+        path = os.path.join(self.project, ".agents", "voice", "poster-en.md")
+        write(path, filled("poster.md"))
+        self.assertEqual(self.run_script("check", path).returncode, 0)
+        self.assertEqual(self.run_script("find", "poster-en", "--project", self.worktree).stdout.strip(),
+                         path + "\tproject")
+        write(path, filled("poster.md").replace("## Reading path", "## Path"))
+        self.assertIn("Section '## Reading path' is missing", self.run_script("check", path).stderr)
+        result = self.run_script("check", os.path.join(SKILL, "assets", "poster.md"))
+        self.assertIn("'# Poster voice: <language>'", result.stderr)
+
+    def test_a_poster_profile_keeps_the_floors_the_grid_and_the_contrast(self):
+        path = os.path.join(self.project, "figures-poster.md")
+        write(path, filled("figures-poster.md"))
+        result = self.run_script("check", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        write(path, filled("figures-poster.md").replace("title_pt = 72", "title_pt = 60")
+              .replace("caption_pt = 24", "caption_pt = 30").replace("footer_pt = 24", "footer_pt = 40"))
+        found = self.run_script("check", path).stderr
+        self.assertIn("[type] title_pt must be at least 72: a profile may raise the baseline, never lower it.", found)
+        self.assertIn("[type] sizes must not grow from title_pt", found)
+        self.assertIn("[type] footer_pt must not be larger than body_pt.", found)
+        write(path, filled("figures-poster.md").replace("width_mm = 356\n", "width_mm = 400\n")
+              .replace("heading = #40739E", "heading = #9FB8CC").replace("min_contrast = 4.5", "min_contrast = 3"))
+        found = self.run_script("check", path).stderr
+        self.assertIn("[venue.column] width_mm is 400 mm, wider than one column of the grid (356.7 mm).", found)
+        self.assertIn("[colour] heading on page has a contrast of 2.", found)
+        self.assertIn("[colour] min_contrast must be at least 4.5", found)
+        write(path, filled("figures-poster.md").replace("[grid]\ncolumns = 3\n", "[grid]\ncolumns = 40\n"))
+        self.assertIn("[grid] leaves no room for the columns", self.run_script("check", path).stderr)
+        write(path, filled("figures-poster.md").replace("accent = #273C75\n", "accent = #273C75\nshade = #000000\n"
+                                                        "pairs = text/banner\n"))
+        found = self.run_script("check", path).stderr
+        self.assertIn("[colour] has an unknown key shade", found)
+        self.assertIn("[colour] text on banner has a contrast of", found)
+        write(path, filled("figures-poster.md").replace("[page]\n", "[paper]\n"))
+        self.assertIn("A poster profile needs [page].", self.run_script("check", path).stderr)
+
+    def test_figures_poster_writes_the_beamer_colour_theme(self):
+        path = os.path.join(self.project, ".agents", "voice", "figures-poster.md")
+        write(path, filled("figures-poster.md"))
+        out = os.path.join(self.project, "posters", "docking", "figures")
+        result = self.run_script("figures", out, "--poster", "--project", self.worktree)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(out, "beamercolorthemeprofile.sty"), encoding="utf-8") as handle:
+            theme = handle.read()
+        self.assertIn("\\definecolor{posterbanner}{HTML}{40739E}", theme)
+        self.assertIn("\\definecolor{posteralert}{HTML}{E8F4FF}", theme)
+        self.assertIn("\\setbeamercolor{headline}{fg=posterbannertext,bg=posterbanner}", theme)
+        for name in ("profile.mplstyle", "figstyle.sty"):
+            self.assertTrue(os.path.isfile(os.path.join(out, name)), name)
+        self.assertNotIn("beamercolorthemeprofile", " ".join(os.listdir(os.path.join(self.project, ".agents"))))
+
     def test_figures_refuses_an_unapproved_profile(self):
         path = os.path.join(self.project, "figures.md")
         write(path, filled("figures.md").replace("**Approved:** 2026-12-14", "**Approved:** never"))
@@ -225,6 +279,13 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual(measured["line_pt"], [0.5])
         self.assertEqual(measured["fonts"], [{"name": "Helvetica", "type": "Type1", "embedded": False}])
         self.assertIn({"colour": "#FF0000", "stroke": 1}, measured["colours"])
+        self.assertNotIn("layout", measured)
+        result = subprocess.run(command + ["--layout"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                universal_newlines=True)
+        layout = json.loads(result.stdout)["layout"]
+        self.assertEqual([(item["text"], item["size"]) for item in layout["lines"]], [("Hi", 6.0)])
+        self.assertAlmostEqual(layout["lines"][0]["bbox_mm"][0], 3.53, places=1)
+        self.assertEqual(layout["images"], [])
 
     def test_the_script_keeps_to_python_3_6(self):
         import ast

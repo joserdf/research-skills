@@ -25,6 +25,7 @@ an answer the user did not give.
 | `plan` | `experiments/<name>/PLAN.md` and its ADRs | `experiments/<name>/reviews/` | before the phase `executing` (`check_experiment.py`) |
 | `report` | `experiments/<name>/report/report.tex` | `experiments/<name>/reviews/` | before `report.py final` writes `report/report.pdf` |
 | `paper`, or a section name | `papers/<name>/` | `papers/<name>/reviews/` | by the paper skill |
+| `poster` | `posters/<name>/poster.tex` | `posters/<name>/reviews/` | by the poster skill |
 | `wave-w<n>` | the result files of the wave's runs, against `PLAN.md` | `experiments/<name>/reviews/` | to accept a wave, when the user asks for a reviewer (the execute skill) |
 
 The user may also ask for a review of anything else. Use a kind word that says

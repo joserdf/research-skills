@@ -3,8 +3,8 @@
 
 The review skill writes one file per review in the reviews/ folder beside what
 it reviewed: experiments/<name>/reviews/ for a plan or a report, and
-papers/<name>/reviews/ for a paper. The file holds the roles that reviewed, each
-finding, and the user's decision on it:
+papers/<name>/reviews/ for a paper, posters/<name>/reviews/ for a poster. The
+file holds the roles that reviewed, each finding, and the user's decision on it:
 
     # Review: plan
     **Date:** 2026-12-15

@@ -1,0 +1,82 @@
+% A poster of the research-skills poster skill. Its layout follows the poster.tex
+% of the gemini theme (https://github.com/anishathalye/gemini, MIT, Copyright (c)
+% Anish Athalye; the theme and its licence are in theme/). Build it with
+% poster.py build (LuaLaTeX).
+\documentclass[final]{beamer}
+% The same source gives the same PDF, byte for byte: the critic's round stays
+% valid across rebuilds.
+\pdfvariable suppressoptionalinfo 1023
+\makeatletter\def\input@path{{theme/}{figures/}}\makeatother
+
+% The page in cm: the width_mm and height_mm of the poster profile's [page],
+% divided by 10. scale sets the type: 1.2 puts the title, the body and the
+% captions over the profile floors (72, 24 and 18 pt) on A0.
+\usepackage[size=custom,width=118.9,height=84.1,scale=1.2]{beamerposter}
+\usetheme{gemini}
+% The author's colours (voice.py figures --poster writes the file), else gemini's.
+\IfFileExists{figures/beamercolorthemeprofile.sty}{\usecolortheme{profile}}{\usecolortheme{gemini}}
+\setbeamerfont{block title}{size=\LARGE}
+\usepackage[brazilian]{babel}
+\usepackage{booktabs}
+\graphicspath{{figures/}}
+
+% The columns: a separator column (the gutter), then a content column, three
+% times, and a separator. Change both lengths together: three columns and four
+% separators fill the page.
+\newlength{\sepwidth}
+\newlength{\colwidth}
+\setlength{\sepwidth}{0.025\paperwidth}
+\setlength{\colwidth}{0.3\paperwidth}
+\newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
+
+\title{TITLE}
+\author{AUTHORS}
+\institute[shortinst]{INSTITUTE}
+\footercontent{FOOTER}
+% Logos, at the sides of the title (ask the user for the files):
+% \logoleft{\includegraphics[height=7cm]{logo-left.pdf}}
+% \logoright{\includegraphics[height=7cm]{logo-right.pdf}}
+
+\begin{document}
+\begin{frame}[t]
+\begin{columns}[t]
+\separatorcolumn
+
+\begin{column}{\colwidth}
+  \begin{block}{Pergunta}
+    QUESTION
+  \end{block}
+  \begin{block}{Métodos}
+    METHODS
+  \end{block}
+\end{column}
+
+\separatorcolumn
+
+\begin{column}{\colwidth}
+  \begin{block}{Resultados}
+    RESULTS
+    % \begin{figure}
+    %   \centering
+    %   \includegraphics{<name>.pdf}
+    %   \caption{O que a figura mostra.}
+    % \end{figure}
+  \end{block}
+\end{column}
+
+\separatorcolumn
+
+\begin{column}{\colwidth}
+  \begin{alertblock}{Mensagem principal}
+    MESSAGE
+  \end{alertblock}
+  \IfFileExists{references.bib}{%
+  \begin{block}{Referências}
+    {\small\bibliographystyle{plain}\bibliography{references}}
+  \end{block}}{}
+\end{column}
+
+\separatorcolumn
+\end{columns}
+\end{frame}
+\end{document}

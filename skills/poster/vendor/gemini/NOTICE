@@ -1,0 +1,27 @@
+Gemini, a beamer poster theme
+
+Source:   https://github.com/anishathalye/gemini
+Commit:   8a8d4d40765d60ff2f2a9b98c7d9211b8ac8b46b (2026-11-04)
+Copied:   2026-12-18
+Licence:  MIT, in LICENSE.md (copied unchanged from the repository root).
+          Copyright (c) Anish Athalye
+
+Files taken, unchanged
+- beamerthemegemini.sty -> beamerthemegemini.sty
+- colorthemes/beamercolorthemegemini.sty -> beamercolorthemegemini.sty
+
+Not taken
+- The other colour themes in colorthemes/ (labsix, mit, seagull and the
+  rest): the poster's colours come from the author's poster profile
+  (voice.py figures --poster writes beamercolorthemeprofile.sty), or from
+  the gemini colour theme when there is none.
+- poster.tex, poster.bib, Makefile, README.md. The poster skill's
+  assets/poster.tex and poster-pt.tex follow the layout of gemini's
+  poster.tex (three columns between separator columns, the footer, the
+  logos), with research-skills' own blocks and placeholders.
+
+How research-skills uses them
+- poster.py start copies both files and LICENSE.md into theme/ of a new
+  poster folder; poster.tex loads them from there through \input@path.
+- The theme needs LuaLaTeX or XeLaTeX (fontspec) and the Raleway and Lato
+  fonts.

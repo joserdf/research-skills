@@ -5,6 +5,7 @@
     python3 figcritic.py pin figures/<name>.plan.md
     python3 figcritic.py round figures/<name>.<ext> (--profile FILE | --baseline) [--width-mm MM] [--more]
     python3 figcritic.py check figures/<name>.<ext> [...]
+    python3 figcritic.py poster POSTER.pdf --critique FILE (--profile FILE | --baseline) [--more]
 
 A plot is figures/<name>.py with its data figures/<name>.csv. Every other
 figure (a diagram, a structure, a render, an image, a screenshot, a composite,
@@ -26,6 +27,17 @@ plan is approved with every input as pinned (a hand-made figure also signed
 off by the user), and the last round of its critique is of the figure as it is
 now, judged by a critic, with no open finding. It compares hashes only and
 never rebuilds a figure.
+
+poster adds a round to a whole poster's critique (the poster skill's
+poster.critique.md): it measures the PDF with its layout, at print size when
+the poster profile gives the page, and opens a finding for more than one page,
+a page of another shape, text below the type floors (the smallest line, the
+largest and the most common), text or images inside the printer's margin,
+text no wider than a column that starts or ends in a gutter of the grid, text lines that overlap,
+placed images below the resolution floor, and fonts not embedded. K-Dense's
+review_poster.sh (MIT, the poster skill's vendor/latex-posters) checks the
+page, the fonts and the image resolution with poppler; these are its checks,
+measured with PyMuPDF.
 """
 
 import argparse
@@ -49,6 +61,10 @@ MAX_ROUNDS = 3
 # The widest figure when no profile names venues: Elsevier's full page, the
 # widest of the venues figure-baseline.md lists.
 BASELINE_WIDTH_MM = 190.0
+# How far a poster's text may stray past a margin or a gutter edge (mm), and
+# how much of the smaller of two text lines may lie under the other.
+POSTER_TOLERANCE_MM = 1.0
+POSTER_OVERLAP = 0.3
 FIELD = re.compile(r"^\*\*([A-Za-z0-9 ]+):\*\* *(.*?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
@@ -295,12 +311,13 @@ def rounds(text):
     return result
 
 
-def critique_problems(output):
+def critique_problems(output, path=None):
+    """Why the critique of a figure (figures/<name>.critique.md), or the one at path, does not pass it."""
     stem = stem_of(output)
-    path = stem + ".critique.md"
+    path = path or stem + ".critique.md"
     name = os.path.basename(path)
     if not os.path.isfile(path):
-        return ["{}: there is no critique, figures/{} (figcritic.py round).".format(os.path.basename(output), name)]
+        return ["{}: there is no critique, {} (figcritic.py round).".format(os.path.basename(output), path)]
     found = rounds(read(path))
     if not found:
         return ["{}: it has no round.".format(name)]
@@ -372,10 +389,12 @@ def uv_json(script, arguments):
     return None, error
 
 
-def measure(output, picture, width_mm=None):
+def measure(output, picture, width_mm=None, layout=False):
     arguments = [os.path.abspath(output), "--png", picture]
     if width_mm:
         arguments += ["--width-mm", str(width_mm)]
+    if layout:
+        arguments.append("--layout")
     return uv_json(os.path.join(VOICE, "measure_figure.py"), arguments)
 
 
@@ -424,6 +443,161 @@ def measured_findings(measured, limits, kind):
     return findings
 
 
+def quoted(lines, most=3):
+    shown = ["'{}'".format(line["text"]) for line in lines[:most]]
+    return "; ".join(shown) + ("; and {} more".format(len(lines) - most) if len(lines) > most else "")
+
+
+def overlap(first, second):
+    """The share of the smaller of two boxes (x0, y0, x1, y1) that lies under the other."""
+    width = min(first[2], second[2]) - max(first[0], second[0])
+    height = min(first[3], second[3]) - max(first[1], second[1])
+    if width <= 0 or height <= 0:
+        return 0.0
+    smaller = min((first[2] - first[0]) * (first[3] - first[1]), (second[2] - second[0]) * (second[3] - second[1]))
+    return width * height / smaller if smaller > 0 else 0.0
+
+
+def poster_findings(measured, limits):
+    """The failed measurements of a whole poster (measure_figure.py --layout) against poster limits (voice.poster_limits)."""
+    findings = []
+    layout = measured.get("layout") or {}
+    lines, images = layout.get("lines", []), layout.get("images", [])
+    if measured.get("pages", 1) != 1:
+        findings.append("{} pages: a poster is one page".format(measured["pages"]))
+    page, scale, fitted = limits.get("page"), 1.0, False
+    width, height = measured.get("width_mm"), measured.get("height_mm")
+    if page and width and height:
+        shape = page["width_mm"] / page["height_mm"]
+        if abs(width / height - shape) > 0.01 * shape:
+            findings.append("the page is {:g} x {:g} mm, not the shape of the profile's {:g} x {:g} mm page".format(
+                width, height, page["width_mm"], page["height_mm"]))
+        else:
+            # A poster built smaller and printed scaled up is fine: measure it at print size.
+            scale, fitted = page["width_mm"] / width, True
+    kinds = limits["type"]
+    floor = min(kinds["caption_pt"], kinds.get("footer_pt", kinds["caption_pt"]))
+    small = sorted((line for line in lines if line["size"] * scale < floor - 0.05), key=lambda line: line["size"])
+    if small:
+        findings.append("text of {:g} pt at print size, below {:g} pt: {}".format(
+            round(small[0]["size"] * scale, 1), floor, quoted(small)))
+    if lines:
+        largest = max(line["size"] for line in lines) * scale
+        if largest < kinds["title_pt"] - 0.05:
+            findings.append("the largest text is {:g} pt at print size, below the title's {:g} pt".format(
+                round(largest, 1), kinds["title_pt"]))
+        counts = {}
+        for line in lines:
+            counts[line["size"]] = counts.get(line["size"], 0) + 1
+        body = sorted(counts, key=lambda size: (-counts[size], size))[0] * scale
+        if body < kinds["body_pt"] - 0.05:
+            findings.append("most text lines are {:g} pt at print size, below the body's {:g} pt".format(
+                round(body, 1), kinds["body_pt"]))
+    if fitted:
+        boxes = [dict(line, bbox_mm=[value * scale for value in line["bbox_mm"]]) for line in lines]
+        pictures = [dict(image, text="image of {} x {} px".format(*image["pixels"]),
+                         bbox_mm=[value * scale for value in image["bbox_mm"]]) for image in images]
+        margin = page["margin_mm"] - POSTER_TOLERANCE_MM
+        outside = [item for item in boxes + pictures
+                   if item["bbox_mm"][0] < margin or item["bbox_mm"][1] < margin
+                   or item["bbox_mm"][2] > page["width_mm"] - margin or item["bbox_mm"][3] > page["height_mm"] - margin]
+        if outside:
+            findings.append("{} text lines or images inside the printer's {:g} mm margin: {}".format(
+                len(outside), page["margin_mm"], quoted(outside)))
+        column, grid = limits.get("column_mm"), limits.get("grid")
+        if column and grid:
+            gutters = []
+            for index in range(1, int(grid["columns"])):
+                start = grid["side_mm"] + index * column + (index - 1) * grid["gutter_mm"]
+                gutters.append((start + POSTER_TOLERANCE_MM, start + grid["gutter_mm"] - POSTER_TOLERANCE_MM))
+            # Only lines that fit in one column: a wider one (the title, the footer, a block over two
+            # columns) spans the grid, and where its centred edges fall says nothing.
+            narrow = [line for line in boxes if line["bbox_mm"][2] - line["bbox_mm"][0] <= column + POSTER_TOLERANCE_MM]
+            astray = [line for line in narrow if any(low < edge < high for low, high in gutters
+                                                     for edge in (line["bbox_mm"][0], line["bbox_mm"][2]))]
+            if astray:
+                findings.append("{} text lines start or end in a gutter of the {}-column grid: {}".format(
+                    len(astray), int(grid["columns"]), quoted(astray)))
+    crowded = []
+    for index, line in enumerate(lines):
+        for other in lines[index + 1:]:
+            if overlap(line["bbox_mm"], other["bbox_mm"]) > POSTER_OVERLAP:
+                crowded.append({"text": "{}' over '{}".format(line["text"], other["text"])})
+    if crowded:
+        findings.append("{} pairs of text lines overlap: {}".format(len(crowded), quoted(crowded)))
+    coarse = []
+    for image in images:
+        printed = (image["bbox_mm"][2] - image["bbox_mm"][0]) * scale / 25.4
+        if printed > 0 and image["pixels"][0] / printed < limits["raster_min_dpi"]:
+            coarse.append(dict(image, text="{} x {} px at {:.0f} ppi".format(
+                image["pixels"][0], image["pixels"][1], image["pixels"][0] / printed)))
+    if coarse:
+        findings.append("{} placed images below {:g} ppi at print size: {}".format(
+            len(coarse), limits["raster_min_dpi"], quoted(coarse)))
+    loose = sorted(set(font["name"] for font in measured.get("fonts", []) if not font["embedded"]))
+    if loose:
+        findings.append("fonts not embedded: {}".format(", ".join(loose)))
+    return findings
+
+
+def profile_limits(voice, profile, poster=False):
+    """The limits of a figure profile (refused when voice.py check fails), or the baseline's."""
+    if not profile:
+        return voice.poster_limits() if poster else dict(voice.BASELINE)
+    text = read(profile)
+    wrong = voice.problems(text)
+    if wrong:
+        raise Refusal("The profile {} does not pass voice.py check: {}".format(profile, " ".join(wrong)))
+    if poster and voice.target_of(text) != "poster":
+        raise Refusal("{} is not a poster profile (its first line is not '# Figures: poster').".format(profile))
+    return voice.poster_limits(text) if poster else voice.limits(text)
+
+
+def next_round(path, title, more):
+    """The critique's text so far and the number of its next round; refused past the third without --more."""
+    text = read(path) if os.path.isfile(path) else CRITIQUE.format(name=title)
+    done = rounds(text)
+    number = done[-1][0] + 1 if done else 1
+    if number > MAX_ROUNDS and not more:
+        raise Refusal("{} already has {} rounds. Ask the user, for each open finding, whether to keep it "
+                      "(with their reason) or to run another round; pass --more only when they ask for one."
+                      .format(path, number - 1))
+    return text, number
+
+
+def round_lines(number, output, profile, found):
+    return ["", "## Round {}".format(number), "",
+            "**Date:** {}".format(datetime.date.today().isoformat()),
+            "**Sha256:** {}".format(sha256(output)),
+            "**Profile:** {}".format(os.path.abspath(profile) if profile else "baseline"),
+            "**Measured:** {}".format("pass" if not found else "{} failed".format(len(found)))]
+
+
+def finish_round(path, text, number, lines, found, measured, picture):
+    lines += ["**Critic:** not yet", ""]
+    lines += ["- M{} [measured] {} -- open".format(index, finding) for index, finding in enumerate(found, 1)]
+    write(path, text.rstrip("\n") + "\n" + "\n".join(lines) + "\n")
+    print("figcritic: round {} in {}, {} open findings from the measurements".format(number, path, len(found)),
+          file=sys.stderr)
+    if measured:
+        print("figcritic: the picture for the critic: {}".format(picture), file=sys.stderr)
+        print(json.dumps(measured, indent=1))
+    return 0
+
+
+def poster_round(output, critique, profile=None, more=False):
+    """Measure a whole poster and add a round to its critique."""
+    if not os.path.isfile(output):
+        raise Refusal("{} does not exist.".format(output))
+    limits = profile_limits(voice_module(), profile, poster=True)
+    text, number = next_round(critique, os.path.splitext(os.path.basename(critique))[0].replace(".critique", ""), more)
+    picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), "poster.png")
+    measured, error = measure(output, picture, layout=True)
+    found = ["measurement failed: {}".format(error)] if error else poster_findings(measured, limits)
+    return finish_round(critique, text, number, round_lines(number, output, profile, found), found,
+                        None if error else measured, picture)
+
+
 def critique_round(output, profile=None, width_mm=None, more=False):
     if not os.path.isfile(output):
         raise Refusal("{} does not exist.".format(output))
@@ -434,31 +608,13 @@ def critique_round(output, profile=None, width_mm=None, more=False):
     if kind is None:
         raise Refusal("{} is neither a plot (.py and .csv beside it) nor planned (.plan.md): run "
                       "figcritic.py plan first.".format(output))
-    voice = voice_module()
-    if profile:
-        text = read(profile)
-        wrong = voice.problems(text)
-        if wrong:
-            raise Refusal("The profile {} does not pass voice.py check: {}".format(profile, " ".join(wrong)))
-        limits = voice.limits(text)
-    else:
-        limits = dict(voice.BASELINE)
+    limits = profile_limits(voice_module(), profile)
     path = stem + ".critique.md"
-    text = read(path) if os.path.isfile(path) else CRITIQUE.format(name=os.path.basename(stem))
-    done = rounds(text)
-    number = done[-1][0] + 1 if done else 1
-    if number > MAX_ROUNDS and not more:
-        raise Refusal("{} already has {} rounds. Ask the user, for each open finding, whether to keep it "
-                      "(with their reason) or to run another round; pass --more only when they ask for one."
-                      .format(path, number - 1))
+    text, number = next_round(path, os.path.basename(stem), more)
     picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), os.path.basename(stem) + ".png")
     measured, error = measure(output, picture, width_mm)
     found = ["measurement failed: {}".format(error)] if error else measured_findings(measured, limits, kind)
-    lines = ["", "## Round {}".format(number), "",
-             "**Date:** {}".format(datetime.date.today().isoformat()),
-             "**Sha256:** {}".format(sha256(output)),
-             "**Profile:** {}".format(os.path.abspath(profile) if profile else "baseline"),
-             "**Measured:** {}".format("pass" if not found else "{} failed".format(len(found)))]
+    lines = round_lines(number, output, profile, found)
     if kind == "structure":
         checked, problem = roundtrip(stem, output)
         if problem or checked is None:
@@ -469,15 +625,7 @@ def critique_round(output, profile=None, width_mm=None, more=False):
         else:
             lines.append("**Round trip:** failed")
             found.append("the drawing reads back as {}, the input is {}".format(checked["drawn"], checked["input"]))
-    lines += ["**Critic:** not yet", ""]
-    lines += ["- M{} [measured] {} -- open".format(index, finding) for index, finding in enumerate(found, 1)]
-    write(path, text.rstrip("\n") + "\n" + "\n".join(lines) + "\n")
-    print("figcritic: round {} in {}, {} open findings from the measurements".format(number, path, len(found)),
-          file=sys.stderr)
-    if measured and not error:
-        print("figcritic: the picture for the critic: {}".format(picture), file=sys.stderr)
-        print(json.dumps(measured, indent=1))
-    return 0
+    return finish_round(path, text, number, lines, found, None if error else measured, picture)
 
 
 def check(outputs):
@@ -506,6 +654,13 @@ def main():
     command.add_argument("--more", action="store_true", help="a round past the third, when the user asks")
     command = commands.add_parser("check", help="list why figures are not ready")
     command.add_argument("outputs", nargs="+")
+    command = commands.add_parser("poster", help="measure a whole poster and add a critic round")
+    command.add_argument("output", help="the poster's PDF")
+    command.add_argument("--critique", required=True, help="the poster's critique file")
+    group = command.add_mutually_exclusive_group(required=True)
+    group.add_argument("--profile", help="the poster profile (figures-poster.md)")
+    group.add_argument("--baseline", action="store_true", help="no profile: measure against the type floors")
+    command.add_argument("--more", action="store_true", help="a round past the third, when the user asks")
     options = parser.parse_args()
     try:
         if options.command == "plan":
@@ -516,6 +671,8 @@ def main():
             return critique_round(options.output, options.profile, options.width_mm, options.more)
         if options.command == "check":
             return check(options.outputs)
+        if options.command == "poster":
+            return poster_round(options.output, options.critique, options.profile, options.more)
         parser.print_help()
         return 2
     except Refusal as refusal:

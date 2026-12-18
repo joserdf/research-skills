@@ -131,7 +131,7 @@ def experiment_problems(project, names):
         folder = os.path.join(project, "experiments", name)
         if not os.path.isdir(folder):
             problems.append("The experiment {} is not in experiments/ of the project folder; "
-                            "a paper reports closed, merged experiments only.".format(name))
+                            "only closed, merged experiments are reported.".format(name))
             continue
         readme = read(os.path.join(folder, "README.md")) if os.path.isfile(os.path.join(folder, "README.md")) else ""
         state = read(os.path.join(folder, "STATE.md")) if os.path.isfile(os.path.join(folder, "STATE.md")) else ""
@@ -190,7 +190,8 @@ def steps_of(text):
     return STEP.findall(COMMENT.sub("", text))
 
 
-def state_problems(state, project):
+def state_problems(state, project, template_path=None):
+    """The problems of a STATE.md against its template (the paper's, or the one at template_path)."""
     problems = []
     fields = state_fields(state)
     names = [name.strip() for name in fields.get("Experiments", "").split(",") if name.strip()]
@@ -205,7 +206,7 @@ def state_problems(state, project):
     if fields.get("Figure style") not in ("yes", "no", "not asked"):
         problems.append("STATE.md: the Figure style line must read yes, no or not asked.")
     found = steps_of(state)
-    expected = [step[1] for step in steps_of(read(os.path.join(ASSETS, "STATE.md")))]
+    expected = [step[1] for step in steps_of(read(template_path or os.path.join(ASSETS, "STATE.md")))]
     if [step[1] for step in found] != expected:
         problems.append("STATE.md: the steps must be exactly those of the template, in their order.")
     else:
@@ -217,7 +218,7 @@ def state_problems(state, project):
     return problems, names
 
 
-def figure_problems():
+def figure_problems(sources=SOURCES):
     names = os.listdir("figures") if os.path.isdir("figures") else []
     planned = set(name[: -len(".plan.md")] for name in names if name.endswith(".plan.md"))
     problems = []
@@ -225,17 +226,17 @@ def figure_problems():
         missing = [stem + extension for extension in FIGURE if stem + extension not in names]
         if missing and stem not in planned:
             problems.append("figures/: the figure '{}' lacks {}.".format(stem, " and ".join(missing)))
-    for name in SOURCES:
+    for name in sources:
         if os.path.isfile(name) and "\\begin{tikzpicture}" in uncommented(read(name)):
             problems.append("{}: a diagram is drawn inline. Draw it as figures/<name>.tex, a standalone file "
                             "(figcritic.py plan figures/<name> --kind diagram), and include its PDF.".format(name))
     return problems
 
 
-def included():
-    """The figures paper.tex and supplement.tex include, as paths from the paper folder, and the scaled ones."""
+def included(sources=SOURCES):
+    """The figures the sources include, as paths from their folder, and the scaled ones."""
     paths, scaled = [], []
-    for source in SOURCES:
+    for source in sources:
         text = uncommented(read(source)) if os.path.isfile(source) else ""
         for options, name in GRAPHIC.findall(text):
             path = os.path.normpath(name if os.path.dirname(name) else os.path.join("figures", name))
@@ -300,11 +301,11 @@ def number_problems(paper, project, names, language):
     return problems
 
 
-def bibliography(project):
-    """The text of references.bib for the citations of both sources, and the problems that stop it."""
+def bibliography(project, sources=SOURCES):
+    """The text of references.bib for the citations of the sources, and the problems that stop it."""
     citations = harness_module("citations")
     keys = []
-    for name in SOURCES:
+    for name in sources:
         if os.path.isfile(name):
             keys += [key for key in citations.cited_keys(uncommented(read(name))) if key not in keys]
     if not keys:

@@ -3,11 +3,14 @@
 
     python3 <skill folder>/scripts/voice.py find LANG|figures [--project DIR]
     python3 <skill folder>/scripts/voice.py check FILE
-    python3 <skill folder>/scripts/voice.py figures OUT [--profile FILE] [--project DIR]
+    python3 <skill folder>/scripts/voice.py figures OUT [--profile FILE | --slides | --poster] [--project DIR]
 
-A profile is a Markdown file: one per language for prose (`en`, `pt`) and for
-slides (`slides-en`, `slides-pt`), `figures.md` for the author's figures in
-reports and papers, and `figures-slides.md` for figures on slides. The project's `.agents/voice/<name>.md` overrides
+A profile is a Markdown file: one per language for prose (`en`, `pt`), for
+slides (`slides-en`, `slides-pt`) and for posters (`poster-en`, `poster-pt`),
+`figures.md` for the author's figures in reports and papers,
+`figures-slides.md` for figures on slides, and `figures-poster.md` for a
+poster's page, type, grid and colours and its figures. The project's
+`.agents/voice/<name>.md` overrides
 the global `~/.config/research-skills/voice/<name>.md` (or
 `$XDG_CONFIG_HOME/...`).
 
@@ -21,8 +24,10 @@ something is; for a figure profile it also checks the Settings block.
 report skill's figure.py), OUT/figstyle.sty (colours and TikZ styles for
 diagrams) and, when the profile has [structure], OUT/structure.json (RDKit
 drawing options) from the Settings block of the figure profile in use, or of
-FILE. It refuses a profile that `check` does not pass. [panels], [render]
-and [raster] write nothing: the critic judges against them.
+FILE; for a poster profile also OUT/beamercolorthemeprofile.sty, the
+[colour] roles as the Beamer colours of the poster skill's gemini theme. It
+refuses a profile that `check` does not pass. [panels], [render], [raster],
+[page], [type] and [grid] write nothing: the critic judges against them.
 
 Standard library only, so it runs on Python 3.6.
 """
@@ -38,11 +43,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "profile.md")
 FIGURES_TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "figures.md")
 SLIDES_TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "slides.md")
+POSTER_TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "poster.md")
+FIGURES_POSTER_TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "figures-poster.md")
 LANGUAGES = ["en", "pt"]
 FIGURES = "figures"
-# The profiles a project or the user can have: prose voice per language,
-# slides voice per language, and the figure style for documents and for slides.
-NAMES = LANGUAGES + ["slides-" + language for language in LANGUAGES] + [FIGURES, "figures-slides"]
+# The profiles a project or the user can have: prose voice, slides voice and
+# poster voice per language, and the figure style for documents, slides and posters.
+NAMES = (LANGUAGES + ["slides-" + language for language in LANGUAGES] + ["poster-" + language for language in LANGUAGES]
+         + [FIGURES, "figures-slides", "figures-poster"])
+# The first line of a figure profile, for each of its targets.
+TARGETS = {"# Figures": "documents", "# Figures: slides": "slides", "# Figures: poster": "poster"}
 OPTIONAL = ["Do not change", "Avoid", "Structures, renders and images"]
 APPROVED = re.compile(r"^\*\*Approved:\*\* (\d{4}-\d{2}-\d{2})\s*$", flags=re.MULTILINE)
 SECTION = re.compile(r"^## (.+?)\s*$", flags=re.MULTILINE)
@@ -69,6 +79,28 @@ KEYS = {
     "raster": {"min_dpi": "number", "scale_bar": ("required", "optional"), "same_contrast": ("yes", "no")},
 }
 REQUIRED = {"font": ["family", "size_pt"], "palette": ["cycle"]}
+# A poster profile's own sections: the page, the type sizes (in pt at print
+# size), the column grid and the colour roles of the poster's theme.
+POSTER_KEYS = {
+    "page": {"width_mm": "number", "height_mm": "number", "margin_mm": "number", "bleed_mm": "number"},
+    "type": {"title_pt": "number", "heading_pt": "number", "body_pt": "number", "caption_pt": "number",
+             "footer_pt": "number"},
+    "grid": {"columns": "count", "gutter_mm": "number", "side_mm": "number"},
+}
+POSTER_REQUIRED = {"page": ["width_mm", "height_mm", "margin_mm"],
+                   "type": ["title_pt", "heading_pt", "body_pt", "caption_pt"],
+                   "grid": ["columns", "gutter_mm", "side_mm"], "colour": ["page", "text", "banner", "bannertext",
+                                                                          "heading", "accent"]}
+# Type floors a poster profile may raise but never lower: the low ends of the
+# sizes in K-Dense's poster checklist (vendor/latex-posters of the poster
+# skill), for an A0 poster read from 1 to 2 m. The critic measures these three.
+MIN_TYPE = {"title_pt": 72.0, "body_pt": 24.0, "caption_pt": 18.0}
+# WCAG 2.1 AA contrast for normal text, which the same checklist asks of a poster's body text.
+MIN_CONTRAST = 4.5
+# The [colour] roles, and the foreground/background pairs the theme draws text with.
+COLOUR_ROLES = ["page", "text", "banner", "bannertext", "heading", "accent", "alert", "example"]
+THEME_PAIRS = [("text", "page"), ("bannertext", "banner"), ("heading", "page"), ("accent", "page"),
+               ("text", "alert"), ("heading", "alert"), ("text", "example"), ("heading", "example")]
 # Resolutions a profile may raise but never lower (journal guidelines: 300 dpi at print size).
 MIN_DPI = {("raster", "min_dpi"): 300, ("render", "dpi"): 300}
 # structure.json keys: the [structure] key and the RDKit MolDrawOptions name it sets.
@@ -125,17 +157,25 @@ def sections(text):
 
 
 def kind_of(text):
-    """The kind of a profile from its first line: voice, slides or figures."""
+    """The kind of a profile from its first line: voice, slides, poster or figures."""
     if text.startswith("# Slides voice:"):
         return "slides"
+    if text.startswith("# Poster voice:"):
+        return "poster"
     if text.startswith("# Figures"):
         return "figures"
     return "voice"
 
 
+def target_of(text):
+    """What a figure profile serves, from its first line: documents, slides or poster (None when unknown)."""
+    return TARGETS.get(text.split("\n", 1)[0].rstrip())
+
+
 def problems(text):
     kind = kind_of(text)
-    template = {"voice": TEMPLATE, "slides": SLIDES_TEMPLATE, "figures": FIGURES_TEMPLATE}[kind]
+    template = {"voice": TEMPLATE, "slides": SLIDES_TEMPLATE, "poster": POSTER_TEMPLATE,
+                "figures": FIGURES_POSTER_TEMPLATE if target_of(text) == "poster" else FIGURES_TEMPLATE}[kind]
     with open(template, encoding="utf-8") as handle:
         wanted = [name for name, _ in sections(handle.read())]
     found = []
@@ -144,8 +184,11 @@ def problems(text):
         found.append("The first line must be '# Voice: <language>'.")
     if kind == "slides" and first == "# Slides voice: LANGUAGE":
         found.append("The first line must be '# Slides voice: <language>'.")
-    if kind == "figures" and first not in ("# Figures", "# Figures: slides"):
-        found.append("The first line must be '# Figures' (reports and papers) or '# Figures: slides'.")
+    if kind == "poster" and first == "# Poster voice: LANGUAGE":
+        found.append("The first line must be '# Poster voice: <language>'.")
+    if kind == "figures" and first not in TARGETS:
+        found.append("The first line must be '# Figures' (reports and papers), '# Figures: slides' or "
+                     "'# Figures: poster'.")
     if not APPROVED.search(text):
         found.append("The profile is not approved: the line '**Approved:** YYYY-MM-DD' is missing. "
                      "Show the profile to the author and set the date when they approve it.")
@@ -195,6 +238,9 @@ def value_problem(section, key, value, kind):
     elif kind == "spines":
         if any(item not in SPINES for item in listed(value)):
             return "{} must list spines among {}.".format(where, ", ".join(SPINES))
+    elif kind == "count":
+        if not re.match(r"[1-9][0-9]*$", value):
+            return "{} must be a whole number of at least 1, not {!r}.".format(where, value)
     elif kind == "word":
         if not re.match(r"[A-Za-z][A-Za-z ]*$", value):
             return "{} must be a word, such as Stealth.".format(where)
@@ -209,11 +255,17 @@ def settings_problems(text):
     except ValueError as error:
         return [str(error)]
     found = []
+    poster = target_of(text) == "poster"
     venues = [name for name in parser.sections() if name.startswith("venue.")]
     if not venues:
         found.append("The Settings block needs at least one [venue.NAME].")
     for section in parser.sections():
-        if section in venues:
+        if poster and section == "colour":
+            continue  # poster_problems checks the colour roles and their contrast
+        if poster and section in POSTER_KEYS:
+            keys = POSTER_KEYS[section]
+            required = POSTER_REQUIRED[section]
+        elif section in venues:
             keys = VENUE_KEYS
             required = VENUE_REQUIRED
         elif section == "palette":
@@ -249,6 +301,121 @@ def settings_problems(text):
     for section in REQUIRED:
         if not parser.has_section(section):
             found.append("The Settings block needs [{}].".format(section))
+    if poster:
+        found += poster_problems(parser)
+    return found
+
+
+def luminance(colour):
+    """WCAG 2.1 relative luminance of #RRGGBB."""
+    channels = []
+    for start in (1, 3, 5):
+        value = int(colour[start:start + 2], 16) / 255.0
+        channels.append(value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+
+
+def contrast(first, second):
+    """WCAG 2.1 contrast ratio of two #RRGGBB colours, from 1 to 21."""
+    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def colour_roles(parser):
+    """The [colour] roles of a poster profile; alert and example default to page."""
+    roles = {key: value.strip() for key, value in parser["colour"].items() if key in COLOUR_ROLES}
+    for role in ("alert", "example"):
+        if role not in roles and "page" in roles:
+            roles[role] = roles["page"]
+    return roles
+
+
+def number(parser, section, key):
+    try:
+        return float(parser.get(section, key))
+    except (configparser.Error, ValueError):
+        return None
+
+
+def column_mm(parser):
+    """The width of one column of a poster's grid, or None when the grid does not give it."""
+    width, side, gutter = (number(parser, "page", "width_mm"), number(parser, "grid", "side_mm"),
+                           number(parser, "grid", "gutter_mm"))
+    columns = number(parser, "grid", "columns")
+    if None in (width, side, gutter, columns) or columns < 1:
+        return None
+    return (width - 2 * side - (columns - 1) * gutter) / columns
+
+
+def poster_problems(parser):
+    """What a poster profile's own sections lack: page, type, grid, colours and their contrast."""
+    found = []
+    for section in ("page", "type", "grid", "colour"):
+        if not parser.has_section(section):
+            found.append("A poster profile needs [{}].".format(section))
+    if parser.has_section("type"):
+        for key, floor in sorted(MIN_TYPE.items()):
+            value = number(parser, "type", key)
+            if value is not None and value < floor:
+                found.append("[type] {} must be at least {:g}: a profile may raise the baseline, never lower it.".format(
+                    key, floor))
+        sizes = [number(parser, "type", key) for key in ("title_pt", "heading_pt", "body_pt", "caption_pt")]
+        if None not in sizes and sizes != sorted(sizes, reverse=True):
+            found.append("[type] sizes must not grow from title_pt to heading_pt, body_pt and caption_pt.")
+        footer, body = number(parser, "type", "footer_pt"), number(parser, "type", "body_pt")
+        if footer is not None and body is not None and footer > body:
+            found.append("[type] footer_pt must not be larger than body_pt.")
+    if parser.has_section("page") and parser.has_section("grid"):
+        column = column_mm(parser)
+        if column is not None and column <= 0:
+            found.append("[grid] leaves no room for the columns: page width_mm minus 2 side_mm and the gutters is not positive.")
+        elif column is not None:
+            for section in parser.sections():
+                if not section.startswith("venue."):
+                    continue
+                for key, span in (("width_mm", 1), ("double_width_mm", 2)):
+                    allowed = span * column + (span - 1) * number(parser, "grid", "gutter_mm")
+                    value = number(parser, section, key)
+                    if value is not None and value > allowed + 0.5:
+                        found.append("[{}] {} is {:g} mm, wider than {} of the grid ({:.1f} mm).".format(
+                            section, key, value, "one column" if span == 1 else "two columns and a gutter", allowed))
+    if not parser.has_section("colour"):
+        return found
+    colour = parser["colour"]
+    for key in POSTER_REQUIRED["colour"]:
+        if key not in colour:
+            found.append("[colour] needs {}.".format(key))
+    for key, value in colour.items():
+        if key in COLOUR_ROLES:
+            if not HEX.match(value.strip()):
+                found.append("[colour] {} must be #RRGGBB.".format(key))
+        elif key not in ("pairs", "min_contrast"):
+            found.append("[colour] has an unknown key {}; the roles are {}.".format(key, ", ".join(COLOUR_ROLES)))
+    least = MIN_CONTRAST
+    if "min_contrast" in colour:
+        problem = value_problem("colour", "min_contrast", colour["min_contrast"], "number")
+        if problem:
+            return found + [problem]
+        least = float(colour["min_contrast"])
+        if least < MIN_CONTRAST:
+            found.append("[colour] min_contrast must be at least {:g}: a profile may raise the baseline, never "
+                         "lower it.".format(MIN_CONTRAST))
+            least = MIN_CONTRAST
+    roles = colour_roles(parser)
+    pairs = list(THEME_PAIRS)
+    for pair in listed(colour.get("pairs", "")):
+        parts = [part.strip() for part in pair.split("/")]
+        if len(parts) != 2 or any(part not in COLOUR_ROLES for part in parts):
+            found.append("[colour] pairs: {!r} must be foreground/background, two roles among {}.".format(
+                pair, ", ".join(COLOUR_ROLES)))
+        else:
+            pairs.append(tuple(parts))
+    for foreground, background in pairs:
+        if all(role in roles and HEX.match(roles[role]) for role in (foreground, background)):
+            ratio = contrast(roles[foreground], roles[background])
+            if ratio < least - 0.005:
+                found.append("[colour] {} on {} has a contrast of {:.2f}:1, below {:g}:1.".format(
+                    foreground, background, ratio, least))
     return found
 
 
@@ -272,7 +439,19 @@ def limits(text):
     for section in ("panels", "structure", "render", "raster"):
         if parser.has_section(section):
             result[section] = dict(parser[section].items())
+    if target_of(text) == "poster":
+        result["page"] = {key: float(value) for key, value in parser["page"].items()}
+        result["type"] = {key: float(value) for key, value in parser["type"].items()}
+        result["grid"] = {key: float(value) for key, value in parser["grid"].items()}
+        result["column_mm"] = column_mm(parser)
     return result
+
+
+def poster_limits(text=None):
+    """What the poster critic measures against: the poster profile's, or the type floors alone."""
+    if text is None:
+        return {"type": dict(MIN_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
+    return limits(text)
 
 
 def venue_of(parser, venue=None):
@@ -388,8 +567,44 @@ def structure_options(text, source):
     return json.dumps(options, indent=1, sort_keys=True) + "\n"
 
 
+def beamer_colours(text, source):
+    """beamercolorthemeprofile.sty: the [colour] roles as the Beamer colours the gemini theme draws with."""
+    roles = colour_roles(settings(text))
+    lines = [
+        "% Generated by voice.py figures from {}. Change the profile, not this file.".format(source),
+        "% Load it with \\usecolortheme{profile} after \\usetheme{gemini}.",
+    ]
+    lines += ["\\definecolor{{poster{}}}{{HTML}}{{{}}}".format(role, roles[role][1:].upper()) for role in COLOUR_ROLES]
+    lines += [
+        "\\setbeamercolor{palette primary}{fg=postertext,bg=posterpage}",
+        "\\setbeamercolor{palette secondary}{fg=postertext,bg=posterpage}",
+        "\\setbeamercolor{palette tertiary}{fg=posterpage,bg=postertext}",
+        "\\setbeamercolor{palette quaternary}{fg=postertext,bg=posterpage}",
+        "\\setbeamercolor{structure}{fg=posteraccent}",
+        "\\setbeamercolor{background canvas}{bg=posterpage}",
+        "\\setbeamercolor{normal text}{fg=postertext,bg=posterpage}",
+        "\\setbeamercolor{headline}{fg=posterbannertext,bg=posterbanner}",
+        "\\setbeamercolor{headline rule}{bg=posteraccent}",
+        "\\setbeamercolor{block title}{fg=posterheading,bg=posterpage}",
+        "\\setbeamercolor{block separator}{bg=postertext}",
+        "\\setbeamercolor{block body}{fg=postertext,bg=posterpage}",
+        "\\setbeamercolor{block title alerted}{fg=posterheading,bg=posteralert}",
+        "\\setbeamercolor{block separator alerted}{bg=postertext}",
+        "\\setbeamercolor{block body alerted}{fg=postertext,bg=posteralert}",
+        "\\setbeamercolor{block title example}{fg=posterheading,bg=posterexample}",
+        "\\setbeamercolor{block separator example}{bg=postertext}",
+        "\\setbeamercolor{block body example}{fg=postertext,bg=posterexample}",
+        "\\setbeamercolor{heading}{fg=postertext}",
+        "\\setbeamercolor{item}{fg=posteraccent}",
+    ]
+    lines += ["\\setbeamercolor{{bibliography {}}}{{fg=postertext}}".format(part)
+              for part in ("item", "entry author", "entry title", "entry location", "entry note")]
+    return "\n".join(lines) + "\n"
+
+
 def write_figures(out, path, venue=None):
-    """Write OUT/profile.mplstyle, OUT/figstyle.sty and, with [structure], OUT/structure.json."""
+    """Write OUT/profile.mplstyle, OUT/figstyle.sty, with [structure] OUT/structure.json and, for a
+    poster profile, OUT/beamercolorthemeprofile.sty."""
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
     found = problems(text) if kind_of(text) == "figures" else ["{} is not a figure profile.".format(path)]
@@ -401,6 +616,8 @@ def write_figures(out, path, venue=None):
     structure = structure_options(text, path)
     if structure:
         outputs.append(("structure.json", structure))
+    if target_of(text) == "poster":
+        outputs.append(("beamercolorthemeprofile.sty", beamer_colours(text, path)))
     for name, content in outputs:
         target = os.path.join(out, name)
         with open(target, "w", encoding="utf-8") as handle:
@@ -417,10 +634,12 @@ def main():
     finding.add_argument("--project", default=".", help="folder to look for .agents/ from")
     checking = commands.add_parser("check", help="list what is missing in a profile")
     checking.add_argument("file")
-    applying = commands.add_parser("figures", help="write profile.mplstyle, figstyle.sty and structure.json into a folder")
+    applying = commands.add_parser("figures", help="write the style files of a figure profile into a folder")
     applying.add_argument("out")
-    applying.add_argument("--profile", help="the figure profile (default: the figures profile in use)")
-    applying.add_argument("--slides", action="store_true", help="use the figures-slides profile in use")
+    which = applying.add_mutually_exclusive_group()
+    which.add_argument("--profile", help="the figure profile (default: the figures profile in use)")
+    which.add_argument("--slides", action="store_true", help="use the figures-slides profile in use")
+    which.add_argument("--poster", action="store_true", help="use the figures-poster profile in use")
     applying.add_argument("--venue", help="the venue whose sizes the style sheet takes (default: the first)")
     applying.add_argument("--project", default=".", help="folder to look for .agents/ from")
     options = parser.parse_args()
@@ -443,7 +662,7 @@ def main():
             print("voice: " + problem, file=sys.stderr)
         return 1 if found else 0
     if options.command == "figures":
-        name = "figures-slides" if options.slides else FIGURES
+        name = "figures-slides" if options.slides else "figures-poster" if options.poster else FIGURES
         path = options.profile or (find(name, options.project) or (None,))[0]
         if not path:
             print("voice: no {} profile; the voice skill makes one".format(name), file=sys.stderr)

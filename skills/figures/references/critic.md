@@ -1,6 +1,7 @@
 # Critic brief
 
-You judge one figure of a report, a paper or a talk. You did not see it being
+You judge one figure of a report, a paper, a talk or a poster, or a whole
+poster (see A whole poster). You did not see it being
 made. You list what is wrong; you change nothing, neither the figure nor its
 files.
 
@@ -47,6 +48,26 @@ figure must show before you see what it does show.
 
 The measured findings already cover sizes, fonts, line widths, the palette
 and resolution. Do not repeat them; add what a measurement cannot see.
+
+## A whole poster
+
+When you judge a whole poster (`poster.critique.md`), you get its picture,
+the PDF, `poster.tex`, the reports of its experiments and the poster profile
+or the baseline, in place of a plan. The axes read:
+
+1. **Faithfulness.** Every number and claim is in a report, as written, and
+   goes no further than the report; each caption says what its figure shows.
+2. **Conciseness.** One message, the take-home block's; each block serves it.
+   No text a reader at 2 m skips, no block that repeats another.
+3. **Readability.** The reading order is plain without arrows; the title, the
+   question and the message read from 2 m in 30 seconds; nothing runs out of
+   its block or is clipped by the page.
+4. **Aesthetics.** The space is balanced across the columns; blocks, figures
+   and captions align; the theme colours, type and spacing are the profile's
+   or the baseline's, the same in every block.
+
+The measured findings cover the page, the type sizes, the margins, the
+gutters, overlapping text, image resolution and fonts.
 
 ## Your answer
 

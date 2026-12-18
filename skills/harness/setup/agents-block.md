@@ -90,7 +90,8 @@ Several sessions may work at once, each in the worktree of its experiment.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
 - Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/`,
-  `brainstorms/`, `.agents/proposals.md`, `papers/` and `.gitmodules`.
+  `brainstorms/`, `.agents/proposals.md`, `papers/`, `posters/` and
+  `.gitmodules`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
   `python3 .agents/skills/harness/shared.py commit -m "<message>" <path>...`,
@@ -326,7 +327,8 @@ A paper reports closed experiments only. The `paper` skill writes it in
 `papers/<slug>/` step by step with the user, in a fixed order kept in its
 `STATE.md`. Every decimal number and percentage of its Abstract and Results
 must be in the report of one of its experiments. A paper kept on Overleaf is
-a git submodule; ask before every push to it.
+a git submodule; ask before every push to it. A poster is made the same way
+by the `poster` skill, in `posters/<slug>/`, under the same number rule.
 
 ## Writing
 
@@ -336,9 +338,10 @@ which keeps every number, citation and hedge. The author's voice is a profile
 per language that the `voice` skill makes, in `.agents/voice/<lang>.md` for
 this project or in `~/.config/research-skills/voice/<lang>.md` for every
 project. Ask before writing in it, each time. The same skill makes the
-slides voice (`slides-<lang>.md`) and the figure style (`figures.md`,
-`figures-slides.md`); the `figures` skill applies the figure style and runs
-the critic rounds that every figure of a report or a paper passes.
+slides and poster voices (`slides-<lang>.md`, `poster-<lang>.md`) and the
+figure style (`figures.md`, `figures-slides.md`, `figures-poster.md`); the
+`figures` skill applies the figure style and runs the critic rounds that every
+figure of a report, a paper or a poster passes.
 
 ## Directions
 

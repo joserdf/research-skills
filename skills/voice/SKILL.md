@@ -1,6 +1,6 @@
 ---
 name: voice
-description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), and the figure style for documents or for slides (plots, diagrams, structures, images) - so that the revise, report and paper skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides voice, or figure or plot style.
+description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), the poster voice, and the figure style for documents, slides or posters (plots, diagrams, structures, images; for a poster also its page, type, grid and colours) - so that the revise, report, paper and poster skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides or poster voice, or figure, plot or poster style.
 ---
 
 # The author's voice
@@ -15,10 +15,12 @@ and interview:
 - the **slides voice** (`slides-en.md`, `slides-pt.md`): how the author writes
   slides and talks, applied by `revise` to a Beamer deck or a talk script
   (see Slides voice);
+- the **poster voice** (`poster-en.md`, `poster-pt.md`): how the author
+  writes posters, applied by the `poster` skill (see Poster voice);
 - the **figure style** (`figures.md` for reports and papers,
-  `figures-slides.md` for slides): how the author's figures look, applied by
-  the `report` and `paper` skills and judged by their figure critic (see
-  Figure style).
+  `figures-slides.md` for slides, `figures-poster.md` for posters): how the
+  author's figures look, applied by the `report`, `paper` and `poster` skills
+  and judged by their figure critic (see Figure style).
 
 Paths that start with `scripts/`, `assets/` or `references/` are inside this
 skill's folder.
@@ -31,7 +33,8 @@ an answer the user did not give.
 ## Where profiles live
 
 One file per profile: `en.md`, `pt.md`, `slides-en.md`, `slides-pt.md`,
-`figures.md`, `figures-slides.md`:
+`poster-en.md`, `poster-pt.md`, `figures.md`, `figures-slides.md`,
+`figures-poster.md`:
 
 - global, for every project: `~/.config/research-skills/voice/` (under
   `$XDG_CONFIG_HOME` when it is set);
@@ -105,15 +108,34 @@ The `revise` skill applies it to a Beamer deck or a talk script in place of
 the prose profile, following Applying a profile; a deck's numbers and
 citations stay as the evidence sets them.
 
+## Poster voice
+
+The steps above, with these differences:
+
+- the template is `assets/poster.md`, and the file is `poster-<lang>.md`;
+- the samples are posters (PDF or LaTeX) the author made alone; ask for which
+  venue each was made;
+- read each poster block by block: count the words in all and per block, note
+  whether the title is a claim or a topic, how many columns and blocks, where
+  the question and the take-home message sit, and how much of the page the
+  figures take;
+- the interview also asks what a reader should get in 30 seconds and in 5
+  minutes, and whether numbers go in the text or only in the figures.
+
+The `poster` skill applies it to the text of a poster, following Applying a
+profile; the poster's numbers and citations stay as the evidence sets them.
+
 ## Figure style
 
 A figure profile records how the author's figures look: venues and sizes,
 type, colour roles, lines and axes, labels and panels, uncertainty, diagrams,
 what they avoid, and which rules are hard. Its Settings block holds the values
 the scripts apply. `figures.md` serves reports and papers; `figures-slides.md`
-is a separate profile for slides, with its own palette and sizes.
+is a separate profile for slides, with its own palette and sizes;
+`figures-poster.md` is the poster's, from its own template (see the poster
+profile below).
 
-1. **Scope.** Ask which profile (documents or slides), and whether global or
+1. **Scope.** Ask which profile (documents, slides or poster), and whether global or
    for this project. If one exists, read it and ask whether to refine it or
    start again.
 2. **Samples.** Ask for three to eight figures the author likes and one or two
@@ -153,3 +175,18 @@ styles for diagrams) and, when the profile has `[structure]`,
 `structure.json` (RDKit drawing options for 2D structures). `[panels]`,
 `[render]` and `[raster]` write nothing; the figure critic judges against
 them and against the rest of the profile.
+
+**The poster profile** starts from `assets/figures-poster.md` (first line
+`# Figures: poster`), not from `assets/figures.md`. Its samples are whole
+posters as well as their figures; measure a poster PDF with
+`measure_figure.py <file> --layout`, which adds each text line with its size
+and position and each image with its placed size and pixels. Besides the
+figure sections it has `[page]` (size and the printer's margin), `[type]`
+(title, headings, body, captions and footer in pt at print size), `[grid]`
+(columns, gutter and side margins) and `[colour]` (the theme's colour roles,
+each text colour at a contrast of at least 4.5:1). `voice.py check` refuses
+type sizes below the floors (title 72, body 24, captions 18 pt), a grid that
+does not fit the page, and low contrast. `voice.py figures <folder> --poster`
+also writes `beamercolorthemeprofile.sty`, the `[colour]` roles as the
+poster theme's colours; `[page]`, `[type]` and `[grid]` write nothing, and
+`figcritic.py poster` measures the built poster against them.

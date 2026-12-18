@@ -4,7 +4,7 @@
 # ///
 """Measure a figure: its size, fonts, text sizes, line widths and colours.
 
-    uv run --script <skill folder>/scripts/measure_figure.py FILE [--png OUT.png] [--width-mm MM]
+    uv run --script <skill folder>/scripts/measure_figure.py FILE [--png OUT.png] [--width-mm MM] [--layout]
 
 FILE is a PDF (or an SVG, EPS or XPS that PyMuPDF opens) or a raster image
 (PNG, JPEG, TIFF). It prints one JSON object:
@@ -18,7 +18,13 @@ FILE is a PDF (or an SVG, EPS or XPS that PyMuPDF opens) or a raster image
 - "colours": each colour used, as #RRGGBB, with where it is used (stroke,
   fill, text) and how many times;
 - "pixels", "dpi": for a raster figure, its size in pixels and its resolution
-  at the printed size.
+  at the printed size;
+- "pages": for a vector figure, how many pages the file has;
+- "layout", with --layout and a vector figure: "lines", each text line with
+  its first 60 characters, its largest span size and its box in mm from the
+  top left ("bbox_mm": x0, y0, x1, y1), and "images", each placed raster
+  image with its box and its size in pixels. figcritic.py poster measures a
+  whole poster with it.
 
 --png writes a picture of the first page at 300 dpi, for a reader that looks
 at the figure. Only the first page is measured.
@@ -90,6 +96,26 @@ def vector(page):
     }
 
 
+def box(rect):
+    return [round(value * MM, 2) for value in (rect[0], rect[1], rect[2], rect[3])]
+
+
+def layout(page):
+    """Each text line (its start, largest size and box) and each placed image (its box and pixels), in mm from the top left."""
+    lines = []
+    for block in page.get_text("dict")["blocks"]:
+        for line in block.get("lines", []):
+            spans = [span for span in line["spans"] if span["text"].strip()]
+            if spans:
+                text = "".join(span["text"] for span in line["spans"]).strip()
+                lines.append({"text": text[:60], "size": round(max(span["size"] for span in spans), 2),
+                              "bbox_mm": box(line["bbox"])})
+    images = []
+    for image in page.get_image_info():
+        images.append({"bbox_mm": box(image["bbox"]), "pixels": [image["width"], image["height"]]})
+    return {"lines": lines, "images": images}
+
+
 def raster(path, width_mm):
     picture = pymupdf.Pixmap(path)
     recorded = picture.xres if picture.xres and picture.xres > 1 else None
@@ -110,6 +136,7 @@ def main():
     parser.add_argument("file")
     parser.add_argument("--png", help="write a 300 dpi picture of the first page here")
     parser.add_argument("--width-mm", type=float, help="for a raster figure: its printed width")
+    parser.add_argument("--layout", action="store_true", help="also list each text line and placed image, with its box")
     options = parser.parse_args()
     try:
         if options.file.lower().endswith(RASTER):
@@ -117,6 +144,7 @@ def main():
             if options.png:
                 pymupdf.Pixmap(options.file).save(options.png)
         else:
+            page = None
             document = pymupdf.open(options.file)
             page = document[0]
             result = vector(page)
@@ -126,6 +154,8 @@ def main():
     except (RuntimeError, ValueError, OSError) as error:
         print("measure_figure: cannot read {}: {}".format(options.file, error), file=sys.stderr)
         return 2
+    if options.layout and result["kind"] == "vector":
+        result["layout"] = layout(page)
     print(json.dumps(result, indent=1))
     return 0
 
