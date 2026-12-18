@@ -10,10 +10,12 @@ project folder, a shared folder (`AGENTS.md`): write it in the project folder,
 never in a worktree, and commit it with `shared.py`. It holds:
 - `paper.tex` and `supplement.tex`, from a generic article template in
   English or Portuguese;
-- `STATE.md`: the experiments, the language, the venue, the voice answer, the
-  steps in their fixed order, the next step and the history;
-- `figures/` (each figure as `<name>.py`, `<name>.csv`, `<name>.pdf`),
-  `reviews/` and `venue/`.
+- `STATE.md`: the experiments, the language, the venue, the voice and
+  figure style answers, the steps in their fixed order, the next step and the
+  history;
+- `figures/` (a plot as `<name>.py`, `<name>.csv`, `<name>.pdf`; any other
+  figure with its plan `<name>.plan.md`; each with its critique
+  `<name>.critique.md`), `reviews/` and `venue/`.
 
 Paths that start with `scripts/` or `references/` are inside this skill's
 folder; the harness is `.agents/skills/harness/` of the project. Every
@@ -55,6 +57,8 @@ the user did not give.
    `python3 <voice folder>/scripts/voice.py find <lang>`, with the `voice`
    folder beside this skill's folder. If there is one, ask whether to write in
    it, and set the Voice line to `yes` or `no`. With no profile, set `no`.
+   Do the same for the figure profile (`voice.py find figures`) and the
+   Figure style line.
 4. Read each experiment's `PLAN.md`, `STATE.md`, `report/report.tex`,
    `RETRO.md` and its figures, and the literature notes they cite. Then commit:
    `python3 <harness>/shared.py commit -m "Start the paper <slug>" papers/<slug>`
@@ -70,8 +74,12 @@ commit after each step.
    figures tell, then make each one. A figure starts from the `report`
    skill's `assets/figure.py`, copied to `figures/<name>.py`; it reads the
    runs from `../../experiments/<name>/runs/<run>` and writes its CSV and its
-   PDF. Tables are `booktabs` tables in `paper.tex`. Show each figure or table
-   and its caption before the next.
+   PDF. Any other figure (a diagram, a structure, a render, an image, a
+   composite) gets a plan the user approves before it is drawn. Every figure
+   then goes through the critic rounds of the `figures` skill (in the
+   `figures` folder beside this skill's folder); follow its steps. Draw no
+   TikZ inline in `paper.tex`. Tables are `booktabs` tables in `paper.tex`.
+   Show each figure or table and its caption before the next.
 2. **Results (draft).** One paragraph per figure or table, in their order:
    what it shows, with the numbers from the reports. No interpretation yet.
 3. **Equations.** The equations Methods and Results need, numbered, each
@@ -114,21 +122,24 @@ commit after each step.
     from the guidelines, one `- [ ]` item per requirement (length, sections,
     figure formats, reference style, statements, files to upload). Tick each
     item only after checking it. A change of text here needs the review of
-    step 14 again.
+    step 14 again. A figure redrawn at the venue's widths needs a new critic
+    round.
 
 ## Commands
 
 - `python3 scripts/paper.py check`: from inside the paper folder. Lists the
-  problems of `STATE.md`, figures without their script or data, citations
-  without a note, and numbers that are in no report.
+  problems of `STATE.md`, figures without their script or data (or their
+  plan), TikZ drawn inline, citations without a note, and numbers that are in
+  no report.
 - `python3 scripts/paper.py build`: writes `references.bib` and the drafts
   `build/paper.pdf` and `build/supplement.pdf`. It stops only on a citation
   without a note; it prints the other problems as warnings.
 - `python3 scripts/paper.py final`: writes `paper.pdf` and `supplement.pdf`
   only when check passes, every step is ticked, no placeholder is left,
   `venue/CHECKLIST.md` is all ticked, a sealed review of kind `paper`
-  covers both files as they are, and their claims files back every sentence
-  that cites a note.
+  covers both files as they are, their claims files back every sentence
+  that cites a note, and every figure they include is unscaled and passes the
+  `figures` skill's check.
 
 Tell the user where the PDFs are. Commit them with the sources. For Overleaf,
 ask before every push (`references/overleaf.md`).

@@ -167,21 +167,39 @@ def float_problems(body):
     return problems
 
 
+GRAPHIC = re.compile(r"\\includegraphics(?:\[([^\]]*)\])?\{([^}]+)\}")
+SCALING = re.compile(r"\b(?:width|height|totalheight|scale)\s*=")
+
+
+def included(body):
+    """The figures the report includes, as paths from the experiment folder."""
+    paths = []
+    for _, name in GRAPHIC.findall(body):
+        path = os.path.normpath(os.path.join("report", name))
+        paths.append(path if os.path.splitext(path)[1] else path + ".pdf")
+    return paths
+
+
 def graphic_problems(body):
     problems = []
-    for name in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", body):
-        path = os.path.normpath(os.path.join("report", name))
-        if not os.path.splitext(path)[1]:
-            path += ".pdf"
+    for options, name in GRAPHIC.findall(body):
+        if SCALING.search(options):
+            problems.append("The figure {} is scaled ({}). Include it at its own size: draw it at the width it "
+                            "is printed.".format(name, options))
+    for path in included(body):
         stem = os.path.splitext(path)[0]
         if os.path.dirname(path) != "figures":
-            problems.append("The figure {} is not in the figures/ folder of the experiment.".format(name))
+            problems.append("The figure {} is not in the figures/ folder of the experiment.".format(path))
         elif not os.path.isfile(path):
             problems.append("The figure {} does not exist.".format(path))
-        else:
+        elif not os.path.isfile(stem + ".plan.md"):
             for needed in (stem + ".py", stem + ".csv"):
                 if not os.path.isfile(needed):
-                    problems.append("The figure {} lacks {} beside it.".format(path, os.path.basename(needed)))
+                    problems.append("The figure {} lacks {} beside it, or a plan, {}.plan.md, if it is not a "
+                                    "plot.".format(path, os.path.basename(needed), os.path.basename(stem)))
+    if "\\begin{tikzpicture}" in body:
+        problems.append("The report draws a diagram inline. Draw it as figures/<name>.tex, a standalone file "
+                        "(figcritic.py plan figures/<name> --kind diagram), and include its PDF.")
     return problems
 
 
@@ -336,6 +354,7 @@ def build(final=False):
     if final:
         problems += review_problems()
         problems += harness_module("claimcheck").problems("report/report.tex")
+        problems += harness_module("figcritic").problems(included(re.sub(r"(?<!\\)%.*", "", text)))
     if problems:
         print("report: not built. Fix these first:", file=sys.stderr)
         for problem in problems:

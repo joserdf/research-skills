@@ -1,0 +1,122 @@
+---
+name: figures
+description: Plan, make and critique the figures of a report or a paper - plots, TikZ diagrams, 2D chemical structures, 3D renders, images and screenshots, composites, figures drawn by outside tools and hand-made ones - so that each is faithful to its source, measured against the author's figure style or the baseline, and judged by a fresh critic before it goes into a final PDF. Use when making, fixing or checking a figure, or when report.py or paper.py lists a figure problem.
+---
+
+# Figures
+
+Every figure of a report or a paper is made from a record and judged before it
+goes into a final PDF:
+
+- a **plan** says what it shows and what it is made from, and the user
+  approves it before anything is drawn;
+- it is **built** by one command from pinned inputs, at the size it is
+  printed;
+- a script **measures** it, and a **fresh critic** judges it, in rounds pinned
+  to the figure's sha256, until no finding is open.
+
+`report.py final` and `paper.py final` refuse a figure that misses any of
+this. They compare hashes only; they never rebuild a figure.
+
+Paths that start with `references/` are inside this skill's folder. The
+script is the harness's `figcritic.py`: `../harness/figcritic.py` beside this
+skill, or `.agents/skills/harness/figcritic.py` in a project. Run it from the
+folder that holds `figures/` (the experiment, or the paper).
+
+Every question to the user goes through the user-question tool:
+`AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
+only when no such tool works. Put your recommended answer first. Never assume
+an answer the user did not give.
+
+## Kinds
+
+| Kind | Files in `figures/` | Inputs the plan pins |
+|---|---|---|
+| plot | `<name>.py`, `<name>.csv`, `<name>.pdf` | none: the script and the CSV are the record |
+| diagram | `<name>.tex` (standalone), `<name>.pdf`, `<name>.plan.md` | `<name>.tex`, `figstyle.sty` |
+| structure | `<name>.png` or `.svg` drawn by RDKit, its script, `<name>.plan.md` | the `.smi`, `.mol` or `.sdf`, the script, `structure.json` |
+| render | `<name>.png`, `<name>.plan.md` | the structure file, the PyMOL, ChimeraX or Blender script |
+| image | `<name>.png`/`.tif`, `<name>.plan.md` | the original image, the crop and annotation script |
+| screenshot | `<name>.png`, `<name>.plan.md` | the capture script; the page or app version in Build |
+| composite | `<name>.pdf`, `<name>.plan.md` | each panel's file and the script that places them |
+| external | `<name>.pdf`/`.png`, `<name>.plan.md` | the tool's source file (`.drawio`, `.svg`) |
+| hand-made | the exported file, `<name>.plan.md` | none; Source names the editable file or link |
+
+A plot follows the `report` skill's Figures section: one script that reads run
+results, writes the CSV of exactly the plotted numbers and draws the PDF. Its
+script's docstring and its CSV are its plan.
+
+## Steps
+
+1. **Style.** The `report` or `paper` skill has asked whether this text
+   follows the author's figure profile (`figures.md`, or `figures-slides.md`
+   for slides; the `voice` skill builds them). When it does, run
+   `python3 <voice folder>/scripts/voice.py figures figures/` once: it writes
+   `profile.mplstyle` (plots stack it last), `figstyle.sty` (diagrams) and,
+   when the profile has `[structure]`, `structure.json` (RDKit drawing
+   options). Without a profile, figures keep the baseline: the `voice`
+   skill's `references/figure-baseline.md`, `figure.mplstyle` and the
+   `report` skill's `assets/figstyle.sty`.
+2. **Plan.** For any figure that is not a plot, run
+   `python3 figcritic.py plan figures/<name> --kind <kind>`. Fill in What it
+   shows, Elements, Style, Build and Inputs. For a diagram, sketch it in the
+   plan first: boxes, arrows, labels, what each means, the flow direction and
+   the palette roles, no TikZ yet. Show the plan to the user and ask for
+   approval; change what they reject. When they approve, set `**Approved:**`
+   to the date. Draw nothing before that.
+3. **Build.** Make the figure with the command in Build, from the inputs the
+   plan lists, at the width it is printed (a venue width of the profile, or
+   of the baseline); a document includes it without `width`, `height` or
+   `scale`. Use the tool's command line, never a GUI session that leaves no
+   record, and no live connection to a running app. A diagram is a
+   standalone `figures/<name>.tex` that loads `figstyle` (the template
+   `figcritic.py plan` writes); the text never draws TikZ inline. A 2D
+   structure is drawn by RDKit with `structure.json` applied, as a PNG (its
+   metadata are on by default) or an SVG with `AddMoleculeMetadata`, so that
+   the molecule can be read back.
+4. **Pin.** Run `python3 figcritic.py pin figures/<name>.plan.md`. Pin again
+   after any input changes.
+5. **Critic rounds.** Run `python3 figcritic.py round figures/<name>.<ext>`
+   with `--profile <the figure profile>` or `--baseline`, and `--width-mm`
+   for a raster figure. It measures the figure, adds a round to
+   `figures/<name>.critique.md` with the figure's sha256, writes each failed
+   measurement as an open finding, reads a 2D structure back and compares it
+   with its input, and prints the path of a picture of the figure. Then give
+   the figure to a fresh critic (see Critic) and let it write its findings
+   under the round. Fix every open finding, rebuild, and run the next round
+   with a new critic. After three rounds, ask the user about each finding
+   still open: keep it, with their reason (`-- kept: <their reason>`), or run
+   another round (`--more`, only when they ask).
+6. **Hand-made figures.** A figure drawn by hand (BioRender, a GUI edit) has
+   Kind `hand-made`, Build `none`, and Source: its editable file or the link
+   to it. The user exports it into `figures/`, checks it, and sets
+   `**Signed off:**` to the date themselves. It still gets critic rounds.
+7. **Check.** `python3 figcritic.py check figures/<name>.<ext>` lists what
+   still stops the figure. The final builds run the same check on every
+   figure the text includes.
+
+## Critic
+
+The critic is a fresh agent that has not seen the figure being made: a
+subagent where you can start one, otherwise a new session. Start a new one for
+every round. Give it:
+
+- `references/critic.md`, its brief;
+- the picture `figcritic.py round` printed, and the figure file itself;
+- the record: for a plot its script and CSV; for any other figure its plan
+  and the inputs it lists;
+- the caption the text gives the figure;
+- the figure profile applied, or the `voice` skill's
+  `references/figure-baseline.md`;
+- the critique file, to append its findings to the last round.
+
+Its findings go under the last round, one line each, and it sets `**Critic:**`
+to who it is (agent and model). It changes nothing else.
+
+## Credits
+
+Planning a figure's elements and style before drawing it, and critiquing it
+from a render on faithfulness, conciseness, readability and aesthetics,
+follows the pattern described by Zhu et al., "PaperBanana: Automating Academic
+Illustration for AI Scientists", arXiv:2601.23265 (2026). Only the pattern is
+followed; no text, prompt or code was copied.

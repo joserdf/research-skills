@@ -95,7 +95,8 @@ start one by itself when your request plainly asks for it.
 | `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
 | `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text blind; you decide each finding, and the review is kept in `reviews/`. |
 | `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
-| `voice` | Once per language | It builds your voice profile from samples of your writing and an interview. |
+| `voice` | Once per language, and once for your figures | It builds your voice profile from samples of your writing and an interview, and in the same way your slides voice and your figure style. |
+| `figures` | For every figure of a report or a paper | It plans each figure that is not a plot with you before drawing it (diagrams, chemical structures, renders, images, composites, hand-made ones), builds it from pinned inputs, measures it against your figure style or the baseline, and has a fresh critic judge it in rounds until no finding is open. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 | `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
 | `investigate` | When you want a question answered from the web and the papers in hours, such as which tool, dataset or method to use | It plans the research with you, sends parallel researchers that save the passages they rely on, has one writer report only what those passages say, checks every cited sentence against them, and passes the papers you pick to `ingest` or starts a literature search from it. |
@@ -210,7 +211,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`

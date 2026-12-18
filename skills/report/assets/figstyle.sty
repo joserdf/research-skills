@@ -1,0 +1,24 @@
+% The baseline figure style for diagrams: Paul Tol's bright palette, the one
+% figure.mplstyle uses for plots. When a figure profile is applied,
+% voice.py figures writes this file from the profile instead.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{figstyle}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{figc1}{HTML}{4477AA}
+\definecolor{figc2}{HTML}{EE6677}
+\definecolor{figc3}{HTML}{228833}
+\definecolor{figc4}{HTML}{66CCEE}
+\definecolor{figc5}{HTML}{AA3377}
+\definecolor{figc6}{HTML}{CCBB44}
+\definecolor{figc7}{HTML}{BBBBBB}
+\definecolor{figmain}{HTML}{4477AA}
+\renewcommand{\familydefault}{\sfdefault}
+\tikzset{
+  fig font/.style={font=\fontsize{7}{8.4}\selectfont},
+  fig node/.style={fig font, draw=black, line width=0.6pt, rounded corners=2pt, align=center, inner sep=3pt},
+  fig arrow/.style={-{Stealth}, line width=0.6pt},
+}
+\AtBeginDocument{\@ifpackageloaded{pgfplots}{\pgfplotscreateplotcyclelist{fig}{{figc1},{figc2},{figc3},{figc4},{figc5},{figc6},{figc7}}}{}}
+\endinput

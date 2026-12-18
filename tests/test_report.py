@@ -167,6 +167,9 @@ class ReportTest(unittest.TestCase):
             ("a figure without a caption", "\\caption{The curve, from run \\texttt{%s}.}\n" % RUN, "", "Figure 1 has no"),
             ("a figure from elsewhere", "../figures/curve.pdf", "../plots/curve.pdf", "not in the figures/ folder"),
             ("a figure that does not exist", "../figures/curve.pdf", "../figures/other.pdf", "does not exist"),
+            ("a scaled figure", "\\includegraphics{", "\\includegraphics[width=\\linewidth]{", "is scaled (width=\\linewidth)"),
+            ("an inline diagram", "\\end{figure}\n", "\\end{figure}\n\\begin{tikzpicture}\\draw (0,0) -- (1,0);\\end{tikzpicture}\n",
+             "draws a diagram inline"),
             ("an unknown run", "\\section{Limits}\n\n", "\\section{Limits}\n\nSee 2026-01-02T000000Z-other. ", "which does not exist"),
         ]
         for name, old, new, message in cases:
@@ -186,6 +189,18 @@ class ReportTest(unittest.TestCase):
         self.write_complete_report(figure=FIGURE)
         os.remove(os.path.join(self.experiment, "figures", "curve.csv"))
         self.assert_not_built("lacks curve.csv")
+
+    def test_a_planned_figure_needs_no_script_or_data_file(self):
+        self.write_complete_report(figure=FIGURE)
+        for extension in ("py", "csv"):
+            os.remove(os.path.join(self.experiment, "figures", "curve." + extension))
+        write(os.path.join(self.experiment, "figures", "curve.plan.md"), "# Figure plan: curve\n")
+        self.assertNotIn("lacks", self.report("build").stderr)
+
+    def test_final_needs_a_critique_of_each_figure(self):
+        self.write_complete_report(figure=FIGURE)
+        self.seal(self.write_review())
+        self.assert_not_final("curve.pdf: there is no critique, figures/curve.critique.md")
 
     def test_a_run_that_is_not_named_stops_the_build(self):
         self.write_complete_report()

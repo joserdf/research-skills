@@ -4,11 +4,13 @@
 **Language:** LANGUAGE
 **Venue:** not chosen
 **Voice:** not asked
+**Figure style:** not asked
 
 <!-- Experiments: the closed experiments the paper reports, comma-separated;
 their reports are where every number of the Abstract and the Results comes
 from. Venue: the journal or conference, once chosen. Voice: `yes` or `no`,
-asked at the start. -->
+asked at the start. Figure style: `yes` or `no`, whether the figures follow
+the author's figure profile, asked before the first figure. -->
 
 ## Steps
 

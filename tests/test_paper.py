@@ -139,6 +139,29 @@ class PaperTest(unittest.TestCase):
         self.assertIn("2025-lee-poses", refused.stderr)
         self.assertNotIn("curve.csv", refused.stderr)
 
+    def test_planned_figures_inline_diagrams_and_the_figure_style_line(self):
+        self.start()
+        write(os.path.join(self.paper, "figures", "flow.pdf"), "")
+        write(os.path.join(self.paper, "figures", "flow.plan.md"), "# Figure plan: flow\n")
+        self.results("\\begin{tikzpicture}\\draw (0,0) -- (1,0);\\end{tikzpicture}\n% \\begin{tikzpicture} in a comment")
+        problems = self.run_script("check").stderr
+        self.assertNotIn("'flow' lacks", problems)
+        self.assertIn("paper.tex: a diagram is drawn inline.", problems)
+        self.assertNotIn("supplement.tex: a diagram", problems)
+        state = os.path.join(self.paper, "STATE.md")
+        self.assertIn("**Figure style:** not asked\n", read(state))
+        write(state, read(state).replace("**Figure style:** not asked", "**Figure style:** maybe"))
+        self.assertIn("the Figure style line must read yes, no or not asked", self.run_script("check").stderr)
+
+    def test_final_needs_figures_at_their_own_size_with_a_critique(self):
+        self.start()
+        for extension in (".py", ".csv", ".pdf"):
+            write(os.path.join(self.paper, "figures", "curve" + extension), "x\n")
+        self.results("\\begin{figure}\\includegraphics[width=0.8\\linewidth]{curve}\\caption{C.}\\end{figure}")
+        refused = self.run_script("final").stderr
+        self.assertIn("paper.tex: the figure curve is scaled (width=0.8\\linewidth).", refused)
+        self.assertIn("curve.pdf: there is no critique, figures/curve.critique.md", refused)
+
     def test_final_needs_every_step_the_checklist_and_a_sealed_review(self):
         self.start()
         refused = self.run_script("final")

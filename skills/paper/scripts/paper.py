@@ -54,6 +54,8 @@ COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 STEP = re.compile(r"^- \[([ xX])\] (.+?)\s*$", flags=re.MULTILINE)
 CHECK_ITEM = re.compile(r"^\s*- \[([ xX])\] +\S", flags=re.MULTILINE)
 FIGURE = [".py", ".pdf", ".csv"]
+GRAPHIC = re.compile(r"\\includegraphics(?:\[([^\]]*)\])?\{([^}]+)\}")
+SCALING = re.compile(r"\b(?:width|height|totalheight|scale)\s*=")
 # Commands whose arguments hold numbers that are not results.
 NOT_RESULTS = re.compile(
     r"\\(?:ref|eqref|autoref|cref|Cref|pageref|label|cite[a-zA-Z]*|includegraphics|input|include|url|href|"
@@ -196,6 +198,8 @@ def state_problems(state, project):
         problems.append("STATE.md: the Language line must read en or pt.")
     if fields.get("Voice") not in ("yes", "no", "not asked"):
         problems.append("STATE.md: the Voice line must read yes, no or not asked.")
+    if fields.get("Figure style") not in ("yes", "no", "not asked"):
+        problems.append("STATE.md: the Figure style line must read yes, no or not asked.")
     found = steps_of(state)
     expected = [step[1] for step in steps_of(read(os.path.join(ASSETS, "STATE.md")))]
     if [step[1] for step in found] != expected:
@@ -211,12 +215,33 @@ def state_problems(state, project):
 
 def figure_problems():
     names = os.listdir("figures") if os.path.isdir("figures") else []
+    planned = set(name[: -len(".plan.md")] for name in names if name.endswith(".plan.md"))
     problems = []
     for stem in sorted(set(os.path.splitext(name)[0] for name in names if os.path.splitext(name)[1] in FIGURE)):
         missing = [stem + extension for extension in FIGURE if stem + extension not in names]
-        if missing:
+        if missing and stem not in planned:
             problems.append("figures/: the figure '{}' lacks {}.".format(stem, " and ".join(missing)))
+    for name in SOURCES:
+        if os.path.isfile(name) and "\\begin{tikzpicture}" in uncommented(read(name)):
+            problems.append("{}: a diagram is drawn inline. Draw it as figures/<name>.tex, a standalone file "
+                            "(figcritic.py plan figures/<name> --kind diagram), and include its PDF.".format(name))
     return problems
+
+
+def included():
+    """The figures paper.tex and supplement.tex include, as paths from the paper folder, and the scaled ones."""
+    paths, scaled = [], []
+    for source in SOURCES:
+        text = uncommented(read(source)) if os.path.isfile(source) else ""
+        for options, name in GRAPHIC.findall(text):
+            path = os.path.normpath(name if os.path.dirname(name) else os.path.join("figures", name))
+            path = path if os.path.splitext(path)[1] else path + ".pdf"
+            if path not in paths:
+                paths.append(path)
+            if SCALING.search(options):
+                scaled.append("{}: the figure {} is scaled ({}). Include it at its own size: draw it at the "
+                              "width it is printed.".format(source, name, options))
+    return paths, scaled
 
 
 def uncommented(text):
@@ -329,6 +354,8 @@ def final_problems():
     for name in SOURCES:
         if os.path.isfile(name):
             problems += claimcheck.problems(name)
+    paths, scaled = included()
+    problems += scaled + harness_module("figcritic").problems(paths)
     return problems
 
 

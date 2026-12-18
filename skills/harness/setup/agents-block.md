@@ -40,8 +40,10 @@ An experiment answers one question. It lives in
   sends them. While one is out, its decision stays under Pending decisions of
   `STATE.md` as `questionnaire <date>-<slug>`.
 - `runs/`: one folder for each execution.
-- `figures/`: figures drawn from the results of runs. Each is a script, a PDF
-  and a CSV file with the same name.
+- `figures/`: the report's figures. A plot is a script, a PDF and a CSV file
+  with the same name, drawn from the results of runs; any other figure has
+  its plan, `<name>.plan.md`. Each has its critique, `<name>.critique.md`
+  (the `figures` skill).
 - `report/`: the report for human readers, written with the `report` skill.
 - The code and configuration that only this experiment uses.
 
@@ -333,7 +335,10 @@ Reports are written in the project's language, `"language"` in
 which keeps every number, citation and hedge. The author's voice is a profile
 per language that the `voice` skill makes, in `.agents/voice/<lang>.md` for
 this project or in `~/.config/research-skills/voice/<lang>.md` for every
-project. Ask before writing in it, each time.
+project. Ask before writing in it, each time. The same skill makes the
+slides voice (`slides-<lang>.md`) and the figure style (`figures.md`,
+`figures-slides.md`); the `figures` skill applies the figure style and runs
+the critic rounds that every figure of a report or a paper passes.
 
 ## Directions
 

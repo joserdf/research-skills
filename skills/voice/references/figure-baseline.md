@@ -22,9 +22,11 @@ and Wilke, *Fundamentals of Data Visualization*
 - **hard** Lines are at least 0.25 pt at print size (Nature: 0.25 to 1 pt).
 - **hard** Every font is embedded. Prefer Type 1 or TrueType (matplotlib
   `pdf.fonttype 42`) to Type 3.
-- **hard** A figure is included at its own size: its width is one of the
-  venue's widths (Nature 89 or 183 mm; Elsevier 90, 140 or 190 mm), so the
-  sizes above hold in print.
+- **hard** A figure is drawn at the width it is printed and included at its
+  own size, without `width`, `height` or `scale` in `\includegraphics`, so the
+  sizes above hold in print. It is no wider than the venue's widest figure
+  (Nature 89 or 183 mm; Elsevier 90, 140 or 190 mm); a plot takes one of the
+  venue's widths, a diagram cropped to its content may be narrower.
 - **hard** A raster image is at least 300 dpi at its printed width (Nature
   and PLOS; Elsevier asks 500 dpi for images with text or lines, 1000 for
   line art).

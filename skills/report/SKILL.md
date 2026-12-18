@@ -42,7 +42,9 @@ an answer the user did not give.
    folder: `python3 <voice folder>/scripts/voice.py find <lang>`. If there is
    one, ask whether to write this report in that voice; ask each
    time, and follow the `voice` skill's "Applying a profile" when the answer
-   is yes. If there is none, write plain, neutral prose.
+   is yes. If there is none, write plain, neutral prose. In the same way,
+   look for the figure profile (`voice.py find figures`) and ask whether this
+   report's figures follow it.
 3. Make the figures the report needs (see Figures).
 4. Run `python3 scripts/report.py start`. It creates `report/report.tex` in
    the project's language (`"language"` in `.agents/research.json`, English
@@ -62,8 +64,10 @@ an answer the user did not give.
    and seals the review on `report/report.tex` as it then is.
 10. Run `python3 scripts/report.py final`. It writes `report/report.pdf` only
    when a complete, sealed review of kind `report` covers `report/report.tex`
-   as it is, and the claims file backs every citing sentence; after any later
-   edit, check the claims and review again.
+   as it is, the claims file backs every citing sentence, and every figure
+   passes the `figures` skill's check (an approved plan with its inputs as
+   pinned, and a last critic round of the figure as it is, with no open
+   finding); after any later edit, check the claims and review again.
 11. Add a line under History in `STATE.md` ("report written, checked, revised
    and reviewed"), set Next step to "the user reads the report; then finish
    the experiment", and commit. Tell the user where the PDF, the check and the
@@ -105,17 +109,27 @@ from the notes' BibTeX entries and refuses a key with no note or no entry; the
 line before `\appendix`.
 
 Where a diagram or a small worked example explains something better than a
-paragraph would, add one, but none for decoration. Draw diagrams in TikZ, with
-the colours that the template defines.
+paragraph would, add one, but none for decoration. A diagram is a figure like
+any other: a standalone `figures/<name>.tex` with an approved plan, made as
+the `figures` skill says; never TikZ inline in `report.tex`.
 
 ## Figures
 
-A figure is three files with the same name in the experiment's `figures/`
+A plot is three files with the same name in the experiment's `figures/`
 folder: the script, the PDF it draws, and a CSV file with exactly the plotted
-numbers. Start the script from `assets/figure.py`, which sets the style and
+numbers. Start the script from `assets/figure.py`, which sets the style
+(stacking `figures/profile.mplstyle` last when the figure profile applies) and
 saves both files, and run it with `uv run figures/<name>.py`. Keep the colours
 and font sizes that the style sets. A figure script reads result files of the
 runs it names and draws them. It computes no new result, so it is not a run.
+
+Every other figure (a diagram, a structure, a render, an image, a screenshot,
+a composite, one from an outside tool or one made by hand) has a plan,
+`figures/<name>.plan.md`, that the user approves before it is drawn. Every
+figure, plots included, then goes through the critic rounds of the `figures`
+skill, in the `figures` folder beside this skill's folder; follow its steps.
+`report.py build` refuses a figure with neither its script and CSV nor a plan,
+a scaled `\includegraphics`, and TikZ drawn inline.
 
 ## Check
 
