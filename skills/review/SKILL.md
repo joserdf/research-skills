@@ -55,17 +55,28 @@ what it was, such as `design` or `notes`.
    finding, up to four in a question, a critical one alone: accept (and change
    the text), reject (with the reason), or defer (and where it is recorded,
    such as Pending decisions in `STATE.md`). Recommend one answer each time.
-6. **Apply and record.** Make the accepted changes. A change to an accepted ADR
-   or to an approved plan goes through the user's approval again, as the
-   experiment skill says. Fill in the review file: the roles line, each finding
-   in the form `reviews.py` describes, its decision in the user's words ("accepted:
-   rewrote Method to fix the split"), and a short Summary. Run
-   `python3 <harness>/reviews.py check <review>` and fix what it lists.
+6. **Record and apply.** Fill in the review file: the roles line, each
+   finding in the form `reviews.py` describes, its decision in the user's
+   words ("accepted: state the split in Method"), and a short Summary. Run
+   `python3 <harness>/reviews.py check <review>` and fix what it lists. Then
+   make the accepted changes. A change to an accepted ADR or to an approved
+   plan goes through the user's approval again, as the experiment skill says.
+   For a report, a paper or a poster, the changes are patches, as the
+   `revise` skill's Patches section says: copy each text to a temporary
+   folder, write its patch log with `python3 <harness>/patchlog.py new <text>
+   <copy> reviews/<review>.patches.md --findings reviews/<review>.md` (with
+   several files, one log each, `reviews/<review>.<file name>.patches.md`,
+   and `--only` the findings of that file), apply them, and run
+   `patchlog.py check` on each log until it passes, asking the user about
+   each escalated entry as the `revise` skill's step 7 does. Commit the logs
+   with the review.
 7. **Seal a report or a paper.** When the accepted changes are in, run
    `python3 <harness>/reviews.py seal <review> report/report.tex` (for a paper,
    every `.tex` file it builds from), from the folder that holds `reviews/`.
    The seal pins those files as they are now: any later edit needs a new
-   review before the final PDF. A plan review is not sealed; amendments are
+   review before the final PDF. Seal refuses while a patch log fails its
+   check, or an accepted critical finding is in no log as applied, rewritten
+   or dropped by the user. A plan review is not sealed; amendments are
    recorded in the plan.
 8. **Commit** the review file and the changes together, and tell the user where
    the review is, how many findings were accepted, rejected and deferred.
@@ -117,7 +128,8 @@ and the verdicts.
 3. `python3 <harness>/claimcheck.py check <text>`. For each unsupported or
    wrong-source sentence, propose a fix to the user: say only what the note
    says, cite the note that says it, or drop the claim. Ask before you change
-   a sentence that a review accepted. Make the accepted fixes, then run
+   a sentence that a review accepted. Make the accepted fixes, each a patch
+   of that sentence (the `revise` skill's Patches), then run
    `pairs` again and have the new entries judged. Repeat until `check`
    passes.
 4. Show the user the partial verdicts and the `[uncertain]` marks that `check`

@@ -143,10 +143,12 @@ work: a subagent if you can start one, otherwise a new unattended session. Give
 it the paths of `report/report.tex`, `references/writing.md`, the `revise`
 skill's `SKILL.md` and its catalog for the report's language
 (`references/catalog-en.md`, plus `catalog-pt.md` for Portuguese), and the
-voice profile when the user chose it. Ask it for three lists and nothing else:
+voice profile when the user chose it. Ask it for three lists and nothing else,
+their entries numbered in one sequence across the three:
 
 1. **Writing rules:** each place where the text breaks a rule of
-   `references/writing.md`.
+   `references/writing.md`, in the format of list 3 with the rule's name in
+   place of the pattern id.
 2. **Numbers:** each number that differs from the result file it is said to
    come from, with the file and the value there.
 3. **Clarity and generated prose:** the problems that the `revise` skill's
@@ -160,8 +162,12 @@ Then:
   choices. Tell the user which ones you corrected.
 - Treat lists 1 and 3 as the `revise` skill does, from its step 5 on: show them
   grouped, ask which to apply (each question that touches a claim, a hedge or
-  a citation on its own), apply only those, check with its `fidelity.py`
-  against a copy of `report/report.tex` taken before the fixes (the number
-  corrections of list 2 are the only changes it may report), and show the diff.
+  a citation on its own), apply only those as patches with the patch log
+  `report/review.patches.md` (`patchlog.py new report/report.tex <copy>
+  report/review.patches.md --findings report/review.md --only <the chosen
+  numbers>`), check with its `fidelity.py` against a copy of
+  `report/report.tex` taken before the fixes (the number corrections of list
+  2 are the only changes it may report) and with `patchlog.py check`, and
+  show the diff.
 - Build again, and tell the user which points were left as they were, and
   why.

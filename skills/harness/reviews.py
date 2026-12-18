@@ -35,6 +35,12 @@ new writes an empty review of that kind in FOLDER/reviews/ (FOLDER is the
 current folder by default) and prints its path. check lists the problems of
 review files. seal writes the Covers lines of a review for the files as they are
 now; PATH is relative to the folder that holds reviews/.
+
+seal refuses while the fixes are open. The fixes of a review are applied as
+patches, logged in reviews/<review>.patches.md (or reviews/<review>.<name>.patches.md,
+one per file), the patch log of patchlog.py beside this script. Every accepted
+critical finding must be in a log as applied, rewritten or dropped, and every
+log must pass patchlog.py check.
 """
 
 import datetime
@@ -43,6 +49,7 @@ import os
 import re
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 TITLE = re.compile(r"^# Review: *([a-z0-9][a-z0-9-]*)\s*$")
 FIELD = re.compile(r"^\*\*{}:\*\* *(.*?)\s*$", flags=re.MULTILINE)
 COVERS = re.compile(r"^\*\*Covers:\*\* *`([^`]+)` *sha256:([0-9a-f]{64})\s*$", flags=re.MULTILINE)
@@ -169,7 +176,57 @@ def review_files(folder):
     reviews = os.path.join(folder, "reviews")
     if not os.path.isdir(reviews):
         return []
-    return [os.path.join(reviews, name) for name in sorted(os.listdir(reviews)) if name.endswith(".md")]
+    return [os.path.join(reviews, name) for name in sorted(os.listdir(reviews))
+            if name.endswith(".md") and not name.endswith(".patches.md")]
+
+
+def patch_logs(review):
+    """The patch logs of a review: <review>.patches.md and <review>.<name>.patches.md beside it."""
+    folder, name = os.path.split(os.path.abspath(review))
+    stem = name[:-3] if name.endswith(".md") else name
+    return [os.path.join(folder, other) for other in sorted(os.listdir(folder))
+            if other.endswith(".patches.md") and (other == stem + ".patches.md" or other.startswith(stem + "."))]
+
+
+def accepted_critical(review):
+    """The numbers of the accepted critical findings of a review file."""
+    sections = dict(sections_of(COMMENT.sub("", read(review))))
+    blocks = FINDING.split(sections.get("Findings", ""))
+    numbers = []
+    for number, _title, body in zip(blocks[1::3], blocks[2::3], blocks[3::3]):
+        items = dict(ITEM.findall(body))
+        if items.get("Severity") == "critical" and items.get("Decision", "").split(":")[0].strip() == "accepted":
+            numbers.append(int(number))
+    return numbers
+
+
+def patch_problems(review):
+    """What keeps a review's fixes open: a log that fails, or a critical finding not settled in one."""
+    logs, critical = patch_logs(review), accepted_critical(review)
+    if not logs and not critical:
+        return []
+    sys.dont_write_bytecode = True  # no __pycache__ in the project's harness
+    sys.path.insert(0, HERE)
+    try:
+        patchlog = __import__("patchlog")
+    finally:
+        sys.path.pop(0)
+    problems, settled = [], set()
+    for log in logs:
+        name = os.path.basename(log)
+        try:
+            entries, found, waiting, _notes = patchlog.check(log)
+        except patchlog.Refusal as refusal:
+            problems.append("{}: {}".format(name, refusal))
+            continue
+        problems += ["{}: {}".format(name, line) for line in found]
+        problems += ["{}: escalated, the user has not decided: {}".format(name, line) for line in waiting]
+        settled |= {entry["number"] for entry in entries
+                    if patchlog.status_of(entry)[0] in ("applied", "rewritten", "dropped")}
+    for number in critical:
+        if number not in settled:
+            problems.append("critical finding {} is in no patch log as applied, rewritten or dropped".format(number))
+    return problems
 
 
 def problems_in(folder):
@@ -223,6 +280,9 @@ def new(kind, folder):
 def seal(review, paths):
     """Replace the Covers lines of a review with the files as they are now."""
     base = os.path.dirname(os.path.dirname(os.path.abspath(review)))
+    problems = patch_problems(review)
+    if problems:
+        raise ValueError("the fixes are not all settled:\n  - " + "\n  - ".join(problems))
     lines = []
     for path in paths:
         full = os.path.join(base, path)

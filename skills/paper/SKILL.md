@@ -108,7 +108,9 @@ commit after each step.
     methods details that the main text points to (Figure S1, Table S1).
 14. **Review.** Run the `review` skill with kind `paper` from inside
     `papers/<slug>/`: first section by section, then the whole. It records
-    each finding and the user's decision in `reviews/`.
+    each finding and the user's decision in `reviews/`, and applies the
+    accepted ones as patches, with a patch log beside the review: a fix that
+    needs a section rewritten comes back to the user instead.
 15. **Revision of the whole.** Run the `revise` skill on each section, in the
     voice when the Voice line is `yes`, then one pass over the whole for
     consistent terms, symbols, tense and numbers. Run `paper.py check` again.

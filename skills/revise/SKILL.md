@@ -11,7 +11,8 @@ says things, never what it says. It works on LaTeX, Markdown and plain text,
 in English and in Portuguese.
 
 Paths that start with `scripts/` or `references/` are inside this skill's
-folder.
+folder. `patchlog.py` is the harness's: `../harness/patchlog.py` beside this
+skill, or `.agents/skills/harness/patchlog.py` in a project.
 
 Every question to the user goes through the user-question tool:
 `AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
@@ -60,23 +61,33 @@ skill does not make it.
    register. In a Beamer file, revise only the text the audience reads or
    hears (frame titles, items, notes), never the LaTeX around it.
 3. **Keep the original.** Do not commit or stash anything; leave uncommitted
-   changes in the file as they are. Copy the text as it is now to a temporary file outside the
-   project. `scripts/fidelity.py` compares against it at the end.
+   changes in the file as they are. Copy the text as it is now to a temporary
+   folder outside the project. `scripts/fidelity.py` and `patchlog.py`
+   compare against it at the end.
 4. **Review.** Have the text reviewed for problems, without rewriting it (see
-   Review). Show the user the list.
+   Review). Save the list unchanged in the temporary folder, and show it to
+   the user.
 5. **Choose.** Ask which problems to fix (see Choosing). Questions about
    meaning are asked one by one, never batched into "accept all".
-6. **Apply.** Apply only the accepted fixes, with the voice profile when the
-   user chose it. Touch nothing else, not even what you would phrase
-   differently.
-7. **Check fidelity.** Run `python3 scripts/fidelity.py <original copy>
-   <file>`. Undo every change it lists, unless the user approved that very
-   change in step 5. Read each hedge warning and restore any hedge whose
-   strength changed. For a report, rebuild it with `report.py build`.
+6. **Apply, as patches.** First write the patch log of the accepted fixes:
+   `python3 patchlog.py new <file> <original copy> <temporary folder>/patches.md
+   --findings <saved list> --only <the chosen numbers>` (for a question, put
+   the wording the user chose in its Fix line). Then apply them as Patches
+   says, with the voice profile when the user chose it. Touch nothing else,
+   not even what you would phrase differently.
+7. **Check.** Run `python3 scripts/fidelity.py <original copy> <file>`. Undo
+   every change it lists, unless the user approved that very change in step
+   5. Read each hedge warning and restore any hedge whose strength changed.
+   Then run `python3 patchlog.py check <log>` and fix what it lists. For each
+   entry it lists as escalated, show the user the passage, the fix and why it
+   needs more than a patch, and ask: rewrite that passage (then
+   `rewritten: <their words>`), they rewrite it themselves (`rewritten: by
+   the author`), or leave it (`dropped: <their words>`). Run it again until
+   it passes. For a report, rebuild it with `report.py build`.
 8. **Show the result.** Show the diff (`git diff --word-diff` for a tracked
-   file, otherwise `diff -u` against the copy), the number of fixes applied,
-   the problems left as they were, and the fidelity result. Delete the
-   temporary copy.
+   file, otherwise `diff -u` against the copy), the patch log's counts
+   (applied, rewritten, skipped and why, dropped), the problems left as they
+   were, and the fidelity result. Delete the temporary folder.
 
 ## Review
 
@@ -123,8 +134,50 @@ Then ask, through the question tool:
 The user may also pick or drop single entries by number in their answer.
 Apply nothing that was not chosen.
 
+## Patches
+
+A revision patches the text; it never writes it again. The hyperresearch
+project's patcher showed the pattern (see Credits).
+
+- Each fix is one edit that replaces a passage of a sentence or two with its
+  new wording. Never write the whole file anew, never run a script over it
+  (`sed`, a formatter), and never reflow lines a fix does not touch.
+- Apply critical entries first, then major, then minor, in the log's order.
+  Two entries that make the same fix are applied once; the other is
+  `skipped: same fix as <n>`.
+- A fix that needs more than a patch (rewriting a paragraph or a section,
+  moving material, a change of structure) is not applied: mark it
+  `escalated: <why>`. The user decides it in step 7.
+- When the user accepted a narrower claim, narrow the sentence that makes it;
+  do not add a caveat somewhere else.
+- Keep the structure: headings, environments, labels, lists and their
+  markup stay as they are.
+- Fill each Status as you go: `applied`, `escalated: <why>`, or `skipped:
+  <why>` (never for a critical entry). Never leave one empty.
+
+Where you can start a subagent whose tools you choose, give the fixes to a
+fresh one that may only read files and edit them (in Claude Code, Read and
+Edit; no Write, no shell), with the log, the file and this section. Otherwise
+apply them yourself with the same limits. Either way, `patchlog.py check`
+measures every change against the original copy: a change that spans more
+words than the log's cap (40 by default) fails, unless an entry the user
+approved as `rewritten` quotes a passage inside it. An entry marked applied
+whose quoted passage is still in the file fails too.
+
 ## Used by the report skill
 
 The `report` skill runs this review as part of its Check, with a reviewer that
 also checks the writing rules and the numbers, and then applies the chosen
-fixes through steps 5 to 8 above. The rules here hold there as well.
+fixes through steps 5 to 8 above, with the patch log at
+`report/review.patches.md`. The `review` skill applies the accepted findings
+of a report, paper or poster review the same way, with its log beside the
+review. The rules here hold there as well.
+
+## Credits
+
+The patch rules follow the patcher of hyperresearch
+(https://github.com/jordan-gibbs/hyperresearch, MIT): a reviser that may
+only read and edit, revises surgically and never regenerates, caps the size
+of each change, escalates what needs a rewrite, and fills a patch log in
+which no critical finding is skipped silently. Only the pattern is followed;
+no code was copied.

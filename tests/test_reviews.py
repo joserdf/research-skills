@@ -109,6 +109,27 @@ class ReviewsTest(unittest.TestCase):
             self.assertEqual(handle.read().count("**Covers:**"), 1)
         self.assertEqual(reviews.parse(self.path)[2], [])
 
+    def test_seal_waits_for_every_accepted_critical_fix_in_a_patch_log(self):
+        text = os.path.join(self.folder, "a.tex")
+        write(text, "The split was random.\n")
+        self.path = os.path.join(self.folder, "reviews", "2026-01-02-report.md")
+        write(self.path, review(FINDING.format(n=1, severity="critical", decision="accepted: say the split")
+                                + FINDING.format(n=2, severity="minor", decision="rejected: fine"), kind="report"))
+        result = self.run_script("seal", self.path, "a.tex")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("critical finding 1 is in no patch log", result.stderr)
+        log = os.path.join(self.folder, "reviews", "2026-01-02-report.patches.md")
+        entry = "### 1. The split\n- **Severity:** critical\n- **Where:** a.tex\n- **Fix:** say it\n- **Status:** {}\n"
+        header = "# Patch log\n\n**File:** `../a.tex`\n**Original:** `/gone/a.tex`\n**Cap:** 40 words\n\n## Patches\n\n"
+        write(log, header + entry.format("escalated: needs the method rewritten"))
+        result = self.run_script("seal", self.path, "a.tex")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("escalated, the user has not decided", result.stderr)
+        self.assertEqual(reviews.review_files(self.folder), [self.path])
+        write(log, header + entry.format("rewritten: the author rewrote the method"))
+        result = self.run_script("seal", self.path, "a.tex")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_check_exits_one_on_a_problem(self):
         write(self.path, review(FINDING.format(n=1, severity="major", decision="")))
         result = self.run_script("check", self.path)
