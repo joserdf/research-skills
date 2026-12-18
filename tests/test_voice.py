@@ -283,7 +283,8 @@ class VoiceTest(unittest.TestCase):
         result = subprocess.run(command + ["--layout"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 universal_newlines=True)
         layout = json.loads(result.stdout)["layout"]
-        self.assertEqual([(item["text"], item["size"]) for item in layout["lines"]], [("Hi", 6.0)])
+        self.assertEqual([(item["text"], item["size"], item["colour"]) for item in layout["lines"]],
+                         [("Hi", 6.0, "#000000")])
         self.assertAlmostEqual(layout["lines"][0]["bbox_mm"][0], 3.53, places=1)
         self.assertEqual(layout["images"], [])
 

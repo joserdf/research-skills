@@ -4,6 +4,8 @@
     python3 <skill folder>/scripts/voice.py find LANG|figures [--project DIR]
     python3 <skill folder>/scripts/voice.py check FILE
     python3 <skill folder>/scripts/voice.py figures OUT [--profile FILE | --slides | --poster] [--project DIR]
+    python3 <skill folder>/scripts/voice.py extract FILE... [--target documents|slides|poster] [--against PROFILE]
+    python3 <skill folder>/scripts/voice.py measure FILE... [--language en|pt]
 
 A profile is a Markdown file: one per language for prose (`en`, `pt`), for
 slides (`slides-en`, `slides-pt`) and for posters (`poster-en`, `poster-pt`),
@@ -29,6 +31,13 @@ FILE; for a poster profile also OUT/beamercolorthemeprofile.sty, the
 refuses a profile that `check` does not pass. [panels], [render], [raster],
 [page], [type] and [grid] write nothing: the critic judges against them.
 
+`extract` drafts the Settings block of a figure profile from the author's
+samples (PDF, PowerPoint, Beamer source), each value with the evidence for
+it, or with --against lists what in the samples is off a profile and exits 1
+when something is (style_extract.py). `measure` counts what a prose profile
+quotes: sentence lengths, punctuation, first person, hedges and frequent
+words (prose_stats.py).
+
 Standard library only, so it runs on Python 3.6.
 """
 
@@ -39,6 +48,7 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "profile.md")
 FIGURES_TEMPLATE = os.path.join(os.path.dirname(HERE), "assets", "figures.md")
@@ -642,7 +652,23 @@ def main():
     which.add_argument("--poster", action="store_true", help="use the figures-poster profile in use")
     applying.add_argument("--venue", help="the venue whose sizes the style sheet takes (default: the first)")
     applying.add_argument("--project", default=".", help="folder to look for .agents/ from")
+    extracting = commands.add_parser("extract", help="draft a figure profile's Settings from samples, or check them")
+    extracting.add_argument("files", nargs="+", help="PDF, SVG, EPS, PowerPoint or Beamer (.tex, .sty) samples")
+    extracting.add_argument("--target", choices=["documents", "slides", "poster"], default="documents",
+                            help="the profile to draft (default: documents)")
+    extracting.add_argument("--against", help="list what in the samples is off this figure profile instead")
+    measuring = commands.add_parser("measure", help="count sentence lengths, punctuation and words of prose samples")
+    measuring.add_argument("files", nargs="+", help=".txt, .md, .tex, .docx or .pdf samples")
+    measuring.add_argument("--language", choices=LANGUAGES, help="default: guessed from common words")
     options = parser.parse_args()
+    if options.command in ("extract", "measure"):
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        if options.command == "extract":
+            import style_extract
+            return style_extract.main(options)
+        import prose_stats
+        return prose_stats.main(options)
     if options.command == "find":
         found = find(options.language, options.project)
         if not found:

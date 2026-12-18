@@ -58,9 +58,15 @@ lacks.
    or written with an AI tool, and leave those out. Read every sample in full.
    Samples are private: read them locally, never send them to an outside
    service, and quote only short passages in the profile.
-3. **Draft from the samples.** Note what the samples show for each section of
-   `assets/profile.md`, each point with the sample and a short quote it comes
-   from. Note where the samples disagree with each other.
+3. **Draft from the samples.** Run `python3 scripts/voice.py measure
+   <sample>...` (`.txt`, `.md`, `.tex`, `.docx`, or `.pdf` with pdftotext):
+   it counts sentence lengths, sentences per paragraph, punctuation, first
+   person and hedges per 1000 words, and frequent words and sentence openers,
+   for each sample and for all of them. Then note what the samples show for
+   each section of `assets/profile.md`, each point with the sample and a
+   short quote or a measured number it comes from. Note where the samples
+   disagree with each other. The numbers describe; the interview settles what
+   they mean.
 4. **Interview.** Ask what the samples cannot settle, in rounds through the
    question tool, a few questions at a time, each with the answer the samples
    suggest as the recommendation:
@@ -148,8 +154,14 @@ profile below).
    prints the size in mm, the fonts and whether they are embedded, the text
    sizes, the line widths and the colours; look at the PNG for what numbers do
    not catch. For a raster sample, pass `--width-mm` with its printed width.
-   A screenshot gives a style, never data. Show the author the measured values
-   and ask whether they hold for all their figures.
+   A screenshot gives a style, never data. Then run `python3
+   scripts/voice.py extract <sample>... [--target slides|poster]` on the PDF,
+   SVG, PowerPoint (`.pptx`) and Beamer (`.tex`, `.sty`) samples together: it
+   prints a draft Settings block, each value after a `; from:` line with the
+   evidence for it (a PowerPoint theme's colour slots and fonts, Beamer's
+   `\definecolor` and `\setbeamercolor`, the measured sizes and colours), and
+   leaves `?` where the samples settle nothing. Show the author the measured
+   values and the draft, and ask whether they hold for all their figures.
 4. **Interview**, in rounds, each with the answer the samples suggest as the
    recommendation: venues (widths, fonts and line weights from each venue's
    author guidelines; venue rules win over taste); colour roles and
@@ -165,8 +177,13 @@ profile below).
 6. **Approve** section by section, as for a voice profile, then run
    `voice.py check` until it passes.
 7. **Try it.** Run `python3 scripts/voice.py figures <folder> --profile
-   <file>`, draw one of the samples again with the result, and show the
-   author both. Adjust the profile until they accept it.
+   <file>`, draw one of the samples again with the result, and run
+   `python3 scripts/voice.py extract <redrawn PDF> --against <file>`: it
+   lists each font, size, line width, colour or page that is off the profile
+   and exits 1 when anything is. What is off is a value the profile missed or
+   a script that does not apply it; fix that and draw again until it passes.
+   Then show the author both figures, and adjust the profile until they
+   accept it.
 
 The `report` and `paper` skills ask once per text whether to apply it. When
 they do, `voice.py figures <figures folder>` writes `profile.mplstyle`
@@ -190,3 +207,11 @@ does not fit the page, and low contrast. `voice.py figures <folder> --poster`
 also writes `beamercolorthemeprofile.sty`, the `[colour]` roles as the
 poster theme's colours; `[page]`, `[type]` and `[grid]` write nothing, and
 `figcritic.py poster` measures the built poster against them.
+
+## Credits
+
+`voice.py extract` follows two ideas of dembrandt
+(https://github.com/dembrandt/dembrandt), which extracts a website's design
+tokens: each value shown with the evidence behind it, and a check that fails
+when a new build drifts from a committed baseline. Only the ideas are
+followed; no code was copied.

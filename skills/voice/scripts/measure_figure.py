@@ -21,8 +21,8 @@ FILE is a PDF (or an SVG, EPS or XPS that PyMuPDF opens) or a raster image
   at the printed size;
 - "pages": for a vector figure, how many pages the file has;
 - "layout", with --layout and a vector figure: "lines", each text line with
-  its first 60 characters, its largest span size and its box in mm from the
-  top left ("bbox_mm": x0, y0, x1, y1), and "images", each placed raster
+  its first 60 characters, the size and colour of its largest span and its
+  box in mm from the top left ("bbox_mm": x0, y0, x1, y1), and "images", each placed raster
   image with its box and its size in pixels. figcritic.py poster measures a
   whole poster with it.
 
@@ -108,7 +108,8 @@ def layout(page):
             spans = [span for span in line["spans"] if span["text"].strip()]
             if spans:
                 text = "".join(span["text"] for span in line["spans"]).strip()
-                lines.append({"text": text[:60], "size": round(max(span["size"] for span in spans), 2),
+                largest = max(spans, key=lambda span: span["size"])
+                lines.append({"text": text[:60], "size": round(largest["size"], 2), "colour": hex_of(largest["color"]),
                               "bbox_mm": box(line["bbox"])})
     images = []
     for image in page.get_image_info():
