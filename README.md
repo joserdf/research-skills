@@ -262,6 +262,14 @@ The scripts have tests, for those who want to change them:
 
 The full suite needs git and Python 3.9 or later.
 
+It includes an [offline seeded-error benchmark](tests/seeded_errors/README.md):
+clean synthetic projects must pass, independently planted errors must fail
+with the intended diagnostic, and warning-only controls must still pass.
+It covers experiment, claim, paper, LaTeX-log, citation and vault-permission
+checks, without model calls, network access or TeX compilation. Run it alone:
+
+    python3 -I -B tests/seeded_errors/benchmark.py
+
 The skills' text has behaviour cases in `evals/`, run with the `skill-evals`
 skill against the agents themselves. They cost agent time, so they are not part
 of the suite. A run of every case with Claude:

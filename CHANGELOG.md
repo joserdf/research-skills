@@ -9,6 +9,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Offline seeded-error benchmark under `tests/seeded_errors/`: 56 isolated
+  real-CLI cases for experiment, claim, paper, LaTeX-log, citation and vault
+  permission checks. Clean fixtures and warning controls must pass; each
+  independently planted error must fail with its intended diagnostic and no
+  unrelated failures. Included in unittest discovery, with tests of the oracle;
+  no model calls, network or TeX compilation.
 - `skill-evals`: a stdlib-only `scripts/skill_lint.py` checks a skills folder
   for frontmatter, names and broken local file references; hard failures exit
   1, while long skills, weak triggers, unknown keys and orphan resources warn.
