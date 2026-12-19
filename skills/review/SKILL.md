@@ -90,7 +90,11 @@ inside the experiment folder:
 1. `python3 <harness>/vault.py run`. It runs every validator except the
    checklists, on a copy, keeps the whole output in the vault, and prints only
    `V<n>: passed` or `V<n>: failed`. Do not look for the output: it is revealed
-   at the phase reporting.
+   at the phase reporting. It also refuses missing vault or hidden-paper deny
+   rules in the project or worktree, and later opencode allows that override
+   them. Restore the rules it names before continuing. Show any prompt-bypass
+   warning to the user: whether denies hold in that mode is not verified, and
+   they decide whether to continue.
 2. For each checklist, `python3 <harness>/vault.py checklist V<n>` prints it.
    Go through it with the user, then
    `python3 <harness>/vault.py record V<n> --passed|--failed --note "<what they said>"`.

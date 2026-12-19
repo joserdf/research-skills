@@ -319,7 +319,11 @@ it only through `.agents/skills/harness/vault.py`. A fresh agent writes the
 validators while the plan is made (the `experiment` skill); the plan is
 executed in another session (the `execute` skill refuses the planning one);
 a third session runs them (the `review` skill), and their results are revealed
-in `VALIDATION.md` at the phase reporting.
+in `VALIDATION.md` at the phase reporting. `vault.py guard` and `run` refuse
+missing or overridden vault and hidden-paper deny rules in the project or
+worktree; restore them before continuing. A prompt-bypass warning is for the
+user to decide: deny behavior in that mode is not verified. This local settings
+check is not a sandbox and does not check global or agent-specific overrides.
 
 An experiment whose folder holds `AMBIGUITY.md` reproduces a paper (the
 `reproduce` skill). Until its phase is reporting, never open that paper, its

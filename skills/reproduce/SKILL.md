@@ -103,7 +103,14 @@ entry with an amendment.
 
 The deny rules stop the agent's file tools; the instruction covers the
 shell. `reproduction.py check` fails while the phase is `executing` and the
-paper is not hidden.
+paper is not hidden. `vault.py guard` and `vault.py run` also check the recorded
+hiding rules, even when the plan has no validators: missing denies or later
+opencode allows over the paper refuse the operation. `check_experiment.py`
+lists the same problems. Restore the rules with `reproduction.py hide <note
+name>` and sync the worktree; do not read the paper to diagnose them. These
+checks cover local configuration, not global or agent overrides or shell
+access. A Claude `bypassPermissions` setting warns only; show the warning and
+let the user decide, since denies in that mode have not been verified.
 
 ## At reporting
 

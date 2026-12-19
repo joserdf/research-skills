@@ -27,8 +27,13 @@ works, a recommended answer first, never an assumed answer.
    `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> execute <date>"`;
    if it warns that another session claimed it, tell the user and ask whether
    to go on. Then run `python3 ../../.agents/skills/harness/vault.py guard`.
-   Exit 2: this session wrote the validators; tell the user to execute in a new
-   session, and stop. Exit 3: the agent gives no session id; ask the user
+   Exit 2: stop and read the refusal. If this session wrote the validators,
+   tell the user to execute in a new session. If vault or hidden-paper deny
+   rules are missing or overridden, restore them with the command it names
+   and sync the worktree before trying again; never continue around the check.
+   A `bypassPermissions` warning does not fail the check: show it to the user
+   and let them decide whether to continue; denies in that mode are not verified.
+   Exit 3: the agent gives no session id; ask the user
    whether this is a new session, not the one that planned, and record the
    answer under History in `STATE.md`. Never read the vault. When the
    experiment folder holds `AMBIGUITY.md`, it reproduces a paper: follow

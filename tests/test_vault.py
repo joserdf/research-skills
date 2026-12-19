@@ -57,7 +57,7 @@ class VaultTest(unittest.TestCase):
                            GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         if options.get("session"):
             environment["RESEARCH_SESSION_ID"] = options["session"]
-        return subprocess.run([sys.executable, SCRIPT] + list(arguments), cwd=options.get("cwd", self.experiment),
+        return subprocess.run([sys.executable, options.get("script", SCRIPT)] + list(arguments), cwd=options.get("cwd", self.experiment),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=environment)
 
     def bundle(self, kind="script", run=RUN, checklist=None):
@@ -188,6 +188,200 @@ class VaultTest(unittest.TestCase):
         self.assertTrue(any("the kind magic" in problem for problem in problems))
         self.assertTrue(any("V2 should be V1" in problem for problem in problems))
         self.assertTrue(any(re.search("'None.' is not", problem) for problem in problems))
+
+    def check_experiment(self):
+        return self.run_script(script=os.path.join(TOOLS, "check_experiment.py"))
+
+    def test_missing_deny_rules_refuse_guard_and_run_and_are_listed_by_the_checker(self):
+        line = self.add("V1", self.bundle())
+        write(os.path.join(self.experiment, "PLAN.md"), plan(line))
+        for relative in (".claude/settings.json", "opencode.json"):
+            path = os.path.join(self.project, relative)
+            original = read(path)
+            write(path, "{}")
+            for command in ("guard", "run"):
+                result = self.run_script(command, session="executor")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(path + " lacks the deny rules", result.stderr)
+                self.assertIn("vault.py init", result.stderr)
+            checked = self.check_experiment()
+            self.assertIn(path + " lacks the deny rules", checked.stderr)
+            write(path, original)
+        self.assertFalse(os.path.exists(os.path.join(self.vault, NAME, "results")))
+
+    def test_configured_vault_is_checked_even_without_declared_validators(self):
+        os.remove(os.path.join(self.project, "opencode.json"))
+        result = self.run_script("guard")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("lacks the deny rules", result.stderr)
+
+    def test_malformed_permission_settings_refuse_without_a_traceback(self):
+        for relative, contents in ((".claude/settings.json", "["), (".claude/settings.json", "[]"),
+                                   (".claude/settings.json", '{"permissions": []}'),
+                                   (".claude/settings.json", '{"permissions": {"deny": "wrong"}}'),
+                                   ("opencode.json", '{"permissions": {}}'),
+                                   ("opencode.json", '{"permissions": [null]}'),
+                                   ("opencode.json", '{"permissions": [{"action": "read", "resource": 3}]}')):
+            path = os.path.join(self.project, relative)
+            original = read(path)
+            write(path, contents)
+            result = self.run_script("guard")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn(path, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            write(path, original)
+
+    def test_later_opencode_allows_include_narrow_paths_and_home_spellings(self):
+        path = os.path.join(self.project, "opencode.json")
+        original = json.loads(read(path))
+        for action in ("read", "edit", "external_directory", "*", "r*", "external_director?"):
+            for resource in ("*", "~/research-vaults/project/*", "$HOME/research-vaults/project/V1/run.py",
+                             os.path.join(self.vault, "V1", "run.py"), "~/research-vaults/projec?/V?/*.py"):
+                found = dict(original)
+                found["permissions"] = original["permissions"] + [
+                    {"action": action, "resource": resource, "effect": "allow"}]
+                write(path, json.dumps(found))
+                result = self.run_script("guard")
+                self.assertEqual(result.returncode, 2, (action, resource, result.stderr))
+                self.assertIn("last matching rule wins", result.stderr)
+        write(path, json.dumps(original))
+
+    def test_opencode_last_match_restores_the_deny_and_unrelated_allows_pass(self):
+        path = os.path.join(self.project, "opencode.json")
+        original = json.loads(read(path))
+        allow = {"action": "read", "resource": "~/research-vaults/project/V1/run.py", "effect": "allow"}
+        deny = dict(allow, effect="deny")
+        for extra in ([allow, deny],
+                      [{"action": "read", "resource": "~/research-vaults/other/*", "effect": "allow"}],
+                      [{"action": "shell", "resource": "*", "effect": "allow"}],
+                      [{"action": "read", "resource": "*", "effect": "ask"}]):
+            found = dict(original)
+            found["permissions"] = original["permissions"] + extra
+            write(path, json.dumps(found))
+            self.assertEqual(self.run_script("guard").returncode, 0, extra)
+        found["permissions"] = [allow] + original["permissions"]
+        write(path, json.dumps(found))
+        self.assertEqual(self.run_script("guard").returncode, 0)
+
+    def test_bypass_mode_is_a_warning_in_shared_or_local_settings(self):
+        for relative in (".claude/settings.json", ".claude/settings.local.json"):
+            path = os.path.join(self.project, relative)
+            original = read(path) if os.path.isfile(path) else "{}"
+            found = json.loads(original)
+            found.setdefault("permissions", {})["defaultMode"] = "bypassPermissions"
+            write(path, json.dumps(found))
+            for command in ("guard", "run"):
+                result = self.run_script(command)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("warning: " + path, result.stderr)
+                self.assertIn("whether the deny rules still hold", result.stderr)
+            self.assertIn("warning: " + path, self.check_experiment().stderr)
+            write(path, original)
+
+    def test_worktree_and_project_rules_are_both_checked(self):
+        self.run_git("add", ".")
+        self.run_git("commit", "-qm", "start")
+        tree = os.path.join(self.project, ".worktrees", NAME)
+        self.run_git("worktree", "add", "-q", tree)
+        self.experiment = os.path.join(tree, "experiments", NAME)
+        self.assertEqual(self.run_script("guard").returncode, 0)
+        for root in (self.project, tree):
+            for relative in (".claude/settings.json", "opencode.json"):
+                path = os.path.join(root, relative)
+                original = read(path)
+                write(path, "{}")
+                result = self.run_script("guard")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(path + " lacks the deny rules", result.stderr)
+                self.assertIn("sync_worktree.py", result.stderr)
+                self.assertIn(path + " lacks the deny rules", self.check_experiment().stderr)
+                write(path, original)
+
+    def run_git(self, *arguments):
+        subprocess.run(["git", "-C", self.project, "-c", "user.name=t", "-c", "user.email=t@t", "-c",
+                        "commit.gpgsign=false"] + list(arguments), check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def test_hidden_paper_rules_are_checked_without_validators(self):
+        paper = "2024-silva-gnn"
+        write(os.path.join(self.project, "literature", "notes", paper + ".md"), "# Note\n")
+        hidden = self.run_script("hide", paper, script=os.path.join(TOOLS, "reproduction.py"))
+        self.assertEqual(hidden.returncode, 0, hidden.stderr)
+        self.assertEqual(self.run_script("guard").returncode, 0)
+        for relative in (".claude/settings.json", "opencode.json"):
+            path = os.path.join(self.project, relative)
+            original = read(path)
+            found = json.loads(original)
+            rules = found["permissions"]["deny"] if relative.startswith(".claude") else found["permissions"]
+            rules[:] = [item for item in rules if paper not in str(item)]
+            write(path, json.dumps(found))
+            result = self.run_script("guard")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("reproduction.py hide " + paper, result.stderr)
+            self.assertIn("reproduction.py hide " + paper, self.check_experiment().stderr)
+            write(path, original)
+        path = os.path.join(self.project, "opencode.json")
+        found = json.loads(read(path))
+        found["permissions"].append({"action": "read", "resource": os.path.join(
+            self.project, "literature", "sources", paper + ".pdf"), "effect": "allow"})
+        write(path, json.dumps(found))
+        self.assertIn("last matching rule wins", self.run_script("guard").stderr)
+
+    def test_a_worktree_created_before_hiding_needs_its_own_paper_denies(self):
+        paper = "2024-silva-gnn"
+        write(os.path.join(self.project, "literature", "notes", paper + ".md"), "# Note\n")
+        self.run_git("add", ".")
+        self.run_git("commit", "-qm", "start")
+        tree = os.path.join(self.project, ".worktrees", NAME)
+        self.run_git("worktree", "add", "-q", tree)
+        hidden = self.run_script("hide", paper, script=os.path.join(TOOLS, "reproduction.py"))
+        self.assertEqual(hidden.returncode, 0, hidden.stderr)
+        self.experiment = os.path.join(tree, "experiments", NAME)
+        refused = self.run_script("guard")
+        self.assertEqual(refused.returncode, 2, refused.stderr)
+        self.assertIn(os.path.join(tree, "opencode.json") + " lacks", refused.stderr)
+        hidden = self.run_script("hide", paper, script=os.path.join(TOOLS, "reproduction.py"))
+        self.assertEqual(hidden.returncode, 0, hidden.stderr)
+        self.assertEqual(self.run_script("guard").returncode, 0)
+        local = os.path.join(tree, ".claude", "settings.local.json")
+        write(local, '{"permissions": {"defaultMode": "bypassPermissions"}}')
+        self.assertIn("warning: " + local, self.check_experiment().stderr)
+
+    def test_worktree_cannot_point_to_a_different_unchecked_vault(self):
+        self.run_git("add", ".")
+        self.run_git("commit", "-qm", "start")
+        tree = os.path.join(self.project, ".worktrees", NAME)
+        self.run_git("worktree", "add", "-q", tree)
+        path = os.path.join(tree, ".agents", "research.json")
+        write(path, json.dumps({"vault": "~/different-vault"}))
+        self.experiment = os.path.join(tree, "experiments", NAME)
+        refused = self.run_script("guard")
+        self.assertEqual(refused.returncode, 2, refused.stderr)
+        self.assertIn("configure different vaults", refused.stderr)
+        self.assertIn("configure different vaults", self.check_experiment().stderr)
+
+    def test_wildcards_are_whole_value_and_brackets_are_literal(self):
+        sys.path.insert(0, TOOLS)
+        try:
+            import vault
+        finally:
+            sys.path.pop(0)
+        rule = {"action": "read", "resource": "/vault/*", "effect": "deny"}
+        examples = [("/vault/a/b.py", True), ("/va?lt/*.py", True), ("/other/*", False),
+                    ("/vault/[a].py", True), ("/vault", False), ("/vault/", True)]
+        for resource, expected in examples:
+            allow = dict(rule, resource=resource, effect="allow")
+            self.assertEqual(bool(vault.overriding([rule, allow], 0, rule)), expected, resource)
+        literal = dict(rule, resource="/vault/[a].py")
+        allow = dict(rule, resource="/vault/a.py", effect="allow")
+        self.assertIsNone(vault.overriding([literal, allow], 0, literal))
+        broad = dict(rule, effect="allow")
+        narrow = dict(rule, resource="/vault/a", effect="deny")
+        self.assertEqual(vault.overriding([rule, broad, narrow], 0, rule), broad)
+        unrelated = dict(broad, resource="/elsewhere/*")
+        self.assertEqual(vault.overriding([rule, broad, unrelated], 0, rule), broad)
+        restored = dict(rule, resource="/va?lt/*", effect="deny")
+        self.assertIsNone(vault.overriding([rule, broad, restored], 0, rule))
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         ast.parse(read(SCRIPT), feature_version=(3, 6))

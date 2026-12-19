@@ -1,6 +1,6 @@
 ---
 name: skill-evals
-description: Test what agents do with a skill's text - run behaviour cases in Claude Code, opencode or codex, headless, several times each, grade the transcripts with assertions and a blind model, and compare pass rates between versions of the skills. Use when the user wants to test, evaluate or benchmark a skill, check that a rewording did not change behaviour, or write eval cases for their own skills.
+description: Test what agents do with a skill's text - run behaviour cases in Claude Code, opencode or codex, headless, several times each, grade the transcripts with assertions and a blind model, and compare pass rates between versions of the skills; lint a skills folder for broken frontmatter, names and file references. Use when the user wants to test, evaluate, benchmark or lint a skill, check that a rewording did not change behaviour, or write eval cases for their own skills.
 ---
 
 # Skill evals
@@ -22,6 +22,9 @@ Every question to the user goes through the user-question tool
 
 ## Steps
 
+0. **Lint the skills.** `python3 scripts/skill_lint.py <skills folder>`
+   checks what needs no agent (see Lint below). Fix every `FAIL` before a
+   run: a broken reference makes a run fail for a reason no case is about.
 1. **Find the cases.** A case folder holds `cases/<id>.yaml` and the fixtures
    they use (see `references/cases.md`). The research-skills repository keeps
    its own at `evals/`; the user's cases for their own skills live wherever
@@ -98,6 +101,28 @@ answers; at the cap, the run stops.
 - **Results never go into a repository** that holds the cases or the skills;
   `run` refuses such an `--out`. Do not commit them: they hold transcripts.
 
+## Lint
+
+`scripts/skill_lint.py` reads every subfolder with a `SKILL.md` and exits 1
+on a failure:
+
+- no frontmatter block; a `name` that is missing, not kebab-case, longer than
+  64 characters or not the folder's name; a `description` that is missing,
+  longer than 1024 characters or holds `<` or `>`;
+- a path that the skill's Markdown names and that does not exist. A path in
+  backticks or a link counts when it starts with `references/`, `scripts/`,
+  `assets/` or another folder the skill has, or names a skill
+  (`.agents/skills/harness/vault.py`). It resolves in the skill's own folder,
+  or in the skill named last in its sentence ("the `report` skill's
+  `references/writing.md`"); a `../` path may be relative to the file or to
+  the skill's folder. Placeholders (`<name>`, `*`, `{}`) are not checked.
+
+It warns, without failing, on a `SKILL.md` over 500 lines, a description that
+does not say when to use the skill, an unknown frontmatter key, and a file
+that nothing in the skills folder names (by its name, its folder, a pattern
+such as `paper-<lang>.tex`, or a Python import). `vendor/` folders are
+skipped. The research-skills test suite runs it on its own `skills/`.
+
 ## What a check can see
 
 The agents' headless transcripts differ. Claude shows tool batches, what its
@@ -114,3 +139,9 @@ evaluation design of task-observer by rebelytics
 (<https://github.com/rebelytics/one-skill-to-rule-them-all>, `evals/README.md`,
 CC BY 4.0). Only the design is used; the text and code here are new, and
 extend it to opencode and codex.
+
+The lint rules for names and descriptions follow `quick_validate.py` of
+Anthropic's skill-creator (<https://github.com/anthropics/skills>,
+Apache-2.0), and the broken-reference and orphan checks follow
+claude-skills-linter (<https://github.com/shinytoyrobots/claude-skills-linter>,
+MIT). Only the rules are used; the code is new.

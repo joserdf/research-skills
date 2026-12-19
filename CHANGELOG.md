@@ -7,6 +7,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `skill-evals`: a stdlib-only `scripts/skill_lint.py` checks a skills folder
+  for frontmatter, names and broken local file references; hard failures exit
+  1, while long skills, weak triggers, unknown keys and orphan resources warn.
+  Vendored trees are skipped. The test suite lints this repository's skills.
+- `vault.py guard` and `run` refuse missing vault or hidden-paper deny rules
+  in project and worktree settings, including later effective opencode allows
+  over protected paths. `check_experiment.py` lists the same problems.
+  Claude `defaultMode: bypassPermissions` in shared or local settings warns
+  only; whether denies hold in that mode has not been verified. The check is
+  local configuration validation, not a sandbox or a runtime permission proof.
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed

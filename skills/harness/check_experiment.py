@@ -29,7 +29,10 @@ phases reporting and closed need every wave accepted.
 It also warns, without failing, about a figure CSV that holds a seeded random
 sequence, and about a Blockers entry of STATE.md whose `Attempts:` line counts
 STALL_ASK or more attempts while Pending decisions is empty: the user is asked
-before another attempt.
+before another attempt. For a non-abandoned experiment it also lists missing
+vault or hidden-paper deny rules in the project and worktree settings, and
+later opencode allows that override them (vault.py). Claude's defaultMode
+bypassPermissions is a warning only, not a verified permission boundary.
 """
 
 import argparse
@@ -360,6 +363,11 @@ def find_problems(plan_only):
             problems += validator_problems(plan, found.group(1) if found else None)
         if status != "abandoned":
             problems += waves.problems(state, found.group(1) if found else None, complete_review)
+    if status != "abandoned":
+        try:
+            problems += vault.permission_problems(os.path.realpath(os.getcwd()))[0]
+        except vault.Refusal as refusal:
+            problems.append(str(refusal))
     return problems + folder_problems() + run_problems()
 
 
@@ -424,7 +432,11 @@ def main():
         return 2
     problems = find_problems(options.plan)
     if not options.plan:
-        for warning in figure_rng_warnings() + stall_warnings(read("STATE.md")):
+        try:
+            permission_warnings = vault.permission_problems(os.path.realpath(os.getcwd()))[1]
+        except vault.Refusal:
+            permission_warnings = []  # find_problems already lists the settings error
+        for warning in figure_rng_warnings() + stall_warnings(read("STATE.md")) + permission_warnings:
             print("check_experiment: warning: " + warning, file=sys.stderr)
     if not problems:
         return 0
