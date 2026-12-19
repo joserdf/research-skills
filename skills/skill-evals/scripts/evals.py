@@ -437,7 +437,7 @@ def _event(turn, round_, batch, agent, kind, name="", data=None, status="ok"):
         loads = found.group(1)
     return {"turn": turn, "round": round_, "batch": batch, "agent": agent, "kind": kind,
             "tool": TOOLS.get(name.lower(), "other") if kind == "tool" else "",
-            "name": name, "input": text if kind == "tool" else "", "text": text if kind == "text" else "",
+            "name": name, "input": text if kind == "tool" else "", "text": text if kind in ("text", "error") else "",
             "output": "", "status": status, "loads": loads}
 
 
@@ -793,6 +793,20 @@ def _session_of(agent, lines):
     return None
 
 
+def _turn_failure(agent, lines):
+    """Why the agent says this turn failed (codex: turn.failed, e.g. a usage limit), or None.
+
+    Codex also prints plain error events while it retries a dropped stream; only turn.failed ends the turn."""
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if agent == "codex" and item.get("type") == "turn.failed":
+            return (item.get("error") or {}).get("message") or "the turn failed"
+    return None
+
+
 def _run_turns(agent, workspace, env, prompts, case, rounds, max_turns, options, deadline, raw, stderr, meta):
     """Run the prompts one turn at a time; answer questions as further rounds of the same turn."""
     if agent == "opencode" and not options.model:
@@ -818,8 +832,11 @@ def _run_turns(agent, workspace, env, prompts, case, rounds, max_turns, options,
             raw.extend(lines)
             stderr.append(done.stderr)
             session = session or _session_of(agent, lines)
-            if done.returncode != 0 and not lines:
+            failure = _turn_failure(agent, lines)
+            if failure or (done.returncode != 0 and not lines):
                 meta["exit"] = done.returncode
+                if failure:
+                    stderr.append("{} reported: {}".format(agent, failure))
                 return "error"
             asked = pending_question(agent, normalize(agent, raw), turn, round_)
             if not asked or session is None:
@@ -1040,9 +1057,9 @@ def grade(out, cases=None):
         statuses = [r["status"] for r in results]
         overall = "fail" if "fail" in statuses else "pending" if "pending" in statuses else \
             "n/a" if all(s == "n/a" for s in statuses) else "pass"
-        if meta.get("status") not in ("ok", None) and overall == "pass":
+        if meta.get("status") not in ("ok", None) and overall != "n/a":
             overall = "fail"
-            results.append({"check": "run", "status": "fail", "why": "the run ended with " + meta["status"]})
+            results.insert(0, {"check": "run", "status": "fail", "why": "the run ended with " + meta["status"]})
         write(os.path.join(run, "grades.json"), json.dumps({"overall": overall, "checks": results}, indent=2) + "\n")
     random.shuffle(queue)
     write(os.path.join(out, "grader-queue.jsonl"), "".join(json.dumps(item) + "\n" for item in queue))

@@ -323,6 +323,23 @@ class RunTest(unittest.TestCase):
         grades = json.loads(read(os.path.join(self.out, "pick-colour", "codex", "run-1", "grades.json")))
         self.assertEqual([c["status"] for c in grades["checks"]], ["pass", "pass", "pass"])
 
+    def test_a_codex_turn_failure_is_a_run_error_that_keeps_its_message(self):
+        write(os.path.join(self.bin, "codex"), FAKE_CODEX.replace('if "resume" not in args:', (
+            'emit({"type": "error", "message": "Reconnecting... 1/5"})\n'
+            'emit({"type": "turn.failed", "error": {"message": "You have hit your usage limit."}})\n'
+            'sys.exit(1)\n'
+            'if "resume" not in args:')), stat.S_IRWXU)
+        self.run_with("codex")
+        run = os.path.join(self.out, "pick-colour", "codex", "run-1")
+        self.assertEqual(json.loads(read(os.path.join(run, "meta.json")))["status"], "error")
+        self.assertIn("codex reported: You have hit your usage limit.", read(os.path.join(run, "stderr.txt")))
+        events = [json.loads(line) for line in read(os.path.join(run, "events.jsonl")).splitlines()]
+        self.assertEqual([e["text"] for e in events if e["kind"] == "error"],
+                         ["Reconnecting... 1/5", "You have hit your usage limit."])
+        grades = json.loads(read(os.path.join(run, "grades.json")))
+        self.assertEqual(grades["overall"], "fail")
+        self.assertEqual(grades["checks"][0], {"check": "run", "status": "fail", "why": "the run ended with error"})
+
     def test_claude_goes_through_the_sdk_driver_with_the_case_spec(self):
         done = self.run_with("claude")
         self.assertEqual(done.returncode, 0, done.stderr)

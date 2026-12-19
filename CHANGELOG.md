@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Fixed
+
+- `skill-evals`: a codex turn that ends with `turn.failed` (a usage limit, for
+  example) is now a run `error` with the agent's message in `stderr.txt`,
+  not a run graded as if the skill had failed. Error events keep their text
+  in `events.jsonl`, and every run that did not end `ok` gets a failing `run`
+  check first in its grades. Codex's plain `error` events, printed while it
+  retries a dropped stream, do not end the run.
+
 ## [0.3.0] - 2026-12-19
 
 Fork of mpds/research-skills, maintained at joserdf/research-skills.
