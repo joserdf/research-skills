@@ -174,7 +174,7 @@ The last four folders appear when they are first used.
 Install the skills where your agent looks for personal skills, for Claude Code
 `~/.claude/skills/`:
 
-    git clone --depth 1 --branch v0.3.0 https://github.com/joserdf/research-skills /tmp/research-skills
+    git clone --depth 1 --branch v0.3.1 https://github.com/joserdf/research-skills /tmp/research-skills
     mkdir -p ~/.claude/skills
     cp -R /tmp/research-skills/skills/* ~/.claude/skills/
 
@@ -189,7 +189,7 @@ Alternatively, open a terminal in the folder of your project. The folder may
 be empty, or it may already hold work. These four lines copy the skills into
 it:
 
-    git clone --depth 1 --branch v0.3.0 https://github.com/joserdf/research-skills /tmp/research-skills
+    git clone --depth 1 --branch v0.3.1 https://github.com/joserdf/research-skills /tmp/research-skills
     mkdir -p .agents/skills .claude
     cp -R /tmp/research-skills/skills/* .agents/skills/
     ln -s ../.agents/skills .claude/skills
@@ -212,12 +212,12 @@ before.
 
 ### Updating a project
 
-To update, replace `v0.3.0` in the following commands with the release tag
+To update, replace `v0.3.1` in the following commands with the release tag
 you want and copy the skills again, to `~/.claude/skills/` for an install for
 your user, or to `.agents/skills/` as below for a project copy.
 
-    git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
-    git -C /tmp/research-skills checkout --detach v0.3.0
+    git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.1
+    git -C /tmp/research-skills checkout --detach v0.3.1
     rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/skill-evals .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
