@@ -9,7 +9,8 @@ The experiment is named <today's date>-<slug>. The script makes a branch with
 that name from the commit the project folder is on, checks it out as a worktree
 in .worktrees/<name>/, copies experiment-template/, which is beside this
 script, there as experiments/<name>/ and commits it. It prints the path of the
-worktree.
+worktree. Missing capture lists are initialized in the main checkout without
+overwriting or committing them; the caller commits these shared files there.
 """
 
 import argparse
@@ -19,6 +20,11 @@ import re
 import shutil
 import subprocess
 import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import capture  # noqa: E402
 
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*$")
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "experiment-template")
@@ -62,6 +68,7 @@ def new_experiment(slug):
     if git(project, "cat-file", "-e", "HEAD:" + experiment)[0]:
         raise Refusal("The experiment {} already exists.".format(name))
 
+    capture.initialize(project)  # shared files stay in main; caller commits them there
     made, message = git(project, "worktree", "add", "--quiet", "-b", name, worktree, "HEAD")
     if not made:
         raise Refusal("git could not make the branch and the worktree:\n" + message)
@@ -80,7 +87,7 @@ def main():
     options = parser.parse_args()
     try:
         return new_experiment(options.slug)
-    except Refusal as refusal:
+    except (Refusal, OSError) as refusal:
         print("new_experiment: {}".format(refusal), file=sys.stderr)
         return 2
 

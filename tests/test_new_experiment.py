@@ -38,6 +38,11 @@ class NewExperimentTest(unittest.TestCase):
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         os.makedirs(self.project)
         write(os.path.join(self.project, ".gitignore"), ".worktrees/\nexperiments/*/runs/*/outputs/\n")
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")
@@ -67,7 +72,7 @@ class NewExperimentTest(unittest.TestCase):
         self.git("commit", "-q", "-m", message)
 
     def new_experiment(self, slug="toy", folder=None):
-        return self.run_in(folder or self.project, [sys.executable, SCRIPT, slug])
+        return self.run_in(folder or self.project, [sys.executable, "-I", "-B", SCRIPT, slug])
 
     def assert_refused(self, result, message):
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -87,6 +92,19 @@ class NewExperimentTest(unittest.TestCase):
         self.assertEqual(self.git("status", "--porcelain", folder=self.worktree), "")
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertEqual(self.git("rev-parse", "HEAD"), start)
+
+    def test_missing_capture_lists_are_initialized_only_in_main_without_a_main_commit(self):
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            os.unlink(os.path.join(self.project, ".agents", filename))
+        self.commit("Simulate an older project")
+        start = self.git("rev-parse", "HEAD")
+        result = self.new_experiment()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            self.assertTrue(os.path.isfile(os.path.join(self.project, ".agents", filename)))
+            self.assertFalse(os.path.exists(os.path.join(self.worktree, ".agents", filename)))
+        self.assertEqual(self.git("rev-parse", "HEAD"), start)
+        self.assertIn("?? .agents/", self.git("status", "--porcelain"))
 
     def test_from_inside_a_worktree_it_still_starts_from_the_project_folder(self):
         self.new_experiment()

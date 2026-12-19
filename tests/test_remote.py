@@ -64,6 +64,11 @@ class RemoteTest(unittest.TestCase):
         self.machine = os.path.join(top, "machine", "my_project")
         write(os.path.join(self.project, ".gitignore"), IGNORED)
         shutil.copytree(TOOLS, os.path.join(self.project, PLACE), ignore=shutil.ignore_patterns("__pycache__"))
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")

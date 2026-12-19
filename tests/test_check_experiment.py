@@ -52,6 +52,9 @@ class CheckExperimentTest(unittest.TestCase):
         write(self.plan, filled("PLAN.md"))
         write(self.readme, filled("README.md"))
         write(self.state, filled("STATE.md"))
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                write(os.path.join(root, ".agents", filename), handle.read())
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -253,6 +256,31 @@ class CheckExperimentTest(unittest.TestCase):
         write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         self.assert_passes()
         self.assert_problem("PLAN.md: the section 'Question' is empty.", "--plan")
+
+    def test_closed_finished_and_abandoned_require_capture_files_and_resolved_own_items(self):
+        root = os.path.dirname(os.path.dirname(self.experiment))
+        parked = os.path.join(root, ".agents", "parked-ideas.md")
+        candidate = os.path.join(root, ".agents", "candidate-lessons.md")
+        for status in ("finished", "abandoned"):
+            with self.subTest(status=status):
+                write(self.readme, filled("README.md").replace("`planned`", "`{}`".format(status)))
+                write(self.state, filled("STATE.md").replace("`planning`", "`closed`"))
+                self.write_review()
+                write(os.path.join(self.experiment, "RETRO.md"), RETRO)
+                for path, title in ((parked, "Parked ideas"), (candidate, "Candidate lessons")):
+                    write(path, "# " + title + "\n")
+                    os.unlink(path)
+                    self.assert_problem(os.path.basename(path) + " is missing")
+                    write(path, "# " + title + "\n")
+                text = ("# Parked ideas\n\n## I1: Add a format\n**Date:** 2026-12-19\n"
+                        "**From:** 2026-01-01-toy\n**Origin:** Pilot notes\n**Evidence:** NOTES.md, pilot\n"
+                        "**Idea:** Add a new input format.\n**Status:** open\n")
+                write(parked, text)
+                self.assert_problem("I1 is open from 2026-01-01-toy")
+                write(parked, text.replace("**From:** 2026-01-01-toy", "**From:** project"))
+                self.assert_passes()
+                write(parked, text.replace("**Status:** open", "**Status:** dropped\n**Reason:** Out of scope for this project."))
+                self.assert_passes()
 
     def test_it_refuses_outside_an_experiment_folder(self):
         result = self.check(cwd=os.path.dirname(self.experiment))

@@ -76,6 +76,27 @@ paper.
 Only the user approves an ADR or a plan. If they cannot answer, stop: the
 status stays `planned`, and `STATE.md` says what waits for them.
 
+## Scope and discoveries
+
+Whenever a side idea appears, distinguish **does this clarify the current
+plan, or add a new capability?** For added scope, ask the user **“park or
+amend?” every time** through the question tool; never silently park it or
+start the extra work. If parked, append an open I<n> entry to the project's
+shared `.agents/parked-ideas.md`, with From, Origin and Evidence. If amending,
+record the dated plan/ADR change and obtain user approval before doing it.
+A clarification stays within the agreed question; do not disguise new work
+as a clarification.
+
+Capture a tentative reusable lesson as an open C<n> in the shared
+`.agents/candidate-lessons.md`, with origin/evidence and when it applies.
+It is a proposal, not an active lesson; only the user can approve promotion
+to `LESSONS.md`. Use `From: project` outside an experiment, otherwise the full
+experiment name. Read the `retro` skill's [capture format](../retro/references/capture.md).
+Write and commit both lists in the main checkout through `shared.py`, never
+in the worktree. Route this experiment's entries with `retro` before closing.
+No new STATE headings are needed. Creating an experiment initializes missing
+lists in main without committing: commit those shared files there first.
+
 ## Asking the user
 
 - In Claude Code, put every question to the user with `AskUserQuestion`,

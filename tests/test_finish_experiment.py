@@ -53,6 +53,11 @@ class FinishExperimentTest(unittest.TestCase):
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         write(os.path.join(self.project, ".gitignore"), IGNORED)
         write(os.path.join(self.project, "shared.txt"), "one\n")
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")
@@ -158,6 +163,17 @@ class FinishExperimentTest(unittest.TestCase):
         self.set_status("abandoned")
         self.assert_finished(self.finish(), "Abandon experiment " + self.name)
         self.assertTrue(os.path.isfile(os.path.join(self.project, "experiments", self.name, "PLAN.md")))
+
+    def test_finish_refuses_open_candidate_even_if_worktree_copy_is_empty(self):
+        path = os.path.join(self.project, ".agents", "candidate-lessons.md")
+        write(path, ("# Candidate lessons\n\n## C1: Pin inputs\n**Date:** 2026-12-19\n"
+                     "**From:** {}\n**Origin:** Pilot review\n**Evidence:** NOTES.md, changed input\n"
+                     "**Lesson:** Pin inputs.\n**Applies when:** Inputs can change.\n**Status:** open\n").format(self.name))
+        self.commit("Capture candidate in main")
+        for status in ("finished", "abandoned"):
+            self.set_status(status)
+            self.assert_refused(self.finish(), "C1 is open from " + self.name)
+        self.assertTrue(os.path.isdir(self.worktree))
 
     def test_the_claim_on_the_worktree_is_dropped(self):
         claimed = self.run_in(self.worktree, [sys.executable, os.path.join(TOOLS, "claim.py"), self.name, "--by", "one"])

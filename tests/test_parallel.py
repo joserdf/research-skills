@@ -36,6 +36,11 @@ class ParallelTest(unittest.TestCase):
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         write(os.path.join(self.project, ".gitignore"), IGNORED)
         write(os.path.join(self.project, "literature", "notes", ".keep"), "")
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")
@@ -102,6 +107,28 @@ class ParallelTest(unittest.TestCase):
         result = self.tool("shared.py", "commit", "-m", "x", "literature/notes/.keep")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("nothing to commit", result.stdout)
+
+    def test_capture_lists_are_read_and_committed_in_main_from_a_real_worktree(self):
+        for filename, command, title, letter in (
+                ("parked-ideas.md", "parked", "Parked ideas", "I"),
+                ("candidate-lessons.md", "candidates", "Candidate lessons", "C")):
+            path = ".agents/" + filename
+            located = self.tool("shared.py", "where", path, folder=self.worktree)
+            self.assertEqual(located.stdout.strip(), os.path.join(self.project, path))
+            text = ("# {}\n\n## {}1: Pin inputs\n**Date:** 2026-12-19\n**From:** {}\n"
+                    "**Origin:** Pilot run\n**Evidence:** NOTES.md, input changed during pilot\n"
+                    "**Status:** open\n").format(title, letter, self.name)
+            text += "**Idea:** Pin inputs in a future experiment.\n" if command == "parked" else (
+                "**Lesson:** Pin inputs.\n**Applies when:** An input can change.\n")
+            write(os.path.join(self.project, path), text)
+            # The stale branch copy deliberately remains empty: listing must use main.
+            listed = self.tool("retro.py", command, folder=self.worktree)
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            self.assertIn(letter + "1 [open]", listed.stdout)
+            self.assertNotIn("Pin inputs", read(os.path.join(self.worktree, path)))
+            committed = self.tool("shared.py", "commit", "-m", "Capture " + command, path, folder=self.worktree)
+            self.assertEqual(committed.returncode, 0, committed.stderr)
+            self.assertEqual(self.git("show", "--name-only", "--format=", "HEAD"), path)
 
     # claim.py
 

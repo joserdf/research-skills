@@ -80,6 +80,30 @@ project, the agent keeps four habits:
   cites only those, and the same claim check holds every cited sentence to
   them.
 
+## Scope, parked ideas and tentative lessons
+
+When a side idea adds a capability rather than clarifying the current plan,
+the agent asks **“park or amend?” every time**. Amendments need your approval;
+parking keeps the idea without expanding the plan. The project-shared lists
+`.agents/parked-ideas.md` and `.agents/candidate-lessons.md` record the source
+experiment (or `project`), origin and evidence. Candidate lessons are only
+proposals until you approve promotion into `LESSONS.md`.
+
+At retro, route this experiment's parked ideas to a roadmap question,
+brainstorm, next experiment or approved amendment, or drop them with a reason;
+promote or drop its candidate lessons. Both lists are required to close,
+finished **or abandoned**. Valid open entries from other experiments or from
+`project` do not block unrelated closure. Malformed list structure fails closed.
+`retro.py parked` and `retro.py candidates` list open entries (`--all` for all);
+`retro.py check` checks them. See the [format and routing rules](skills/retro/references/capture.md).
+
+**Upgrade:** re-run `research-setup` with the updated harness, or run
+`python3 .agents/skills/harness/retro.py init` in the project. It initializes
+missing lists without overwriting existing files or committing anything.
+Commit both in the main checkout with `shared.py commit`, even for existing
+projects. Setup, new experiment and `retro.py new` initialize missing lists;
+there are **no new STATE.md headings**.
+
 ## The skills, and the rules for everyday work
 
 A skill is a set of written instructions that an agent follows for one kind of

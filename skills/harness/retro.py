@@ -12,6 +12,9 @@ a lesson is retired and a proposal is closed, each with a reason.
     python3 ../../.agents/skills/harness/retro.py new        (inside the experiment; prints the path and the next ids)
     python3 .agents/skills/harness/retro.py lessons [--all]  (the active lessons, one line each)
     python3 .agents/skills/harness/retro.py proposals [--all]
+    python3 .agents/skills/harness/retro.py init             (initialize missing capture lists; commit nothing)
+    python3 .agents/skills/harness/retro.py parked [--all]
+    python3 .agents/skills/harness/retro.py candidates [--all]
     python3 .agents/skills/harness/retro.py check            (inside an experiment, or in the project folder)
 
 check lists the problems and exits with 1 when there are any: the form of
@@ -19,7 +22,9 @@ RETRO.md, of LESSONS.md and of .agents/proposals.md (fields, ids L1, L2, ...
 and P1, P2, ... in order, statuses, an experiment that exists), and that the
 Lessons and Proposals of RETRO.md name exactly the entries whose From is this
 experiment. check_experiment.py requires a RETRO.md that passes once the phase
-is closed.
+is closed. Both .agents/parked-ideas.md and .agents/candidate-lessons.md are
+required, including upgrades; open entries from this experiment block closure.
+Their strict grammar and promotion/routing checks live in capture.py.
 """
 
 import argparse
@@ -33,6 +38,7 @@ sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harn
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import worktrees  # noqa: E402
+import capture  # noqa: E402
 
 TEMPLATES = os.path.join(HERE, "retro-template")
 RETRO = "RETRO.md"
@@ -72,7 +78,7 @@ def project_of(folder="."):
     try:
         return worktrees.project_folder(os.path.abspath(folder))
     except worktrees.Refusal:
-        return os.path.realpath(os.path.join(folder, "..", ".."))
+        return os.path.realpath(os.path.join(folder, "..", "..")) if in_experiment(folder) else os.path.realpath(folder)
 
 
 def in_experiment(folder="."):
@@ -123,7 +129,8 @@ def entry_problems(kind, project):
                                                     for start in statuses if start.endswith(" "))):
             problems.append("{}: the Status must be {}.".format(where, ", ".join(
                 "'{}<reason>'".format(start) if start.endswith(" ") else "'{}'".format(start) for start in statuses)))
-        if values.get("From") and not experiment_exists(project, values["From"]):
+        source = values.get("From")
+        if source and not (kind == "lesson" and source == "project") and not experiment_exists(project, source):
             problems.append("{}: From names {}, which is no experiment of the project.".format(where, values["From"]))
     return problems
 
@@ -137,11 +144,14 @@ def named_ids(section):
 
 def retro_problems(folder="."):
     """The problems of the RETRO.md of the experiment in a folder, with its entries in the shared files."""
+    project = project_of(folder)
+    experiment = os.path.basename(os.path.realpath(folder))
+    routed = capture.problems(project, experiment, entries("lesson", project) or [])
     path = os.path.join(folder, RETRO)
     if not os.path.isfile(path):
-        return ["RETRO.md is missing. Write the retro with the retro skill before the experiment is closed."]
+        return ["RETRO.md is missing. Write the retro with the retro skill before the experiment is closed."] + routed
     text = read(path)
-    problems = []
+    problems = routed
     title = text.split("\n", 1)[0]
     if not title.startswith("# Retro: ") or title[len("# Retro: "):].strip() in ("", "TITLE"):
         problems.append("RETRO.md: the first line must read '# Retro: <title>'.")
@@ -154,8 +164,6 @@ def retro_problems(folder="."):
     for heading in SECTIONS:
         if heading in content and not content[heading]:
             problems.append("RETRO.md: the section {} is empty.".format(heading))
-    project = project_of(folder)
-    experiment = os.path.basename(os.path.realpath(folder))
     for kind, heading in (("lesson", "Lessons"), ("proposal", "Proposals")):
         if not content.get(heading):
             continue
@@ -183,6 +191,7 @@ def new():
         raise Refusal("Run it from inside an experiment folder, experiments/<name>/.")
     if os.path.exists(RETRO):
         raise Refusal("RETRO.md exists already.")
+    capture.initialize(project_of())
     readme = read("README.md") if os.path.isfile("README.md") else ""
     title = readme.split("\n", 1)[0].split(":", 1)[-1].strip() if readme.startswith("# ") else ""
     text = read(os.path.join(TEMPLATES, RETRO)).replace("DATE", datetime.date.today().isoformat())
@@ -215,7 +224,7 @@ def listing(kind, everything):
 
 def check():
     project = project_of()
-    problems = retro_problems() if in_experiment() else []
+    problems = retro_problems() if in_experiment() else capture.problems(project, lessons=entries("lesson", project) or [])
     return problems + entry_problems("lesson", project) + entry_problems("proposal", project)
 
 
@@ -226,11 +235,25 @@ def main():
     for kind in KINDS:
         commands.add_parser(kind + "s", help="list the {} {}s".format(OPEN[kind], kind)).add_argument(
             "--all", action="store_true", help="list every {}, whatever its status".format(kind))
+    commands.add_parser("init", help="initialize missing capture lists in the main checkout; commit nothing")
+    for kind in ("parked", "candidates"):
+        commands.add_parser(kind, help="list open " + kind).add_argument("--all", action="store_true")
     commands.add_parser("check", help="list the problems of the retro and the shared files")
     arguments = parser.parse_args()
     if not arguments.command:
-        parser.error("choose a command: new, lessons, proposals or check")
+        parser.error("choose a command: new, init, lessons, proposals, parked, candidates or check")
     try:
+        if arguments.command == "init":
+            capture.initialize(project_of())
+            print("Capture lists initialized in {} (existing files preserved; commit shared changes there).".format(project_of()))
+            return 0
+        if arguments.command in ("parked", "candidates"):
+            try:
+                print(capture.listing(arguments.command, project_of(), arguments.all))
+            except ValueError as invalid:
+                print(str(invalid), file=sys.stderr)
+                return 1
+            return 0
         if arguments.command == "new":
             print(new())
             return 0

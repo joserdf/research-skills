@@ -71,7 +71,10 @@ from inside the experiment folder, checks the files of an experiment, its
 reviews, and that the phase fits the status.
 
 When the user agrees that an experiment is over, write its retro with the
-`retro` skill. Then set the status in its
+`retro` skill. Both `.agents/parked-ideas.md` and
+`.agents/candidate-lessons.md` must exist, and every entry sourced from this
+experiment must be routed/promoted or dropped with a reason. Valid open items
+from `project` or another experiment do not block it. Then set the status in its
 `README.md` to `finished` or `abandoned` and the phase in its `STATE.md` to
 `closed`, with a last History line, commit, and run
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
@@ -90,7 +93,8 @@ Several sessions may work at once, each in the worktree of its experiment.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
 - Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/`,
-  `brainstorms/`, `.agents/proposals.md`, `papers/`, `posters/` and
+  `brainstorms/`, `.agents/proposals.md`, `.agents/parked-ideas.md`,
+  `.agents/candidate-lessons.md`, `papers/`, `posters/` and
   `.gitmodules`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
@@ -264,6 +268,24 @@ writes both. Before you plan an experiment or brainstorm, read the active
 lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
 on the work. A lesson that no longer holds is retired with its reason, never
 deleted. Both files are shared (see Parallel work).
+
+## Scope and tentative lessons
+
+When a side idea appears, ask whether it clarifies the current plan or adds a
+new capability. For new scope, ask the user “park or amend?” every time; never
+silently park or execute it. A plan amendment requires user approval first.
+Keep parked ideas in `.agents/parked-ideas.md` and candidate lessons in
+`.agents/candidate-lessons.md`, in main through `shared.py`. Each entry records
+From (the full experiment name or `project`), Origin and Evidence. Candidates
+are not policy: promote to `LESSONS.md` only after user approval. Preserve
+entries; route or drop with a reason at retro. The templates in the harness's
+`retro-template/` document the fields. `retro.py parked` and `retro.py candidates`
+list open entries; `--all` includes resolved ones; `retro.py check` validates.
+Both lists are required before closing even in older projects. Setup and new
+experiment initialize missing lists without overwriting; `retro.py init` can
+upgrade an existing project. Commit initialized lists in main before continuing.
+There are no new STATE headings. Structure errors fail closed; valid unresolved
+entries block only their source experiment, finished or abandoned.
 
 ## Gates
 

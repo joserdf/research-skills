@@ -12,7 +12,7 @@ into .agents/skills/ of the project instead, call the copy that is there:
 
     python3 .agents/skills/harness/setup_project.py [--language en|pt]
 
-The project is the folder that holds .agents/. The script does six things:
+The project is the folder that holds .agents/. The script does the following:
 
 - It makes the project a git repository, if it is not one.
 - It writes the rules for agents into AGENTS.md, between two marker lines. It
@@ -28,11 +28,12 @@ The project is the folder that holds .agents/. The script does six things:
   (files, github or plane; files by default). A recorded roadmap backend is
   changed only by the roadmap skill, which moves the questions first, so a
   different --roadmap is refused.
+- It initializes the shared parked-ideas and candidate-lessons lists without overwriting them.
 - It adds the stop gate (stop_gate.py) as a Stop hook to the committed
   .claude/settings.json, keeping whatever else the file holds.
 
 Apart from that copy, it checks everything before it writes anything, prints
-one line for each of the six, and commits nothing. Call it again after a newer version of the
+a summary, and commits nothing. Call it again after a newer version of the
 skills, and the project is up to date.
 
 Where the project has a CLAUDE.md, Claude Code reads that file and not
@@ -49,9 +50,11 @@ import subprocess
 import sys
 
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
-import stop_gate  # noqa: E402
-
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import stop_gate  # noqa: E402
+import capture  # noqa: E402
+
 PLACE = os.path.join(".agents", "skills", "harness")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ASSETS = os.path.join(HERE, "setup")
@@ -244,6 +247,9 @@ def setup_project(language=None, roadmap=None):
     settings, said = with_language(recorded, language)
     settings, said_roadmap = with_roadmap(settings, roadmap)
     claude, gate = claude_settings()
+    problems = capture.initialization_problems(PROJECT)
+    if problems:
+        raise Refusal(" ".join(problems))
 
     if not repository:
         made, message = git("init", "--quiet")
@@ -262,6 +268,8 @@ def setup_project(language=None, roadmap=None):
         os.makedirs(os.path.join(PROJECT, ".claude"), exist_ok=True)
         write(os.path.join(PROJECT, CLAUDE_SETTINGS), json.dumps(claude, indent=2) + "\n")
 
+    capture.initialize(PROJECT)
+
     if before is None:
         done = "made"
     elif after == before:
@@ -277,6 +285,7 @@ def setup_project(language=None, roadmap=None):
     print("{}: {}".format(SETTINGS, said))
     print("{}: {}".format(SETTINGS, said_roadmap))
     print("{}: the stop gate {}".format(CLAUDE_SETTINGS, "was added" if gate else "is in place"))
+    print("capture lists: initialized in .agents/; existing entries preserved")
     if claude_file():
         print("CLAUDE.md: {}".format(claude_file()))
     return 0
@@ -296,7 +305,7 @@ def main():
             command += ["--roadmap", options.roadmap] if options.roadmap else []
             return subprocess.call(command)
         return setup_project(options.language, options.roadmap)
-    except Refusal as refusal:
+    except (Refusal, OSError) as refusal:
         print("setup_project: {}".format(refusal), file=sys.stderr)
         return 2
 

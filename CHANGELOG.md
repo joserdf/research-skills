@@ -9,6 +9,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Shared parked-ideas and candidate-lessons lists, with source experiment or
+  `project`, origin and evidence; strict parsing, open/all listings and scoped
+  closure checks in `retro.py`. Planning/execution ask “park or amend?” for each
+  side idea; only user-approved candidates become lessons. Retros route or drop
+  entries without deleting their provenance. No automatic promotions or tracker writes.
+- **Upgrade:** both `.agents/parked-ideas.md` and `.agents/candidate-lessons.md`
+  are required before closing finished or abandoned experiments, including old
+  projects. Re-run setup or use `retro.py init`, then commit the new shared
+  files in main. Valid open items only block their source experiment; malformed
+  structure fails closed. Empty titled lists pass; no new STATE headings.
+
 - Offline seeded-error benchmark under `tests/seeded_errors/`: 56 isolated
   real-CLI cases for experiment, claim, paper, LaTeX-log, citation and vault
   permission checks. Clean fixtures and warning controls must pass; each
