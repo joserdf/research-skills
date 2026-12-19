@@ -277,3 +277,27 @@ skill are adapted from humanizer and academic-humanizer, both under the MIT
 licence; see [its NOTICE](skills/revise/NOTICE). The `review` skill adapts
 ideas from ghost-writer (MIT) and the Elephant-Goldfish Model (Apache 2.0); see
 [its NOTICE](skills/review/NOTICE).
+
+Vendored copies, each with its licence and a NOTICE of the source commit and
+the changes made:
+
+- draw.io's diagram skill (Apache 2.0):
+  [NOTICE](skills/figures/vendor/drawio/NOTICE);
+- Anthropic's webapp-testing and theme-factory skills (Apache 2.0):
+  [NOTICE](skills/figures/vendor/webapp-testing/NOTICE),
+  [NOTICE](skills/figures/vendor/theme-factory/NOTICE);
+- K-Dense's scientific-visualization scripts (MIT):
+  [NOTICE](skills/figures/vendor/scientific-visualization/NOTICE);
+- the gemini beamerposter theme by Anish Athalye (MIT):
+  [NOTICE](skills/poster/vendor/gemini/NOTICE);
+- K-Dense's poster checklist and review checks (MIT), adapted and
+  re-implemented: [NOTICE](skills/poster/vendor/latex-posters/NOTICE).
+
+Other skills follow the design of published work without copying its text or
+code: ARIS (MIT) for gates, the watchdog and the queue; hyperresearch (MIT)
+for the claim check, untrusted-source fences, the Stop hook and the patch
+log; open_deep_research (MIT) for `investigate`; Zhu et al., PaperBanana
+(arXiv:2601.23265, CC BY 4.0) for figure plans and critic rounds; paper2code
+(MIT) for `reproduce`; dembrandt for `voice.py extract`; Noi1r's beamer skill
+(MIT) for rendering slides and posters to look at them; and task-observer by
+rebelytics (CC BY 4.0) for `skill-evals`.

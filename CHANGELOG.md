@@ -7,11 +7,175 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-14
+## [0.3.0] - 2026-12-18
 
 Fork of mpds/research-skills, maintained at joserdf/research-skills.
 
+Projects set up with 0.2.0: re-run `research-setup` after updating. It adds
+the Stop hook, the deny rules and the gitignore line
+`experiments/*/queues/state/`, and several checks now refuse what 0.2.0
+allowed: a plan without a Validators section, the phase executing without a
+complete plan review, the phase closed without `RETRO.md`, and a final
+report while its claim check has an open entry.
+
 ### Added
+
+Planning and running:
+
+- `experiment` settles runs, seeds, spread, power and units in the
+  interview; the answers go into Method and Measurements of `PLAN.md`.
+- External validators: `PLAN.md` has a required Validators section, one line
+  per validator (script, held-out, tests or checklist) with the sha256 of its
+  bundle, or `None: <why>`. `vault.py` keeps the bundles in a git repository
+  outside the project, denied to the agents' file tools in
+  `.claude/settings.json` and `opencode.json`. A fresh subagent writes each
+  validator while the plan is made; `execute` refuses the planning session;
+  a third session runs them and sees only pass or fail; the full output is
+  revealed in `VALIDATION.md` at the phase reporting.
+- Gates: a run is done only when its `run.json` says completed, and a wave is
+  accepted only by the user or a complete review of kind `wave-w<n>`
+  (`waves.py` checks the Waves form of `STATE.md`). Each `PLAN.md`
+  measurement declares its evaluation type (ground-truth, proxy,
+  self-supervised, simulation, human), which caps what reports, papers and
+  reviewers may claim from it. The agents block separates fact gates from
+  judgment gates. Adapted from ARIS (MIT).
+- A Claude Code Stop hook (`stop_gate.py`, in the committed
+  `.claude/settings.json`) reminds the agent once of an active experiment's
+  open waves when it ends a turn; `RESEARCH_STOP_GATE=off` turns it off.
+  Blockers count their attempts: after two the approach changes, after four
+  the user is asked. Ideas from hyperresearch (MIT) and ARIS (MIT).
+- `watchdog.py`, a daemon per machine, marks each running run DEAD, STALE,
+  IDLE or OK and writes alerts; it never kills or marks a run.
+  `record_run.py` records `pid` and `environment.gpus` in `run.json` for it.
+  Adapted from ARIS's watchdog (MIT).
+- `wave_queue.py` runs a large wave as a queue (`queues/<wave>.json`: jobs or
+  a grid, a parallel cap, GPU slots, out-of-memory retries), or as one Slurm
+  job array. Design after ARIS's experiment queue (MIT).
+- Parallel work in worktrees: shared files (literature, directions, lessons,
+  roadmap, papers, posters) are committed in the project folder
+  (`shared.py`), `status.py` shows one block per worktree, `claim.py` warns
+  when two sessions take the same experiment, `sync_worktree.py` merges main
+  into the experiment's branch.
+- `questionnaire` writes questions for someone outside the session that a
+  decision waits on; the decision stays pending in `STATE.md` until the
+  answers are copied in and settled as an ADR.
+- `retro`: `RETRO.md` is required to close an experiment; lessons
+  (`LESSONS.md`) and skill proposals (`.agents/proposals.md`) are numbered
+  shared entries, read first by `experiment` and `brainstorm`.
+- `reproduce` plans a paper's reproduction as an experiment: `AMBIGUITY.md`
+  lists every choice the paper specifies, leaves partly open or leaves out,
+  with one ADR per group; the paper's numbers become script validators with
+  agreed tolerances; `reproduction.py hide` denies the paper, its text and
+  its note to the agents while the reproduction runs. Pattern from
+  paper2code (MIT).
+
+Questions and literature:
+
+- `brainstorm` turns an idea into research questions and competing
+  hypotheses, ranked by an Elo tournament of debates judged by a fresh blind
+  agent (`tournament.py`).
+- `roadmap` keeps one item per research question in a backend chosen at
+  setup (files, GitHub or Plane; `setup_project.py --roadmap`); every write
+  is shown and approved, and no labels are added.
+- `literature` runs searches with recorded queries, criteria fixed before
+  screening, at least two databases, a PRISMA flow counted from the records,
+  an evidence matrix and a review that cites only literature notes
+  (`searches.py`).
+- `investigate` answers one question from the web and papers: the user
+  approves a plan of researchers, each saves the passages it relies on
+  (`investigate.py source`, fenced, ids `s001`, ...), and one writer reports
+  only what those passages say. The pattern follows open_deep_research
+  (MIT).
+- Citations by note name: each literature note ends with one BibTeX entry
+  keyed by its name; `citations.py` builds the `.bib` from the cited keys
+  and refuses a key with no note or entry.
+- Claim check: every sentence that cites a note gets a verdict (supported,
+  partial, unsupported, wrong source) in `<text>.claims.md`
+  (`claimcheck.py`); `report.py final`, `paper.py final` and
+  `searches.py check` refuse while an entry is open. `fence.py` wraps text
+  from outside the project as data and neutralises forged closing tags.
+  Notes may mark a doubtful reading `[uncertain: <why>]`. Adapted from
+  hyperresearch (MIT).
+
+Review and writing:
+
+- `review` runs a panel of blind reviewers, one fresh agent per role, given
+  only the role, objective, paths and reply format: a plan review before
+  executing and a sealed report review before the final PDF
+  (`reviews.py`). `report.py build` writes a draft; `report.py final` writes
+  `report/report.pdf` only with a sealed review of `report.tex` as it is.
+- `paper` writes a paper from closed experiments in `papers/<slug>/` in 16
+  ordered steps; `paper.py check` refuses numbers of the Abstract and Results
+  that no report holds, figures without their script or data, and citations
+  without a note. `--overleaf` adds the paper as a submodule and pushes
+  nothing.
+- `poster` makes a poster of closed experiments in `posters/<slug>/`
+  (shared) in eight ordered steps, on the gemini beamerposter theme
+  (vendored), with critic rounds on the whole poster (`figcritic.py
+  poster`: page, type floors, margins, gutters, overlaps, image resolution,
+  fonts) and a checklist before the final PDF.
+- Edit-only revision: a revision and a review's accepted fixes only patch the
+  text, each a sentence or two; a larger rewrite goes to the user.
+  `patchlog.py` writes the log before the first fix and checks it;
+  `reviews.py seal` refuses while it fails. Pattern from hyperresearch's
+  patcher (MIT).
+- `latex` skill and a LaTeX log gate: `latexlog.py` lists undefined
+  references and citations, pending reruns, bibliography errors, missing
+  fonts and characters (stop), and overfull boxes and font substitutions
+  (warn); the final builds of reports and papers refuse any stop item. The
+  render-and-look rule for slides and posters is credited to Noi1r's beamer
+  skill (MIT).
+- `voice` builds more profiles: slides (`slides-<lang>.md`), poster
+  (`poster-<lang>.md`) and figure style (`figures.md`, `figures-slides.md`,
+  `figures-poster.md`), from which `voice.py figures` writes
+  `profile.mplstyle`, `figstyle.sty`, `structure.json` and, with `--poster`,
+  a Beamer colour theme. `voice.py extract` drafts a figure profile from
+  PDF, PowerPoint and Beamer samples, each value with its evidence, and
+  `--against` lists a redrawn sample's drift from the profile (ideas from
+  dembrandt); `voice.py measure` counts sentence lengths, punctuation, first
+  person and hedges of prose samples.
+  `measure_figure.py` measures a figure's size, fonts, line widths, colours
+  and raster dpi; `--layout` lists its text blocks and lines, with their
+  colour.
+
+Figures:
+
+- `figures`: every figure that is not a plot has an approved plan
+  (`figures/<name>.plan.md`) and passes critic rounds (`figcritic.py`):
+  measurements against the figure profile, then a fresh critic on
+  faithfulness, conciseness, readability and aesthetics. `report.py` and
+  `paper.py` refuse inline TikZ diagrams and scaled `\includegraphics`, and
+  their final builds a figure without a passing critique. The plan-then-critique pattern follows Zhu et
+  al., "PaperBanana: Automating Academic Illustration for AI Scientists",
+  arXiv:2601.23265 (2026, CC BY 4.0); only the pattern is used.
+- Recipes per figure kind (diagram, structure, render, image, screenshot,
+  composite, external, hand-made), an RDKit structure script and
+  `structure_roundtrip.py`, which reads a drawn structure back and compares
+  it with its input.
+- New skills: `molrender` (PyMOL and ChimeraX templates with the view as
+  numbers), `blender` (Molecular Nodes, deterministic renders), `images`
+  (crops and scale bars with provenance, fixed-context screenshots).
+
+Testing the skills:
+
+- `skill-evals` runs behaviour cases against Claude Code (through the Agent
+  SDK), opencode and codex, headless, several runs each, with the user's own
+  setup kept out; transcripts are graded by assertions and a blind grader,
+  and `drift` compares pass rates between versions. The fork's own cases
+  for its high-risk rules are in `evals/`. The case format, blind grader
+  queue, drift table and selftest follow task-observer by rebelytics
+  (`evals/README.md`, CC BY 4.0); only the design is used.
+
+Vendored, each with its licence and a NOTICE of source commit and changes:
+
+- draw.io's diagram skill (Apache-2.0), Anthropic's webapp-testing and
+  theme-factory skills (Apache-2.0) and two K-Dense scientific-visualization
+  scripts (MIT), in `skills/figures/vendor/`;
+- the gemini beamerposter theme by Anish Athalye (MIT, unchanged) and
+  K-Dense's poster checklist and review checks (MIT, adapted and
+  re-implemented), in `skills/poster/vendor/`.
+
+Execution, revision and voice:
 
 - `execute` runs an approved plan in dependency waves of parallel runs,
   checks for blockers before each wave, keeps independent work going while
@@ -47,6 +211,20 @@ Fork of mpds/research-skills, maintained at joserdf/research-skills.
 - The AGENTS block and the setup gitignore moved from
   `skills/research-setup/assets/` to `skills/harness/setup/`. Re-run
   `research-setup` after updating.
+- `check_experiment.py` refuses the phases executing, verifying and
+  reporting without a complete plan review, the phase reporting until every
+  wave is accepted, and the phase closed without a `RETRO.md` that names the
+  lessons and proposals it added; it checks the validators' hashes,
+  `VALIDATION.md` and questionnaires.
+- `roadmap/` replaces `ROADMAP.md` among the shared files.
+- `report.py` and `paper.py` build with `max_print_line=10000` and print
+  what the LaTeX log lists.
+- Reviewers may be offered another model family when the user has one.
+
+### Fixed
+
+- Harness imports no longer write `__pycache__` into the project's committed
+  harness, which made `record_run.py` refuse to start.
 
 ## [0.2.0] - 2026-12-14
 
