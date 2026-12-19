@@ -11,12 +11,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 Fork of mpds/research-skills, maintained at joserdf/research-skills.
 
-Projects set up with 0.2.0: re-run `research-setup` after updating. It adds
-the Stop hook, the deny rules and the gitignore line
+Projects set up with 0.2.0, or with the first `v0.3.0` tag (which held only
+the execution, revision and voice items below): re-run `research-setup`
+after updating. It adds the Stop hook, the deny rules and the gitignore line
 `experiments/*/queues/state/`, and several checks now refuse what 0.2.0
-allowed: a plan without a Validators section, the phase executing without a
-complete plan review, the phase closed without `RETRO.md`, and a final
-report while its claim check has an open entry.
+allowed: a plan without a Validators section, a Measurements item without
+its `(evaluation: <type>)`, the phase executing without a complete plan
+review, the phases reporting and closed without a `### W<n>` wave in
+`STATE.md`, and the phase closed without `RETRO.md`. `report.py build` now
+writes only the draft, `report/build/report.pdf`; `report.py final` writes
+`report/report.pdf` once the report review is sealed, the claim check has
+no open entry, every figure has a passing critique and the LaTeX log is
+clean.
 
 ### Added
 
@@ -33,7 +39,8 @@ Planning and running:
   a third session runs them and sees only pass or fail; the full output is
   revealed in `VALIDATION.md` at the phase reporting.
 - Gates: a run is done only when its `run.json` says completed, and a wave is
-  accepted only by the user or a complete review of kind `wave-w<n>`
+  accepted only with the user's own words recorded (`by user: <their
+  words>`) or a complete review of kind `wave-w<n>`
   (`waves.py` checks the Waves form of `STATE.md`). Each `PLAN.md`
   measurement declares its evaluation type (ground-truth, proxy,
   self-supervised, simulation, human), which caps what reports, papers and
@@ -55,7 +62,8 @@ Planning and running:
   roadmap, papers, posters) are committed in the project folder
   (`shared.py`), `status.py` shows one block per worktree, `claim.py` warns
   when two sessions take the same experiment, `sync_worktree.py` merges main
-  into the experiment's branch.
+  into the experiment's branch. `finish_experiment.py` makes that merge
+  first and stops on a conflict, leaving the merge in the worktree.
 - `questionnaire` writes questions for someone outside the session that a
   decision waits on; the decision stays pending in `STATE.md` until the
   answers are copied in and settled as an ADR.
@@ -113,7 +121,9 @@ Review and writing:
   (shared) in eight ordered steps, on the gemini beamerposter theme
   (vendored), with critic rounds on the whole poster (`figcritic.py
   poster`: page, type floors, margins, gutters, overlaps, image resolution,
-  fonts) and a checklist before the final PDF.
+  fonts), a checklist and a sealed review of kind poster before the final
+  PDF. The user's logos (`\logoleft`, `\logoright`) are not checked as
+  figures.
 - Edit-only revision: a revision and a review's accepted fixes only patch the
   text, each a sentence or two; a larger rewrite goes to the user.
   `patchlog.py` writes the log before the first fix and checks it;
@@ -135,13 +145,15 @@ Review and writing:
   dembrandt); `voice.py measure` counts sentence lengths, punctuation, first
   person and hedges of prose samples.
   `measure_figure.py` measures a figure's size, fonts, line widths, colours
-  and raster dpi; `--layout` lists its text blocks and lines, with their
-  colour.
+  and raster dpi; `--layout` lists its text lines (size, colour, box) and
+  placed images (box, pixels). It reads PDFs with PyMuPDF (AGPL), which uv
+  fetches at run time; it is not vendored.
 
 Figures:
 
 - `figures`: every figure that is not a plot has an approved plan
-  (`figures/<name>.plan.md`) and passes critic rounds (`figcritic.py`):
+  (`figures/<name>.plan.md`), and every figure, plots included, passes
+  critic rounds (`figcritic.py`):
   measurements against the figure profile, then a fresh critic on
   faithfulness, conciseness, readability and aesthetics. `report.py` and
   `paper.py` refuse inline TikZ diagrams and scaled `\includegraphics`, and
@@ -164,7 +176,7 @@ Testing the skills:
   and `drift` compares pass rates between versions. The fork's own cases
   for its high-risk rules are in `evals/`. The case format, blind grader
   queue, drift table and selftest follow task-observer by rebelytics
-  (`evals/README.md`, CC BY 4.0); only the design is used.
+  (its `evals/README.md`, CC BY 4.0); only the design is used.
 
 Vendored, each with its licence and a NOTICE of source commit and changes:
 
@@ -216,7 +228,8 @@ Execution, revision and voice:
   wave is accepted, and the phase closed without a `RETRO.md` that names the
   lessons and proposals it added; it checks the validators' hashes,
   `VALIDATION.md` and questionnaires.
-- `roadmap/` replaces `ROADMAP.md` among the shared files.
+- `setup_project.py --roadmap` refuses a backend other than the recorded
+  one; the `roadmap` skill moves the questions when it changes.
 - `report.py` and `paper.py` build with `max_print_line=10000` and print
   what the LaTeX log lists.
 - Reviewers may be offered another model family when the user has one.
