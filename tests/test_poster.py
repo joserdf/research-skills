@@ -162,6 +162,14 @@ class PosterTest(unittest.TestCase):
         os.remove(os.path.join(self.poster, "CHECKLIST.md"))
         self.assertIn("CHECKLIST.md is missing", self.run_script("final").stderr)
 
+    def test_the_logos_of_the_template_are_not_figures(self):
+        self.start()
+        self.edit("% \\logoleft{", "\\logoleft{")
+        self.edit("% \\logoright{", "\\logoright{")
+        refused = self.run_script("final").stderr
+        self.assertNotIn("logo", refused)
+        self.assertIn("There is no complete review of kind poster", refused)
+
     def test_round_needs_a_draft(self):
         self.start()
         refused = self.run_script("round", "--baseline")

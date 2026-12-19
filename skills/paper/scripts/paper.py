@@ -233,11 +233,14 @@ def figure_problems(sources=SOURCES):
     return problems
 
 
-def included(sources=SOURCES):
-    """The figures the sources include, as paths from their folder, and the scaled ones."""
+def included(sources=SOURCES, skip=None):
+    """The figures the sources include, as paths from their folder, and the scaled ones.
+
+    skip, a compiled pattern, removes spans that include graphics which are not figures (a poster's logos)."""
     paths, scaled = [], []
     for source in sources:
         text = uncommented(read(source)) if os.path.isfile(source) else ""
+        text = skip.sub("", text) if skip else text
         for options, name in GRAPHIC.findall(text):
             path = os.path.normpath(name if os.path.dirname(name) else os.path.join("figures", name))
             path = path if os.path.splitext(path)[1] else path + ".pdf"

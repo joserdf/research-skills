@@ -64,6 +64,8 @@ LARGE_MB = 50
 # Lengths hold numbers that are not results: 12pt, 2.5 cm, 0.3\paperwidth, 0.9\linewidth.
 LENGTH = re.compile(r"\d*[.,]?\d+\s*(?:(?:pt|mm|cm|in|ex|em|bp|pc|dd|sp)\b|\\[A-Za-z]*(?:width|height|sep|size|skip)\b)")
 TITLE = re.compile(r"\\title(?:\[[^\]]*\])?\{([^{}]*)\}")
+# The user's logo files, scaled to the title's height: facts, not figures to plan or critique.
+LOGO = re.compile(r"\\logo(?:left|right)\{\\includegraphics(?:\[[^\]]*\])?\{[^}]+\}\}")
 
 
 def paper_module():
@@ -172,7 +174,7 @@ def final_problems():
         problems.append("There is no complete review of kind poster in reviews/ that covers poster.tex as it is now. "
                         "Review with the review skill and seal it: reviews.py seal reviews/<review>.md poster.tex.")
     problems += paper.harness_module("claimcheck").problems("poster.tex")
-    paths, scaled = paper.included(SOURCES)
+    paths, scaled = paper.included(SOURCES, skip=LOGO)
     problems += scaled + paper.harness_module("figcritic").problems(paths)
     return problems
 
