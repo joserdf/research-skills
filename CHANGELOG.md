@@ -7,7 +7,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-18
+## [0.3.0] - 2026-12-19
 
 Fork of mpds/research-skills, maintained at joserdf/research-skills.
 
