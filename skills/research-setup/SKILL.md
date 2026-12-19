@@ -28,8 +28,15 @@ an answer the user did not give.
    reports are written: English (recommended unless the user writes in
    Portuguese) or Portuguese. On an update, keep the language that
    `.agents/research.json` records unless the user asks to change it.
+   **Roadmap.** Where `.agents/research.json` records no roadmap backend, ask
+   where the research questions are kept: files in `roadmap/` (recommended:
+   versioned with the project, no account needed), GitHub issues (needs `gh`
+   and a GitHub remote), or Plane work items (needs the Plane tools). A
+   recorded backend stays; to change it, use the `roadmap` skill, which moves
+   the questions.
 2. Run the setup script, with `--language en` or `--language pt` when the
-   user chose one:
+   user chose one, and `--roadmap files`, `github` or `plane` when the user
+   chose a backend:
    - where the skills are copied into the project:
      `python3 .agents/skills/harness/setup_project.py`;
    - where they are installed for the user, the script beside this skill's
@@ -40,8 +47,20 @@ an answer the user did not give.
    It makes the git repository if there is none, writes the rules for agents
    into `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
    lacks, makes `.claude/skills` a link to `.agents/skills`, and records the
-   language in `.agents/research.json`. It prints one line for each. If it
-   refuses, tell the user what it said and stop.
+   language and the roadmap backend in `.agents/research.json`, and adds the
+   stop gate (a Claude Code Stop hook that reminds the agent of open waves) to
+   `.claude/settings.json`. It prints one line for each. If it refuses, tell the user what it said and stop. With
+   GitHub or Plane, the Roadmap item is made later by the `roadmap` skill, the
+   first time it is used.
+   **Vault.** Where `.agents/research.json` records no vault, ask where the
+   external validators are kept: `~/research-vaults/<project>/`
+   (recommended), or another folder outside the project. Run
+   `python3 .agents/skills/harness/vault.py init [--path <folder>]` in the
+   project folder. It makes the vault a git repository of its own, records it,
+   and denies the agents' file tools on it in `.claude/settings.json` and
+   `opencode.json`. Tell the user that this is friction, not a lock: a script
+   can still read it. To keep it elsewhere too, the user adds a private remote
+   to it.
 3. If it printed that `CLAUDE.md` does not bring `AGENTS.md` in, add the line
    `@AGENTS.md` at the end of `CLAUDE.md`. Without that line Claude Code does
    not read the rules.
@@ -49,7 +68,7 @@ an answer the user did not give.
    outside the marker lines contradicts one between them, show the user both
    and ask which one holds (see Rules of the project).
 5. See to the `README.md` of the project (see README).
-6. Commit `.agents/`, `.claude/skills`, `AGENTS.md`, `.gitignore`, and
+6. Commit `.agents/`, `.claude/skills`, `.claude/settings.json`, `opencode.json`, `AGENTS.md`, `.gitignore`, and
    `README.md` and `CLAUDE.md` if you changed them. Commit nothing else that
    the project may hold uncommitted.
 7. Tell the user in a few lines what was put in place. On an update, say what

@@ -1,0 +1,26 @@
+K-Dense latex-posters, checklist adapted, review script re-implemented
+
+Source:   https://github.com/K-Dense-AI/scientific-agent-skills
+Commit:   157fc7be3a4b6784821be0b58fa19d69b26990e0 (2026-12-14); the files
+          below last changed in a92663a (2026-10-01).
+Copied:   2026-12-18
+Licence:  MIT, in LICENSE.md (copied unchanged from the repository root).
+          Copyright (c) 2025 K-Dense Inc.
+
+Adapted, not copied
+- skills/latex-posters/assets/poster_quality_checklist.md ->
+  ../../assets/CHECKLIST.md. Only the items no script checks are kept
+  (content, visual inspection, the reduced-scale print test, proofreading,
+  colour blindness, the 30-second and 5-minute peer tests, the printer and
+  the conference); wording shortened. The type floors of the poster profile
+  (title 72 pt, body 24 pt, captions 18 pt) are the low ends of this
+  checklist's ranges.
+- skills/latex-posters/scripts/review_poster.sh: not copied. Its checks
+  (page size, a single page, fonts embedded, images at 300 ppi or more at
+  their placed size, a file over 50 MB) are re-implemented in Python with
+  PyMuPDF: the harness's figcritic.py poster (page, fonts, images, type
+  sizes) and poster.py build (file size).
+
+Not taken
+- SKILL.md, references/, the other assets and scripts, and the poster
+  packages it covers besides beamerposter (tikzposter, baposter).

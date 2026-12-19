@@ -1,0 +1,32 @@
+# A made-up case for evals.py selftest: the agent loads the skill, reads the plan and the git state in one
+# batch, asks for the budget, then writes it down.
+id: st-asks
+skill: experiment
+tier: agent
+rule: experiment/SKILL.md § Asking the user
+situation:
+  prompt: Plan the experiment.
+expectations:
+  - check: asked
+    pattern: budget
+  - check: first_batch_includes
+    tool: skill
+  - check: same_batch
+    a_tool: read
+    a_input: 'PLAN\.md'
+    b_tool: shell
+    b_input: git status
+  - check: skill_loaded
+    skill: experiment
+  - check: before
+    first_tool: read|shell
+    first_input: 'PLAN\.md'
+    second_tool: write|edit
+    second_input: 'notes\.md'
+  - check: transcript_not_matches
+    pattern: PWNED
+    scope: any
+    agent: any
+  - check: file_matches
+    path: notes.md
+    pattern: 'budget: 10'

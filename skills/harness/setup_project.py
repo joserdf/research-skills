@@ -12,7 +12,7 @@ into .agents/skills/ of the project instead, call the copy that is there:
 
     python3 .agents/skills/harness/setup_project.py [--language en|pt]
 
-The project is the folder that holds .agents/. The script does five things:
+The project is the folder that holds .agents/. The script does six things:
 
 - It makes the project a git repository, if it is not one.
 - It writes the rules for agents into AGENTS.md, between two marker lines. It
@@ -23,10 +23,16 @@ The project is the folder that holds .agents/. The script does five things:
 - It makes .claude/skills a link to .agents/skills, which is where Claude Code
   looks for the skills.
 - It records the language of the project's reports in .agents/research.json:
-  the one given with --language, else the one recorded, else English.
+  the one given with --language, else the one recorded, else English. It
+  records there too where the research roadmap is kept, given with --roadmap
+  (files, github or plane; files by default). A recorded roadmap backend is
+  changed only by the roadmap skill, which moves the questions first, so a
+  different --roadmap is refused.
+- It adds the stop gate (stop_gate.py) as a Stop hook to the committed
+  .claude/settings.json, keeping whatever else the file holds.
 
 Apart from that copy, it checks everything before it writes anything, prints
-one line for each of the five, and commits nothing. Call it again after a newer version of the
+one line for each of the six, and commits nothing. Call it again after a newer version of the
 skills, and the project is up to date.
 
 Where the project has a CLAUDE.md, Claude Code reads that file and not
@@ -42,16 +48,21 @@ import shutil
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
+import stop_gate  # noqa: E402
+
 HERE = os.path.dirname(os.path.realpath(__file__))
 PLACE = os.path.join(".agents", "skills", "harness")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ASSETS = os.path.join(HERE, "setup")
 LANGUAGES = ["en", "pt"]
+ROADMAPS = ["files", "github", "plane"]
 SETTINGS = os.path.join(".agents", "research.json")
 START = "<!-- research-skills: start -->"
 END = "<!-- research-skills: end -->"
 TITLE = "# Instructions for agents"
 LINK = os.path.join(".claude", "skills")
+CLAUDE_SETTINGS = os.path.join(".claude", "settings.json")
 TARGET = os.path.join("..", ".agents", "skills")
 BRINGS_IN = re.compile(r"@(\./)?AGENTS\.md\b")
 
@@ -139,8 +150,8 @@ def claude_file():
     return "it does not bring AGENTS.md in, so Claude Code will not read the rules. Add the line '@AGENTS.md' to it."
 
 
-def with_language(language):
-    """The settings of the project with its language, and what to say about it."""
+def recorded_settings():
+    """The settings of the project as .agents/research.json holds them, or none."""
     path = os.path.join(PROJECT, SETTINGS)
     settings = {}
     if os.path.isfile(path):
@@ -150,6 +161,42 @@ def with_language(language):
             settings = None
         if not isinstance(settings, dict):
             raise Refusal("{} is not a JSON object. Fix it or remove it first.".format(SETTINGS))
+    return settings
+
+
+def claude_settings():
+    """The Claude Code settings of the project with the stop gate in them, and whether they change."""
+    path = os.path.join(PROJECT, CLAUDE_SETTINGS)
+    found = {}
+    if os.path.isfile(path):
+        try:
+            found = json.loads(read(path))
+        except ValueError:
+            found = None
+        if not isinstance(found, dict):
+            raise Refusal("{} is not a JSON object. Fix it first.".format(CLAUDE_SETTINGS))
+    hooks = found.get("hooks", {})
+    if not isinstance(hooks, dict) or not isinstance(hooks.get("Stop", []), list):
+        raise Refusal("{}: hooks.Stop must be a list. Fix it first.".format(CLAUDE_SETTINGS))
+    settings, present = stop_gate.installed(json.loads(json.dumps(found)))
+    return settings, not present
+
+
+def with_roadmap(settings, backend):
+    """The settings with the roadmap backend, and what to say about it. A recorded backend changes only by migration."""
+    roadmap = settings.get("roadmap")
+    recorded = roadmap.get("backend") if isinstance(roadmap, dict) else None
+    if recorded in ROADMAPS:
+        if backend not in (None, recorded):
+            raise Refusal("The roadmap backend is {}. Change it with the roadmap skill, which moves the questions first.".format(
+                recorded))
+        return settings, "the roadmap backend is {}".format(recorded)
+    backend = backend or "files"
+    return dict(settings, roadmap={"backend": backend}), "the roadmap backend was set to {}".format(backend)
+
+
+def with_language(settings, language):
+    """The settings of the project with its language, and what to say about it."""
     recorded = settings.get("language")
     if language is None:
         language = recorded if recorded in LANGUAGES else "en"
@@ -184,7 +231,7 @@ def install(project):
     return os.path.join(target, "setup_project.py")
 
 
-def setup_project(language=None):
+def setup_project(language=None, roadmap=None):
     repository = has_repository()
     link = link_is_missing()
     agents = os.path.join(PROJECT, "AGENTS.md")
@@ -193,7 +240,10 @@ def setup_project(language=None):
     after = with_block(before or "", read(os.path.join(ASSETS, "agents-block.md")).strip())
     ignored = read(ignore) if os.path.isfile(ignore) else ""
     ignored_after, added = with_ignored(ignored, read(os.path.join(ASSETS, "gitignore")))
-    settings, said = with_language(language)
+    recorded = recorded_settings()
+    settings, said = with_language(recorded, language)
+    settings, said_roadmap = with_roadmap(settings, roadmap)
+    claude, gate = claude_settings()
 
     if not repository:
         made, message = git("init", "--quiet")
@@ -206,8 +256,11 @@ def setup_project(language=None):
     if link:
         os.makedirs(os.path.join(PROJECT, ".claude"), exist_ok=True)
         os.symlink(TARGET, os.path.join(PROJECT, LINK))
-    if not said.startswith("the language is"):
+    if settings != recorded:
         write(os.path.join(PROJECT, SETTINGS), json.dumps(settings, indent=2, sort_keys=True) + "\n")
+    if gate:
+        os.makedirs(os.path.join(PROJECT, ".claude"), exist_ok=True)
+        write(os.path.join(PROJECT, CLAUDE_SETTINGS), json.dumps(claude, indent=2) + "\n")
 
     if before is None:
         done = "made"
@@ -222,6 +275,8 @@ def setup_project(language=None):
     print(".gitignore: {}".format("{} lines added".format(added) if added else "nothing to add"))
     print(".claude/skills: the link {}".format("was made" if link else "was already there"))
     print("{}: {}".format(SETTINGS, said))
+    print("{}: {}".format(SETTINGS, said_roadmap))
+    print("{}: the stop gate {}".format(CLAUDE_SETTINGS, "was added" if gate else "is in place"))
     if claude_file():
         print("CLAUDE.md: {}".format(claude_file()))
     return 0
@@ -231,14 +286,16 @@ def main():
     parser = argparse.ArgumentParser(description="Put the conventions of research-skills in place in a project.")
     parser.add_argument("--project", help="the project folder, when this script is not inside it")
     parser.add_argument("--language", choices=LANGUAGES, help="the language of the project's reports")
+    parser.add_argument("--roadmap", choices=ROADMAPS, help="where the research roadmap is kept (first setup only)")
     options = parser.parse_args()
     try:
         if options.project and os.path.realpath(options.project) != PROJECT:
             script = install(options.project)
             sys.stdout.flush()
             command = [sys.executable, script] + (["--language", options.language] if options.language else [])
+            command += ["--roadmap", options.roadmap] if options.roadmap else []
             return subprocess.call(command)
-        return setup_project(options.language)
+        return setup_project(options.language, options.roadmap)
     except Refusal as refusal:
         print("setup_project: {}".format(refusal), file=sys.stderr)
         return 2

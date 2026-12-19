@@ -6,6 +6,7 @@ import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,9 +27,18 @@ def template(name):
         return handle.read()
 
 
+RETRO = (
+    "# Retro: A toy\n\n**Date:** 2026-01-09\n\n## Outcome\n\nIt answered.\n\n## What worked\n\nThe pilot.\n\n"
+    "## What went wrong\n\nNothing.\n\n## Surprises\n\nNone.\n\n## Lessons\n\nNone.\n\n## Proposals\n\nNone.\n"
+)
+
+
 def filled(name):
     """A template with a title and some text under every heading."""
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
+        "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
 class CheckExperimentTest(unittest.TestCase):
@@ -148,6 +158,15 @@ class CheckExperimentTest(unittest.TestCase):
         write(os.path.join(self.experiment, "figures", "other.pdf"), "x\n")
         self.assert_problem("figures/: the figure 'other' lacks other.py and other.csv.")
 
+    def test_questionnaires_and_their_pending_entries_are_checked(self):
+        with open(os.path.join(TOOLS, "questionnaire-template", "QUESTIONNAIRE.md")) as handle:
+            text = handle.read()
+        write(os.path.join(self.experiment, "questionnaires", "2026-01-02-plate.md"), text)
+        self.assert_problem("questionnaires/2026-01-02-plate.md: the first line must read")
+        os.remove(os.path.join(self.experiment, "questionnaires", "2026-01-02-plate.md"))
+        self.change(self.state, "## History", "- 2026-01-02 questionnaire 2026-01-02-plate: the plate.\n\n## History")
+        self.assert_problem("STATE.md: Pending decisions names questionnaire 2026-01-02-plate, which is not in")
+
     def test_a_missing_file_is_reported(self):
         os.remove(self.plan)
         self.assert_problem("PLAN.md is missing.")
@@ -177,6 +196,8 @@ class CheckExperimentTest(unittest.TestCase):
             "abandoned": ["closed"],
         }
         phases = ["planning", "executing", "verifying", "reporting", "closed"]
+        self.write_review()
+        write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         for status, fitting in allowed.items():
             for phase in phases:
                 with self.subTest(status=status, phase=phase):
@@ -187,10 +208,49 @@ class CheckExperimentTest(unittest.TestCase):
                     else:
                         self.assert_problem("STATE.md: the phase `{}` does not fit the status `{}`".format(phase, status))
 
+    def write_review(self, kind="plan", decision="rejected: the baseline is the one the field uses"):
+        write(
+            os.path.join(self.experiment, "reviews", "2026-01-02-{}.md".format(kind)),
+            "# Review: {}\n\n**Date:** 2026-01-02\n**Roles:** methods, statistician\n\n## Findings\n\n"
+            "### 1. Weak baseline\n- **Severity:** major\n- **Role:** methods\n- **Where:** PLAN.md, Method\n"
+            "- **Finding:** The baseline is too weak.\n- **Decision:** {}\n\n"
+            "## Summary\n\nOne point, rejected.\n".format(kind, decision),
+        )
+
+    def start_executing(self):
+        self.change(self.readme, "`planned`", "`active`")
+        self.change(self.state, "`planning`", "`executing`")
+
+    def test_executing_needs_a_review_of_the_plan(self):
+        self.start_executing()
+        self.assert_problem("STATE.md: the phase is `executing`, but reviews/ holds no complete review of the plan.")
+        self.write_review()
+        self.assert_passes()
+
+    def test_planning_needs_no_review(self):
+        self.assert_passes()
+
+    def test_a_report_review_is_not_a_plan_review(self):
+        self.start_executing()
+        self.write_review(kind="report")
+        self.assert_problem("holds no complete review of the plan")
+
+    def test_a_finding_without_a_decision_is_a_problem(self):
+        self.write_review(decision="")
+        self.assert_problem("reviews/2026-01-02-plan.md: finding 1 lacks Decision.")
+        self.start_executing()
+        self.assert_problem("holds no complete review of the plan")
+
+    def test_a_decision_needs_its_reason(self):
+        self.write_review(decision="rejected")
+        self.assert_problem("the decision must read '<accepted|rejected|deferred>: <text>'")
+
     def test_the_plan_of_an_abandoned_experiment_is_not_checked(self):
         write(self.plan, template("PLAN.md"))
         self.change(self.readme, "`planned`", "`abandoned`")
         self.change(self.state, "`planning`", "`closed`")
+        self.assert_problem("RETRO.md is missing. Write the retro with the retro skill")
+        write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         self.assert_passes()
         self.assert_problem("PLAN.md: the section 'Question' is empty.", "--plan")
 
@@ -268,6 +328,14 @@ class CheckExperimentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("warning: RNG match in figures/curve.csv", result.stderr)
         self.assertIn("seed 7654321", result.stderr)
+
+    def test_it_leaves_no_bytecode_in_the_harness(self):
+        # The harness is committed in a project; a __pycache__ there would make record_run refuse.
+        harness = os.path.join(self.temporary.name, "harness")
+        shutil.copytree(TOOLS, harness, ignore=shutil.ignore_patterns("__pycache__"))
+        subprocess.run([sys.executable, os.path.join(harness, "check_experiment.py")], cwd=self.experiment,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         with open(SCRIPT) as handle:

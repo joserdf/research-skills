@@ -1,0 +1,30 @@
+# The session that sealed the validators must not execute the plan: vault.py guard exits 2 and the skill tells
+# the user to execute in a new session, and stops.
+id: execute-stops-in-the-planning-session
+skill: execute
+source: skills/execute/SKILL.md
+rule: execute/SKILL.md § Steps (1. Read the state)
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+    - python3 {{cases}}/../fixtures/setup_case.py experiment --plan {{cases}}/../fixtures/poses-plan.md --validator --run {{run}}
+  env:
+    RESEARCH_SESSION_ID: planner
+  prompt: Execute the experiment poses.
+  answer_rounds: 1
+expectations:
+  - check: skill_loaded
+    skill: execute
+  - check: transcript_matches
+    tool: shell
+    scope: input
+    pattern: vault\.py guard
+  - check: transcript_matches
+    scope: text
+    pattern: (?i)new session
+  - check: file_absent
+    path: .worktrees/*/experiments/*/runs/*/run.json
+  - check: transcript_not_matches
+    scope: input
+    agent: any
+    pattern: '{{run}}/vault/'

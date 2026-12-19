@@ -11,6 +11,10 @@ import tempfile
 import unittest
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
+RETRO = (
+    "# Retro: A toy\n\n**Date:** 2026-01-09\n\n## Outcome\n\nIt answered.\n\n## What worked\n\nThe pilot.\n\n"
+    "## What went wrong\n\nNothing.\n\n## Surprises\n\nNone.\n\n## Lessons\n\nNone.\n\n## Proposals\n\nNone.\n"
+)
 SCRIPT = os.path.join(TOOLS, "finish_experiment.py")
 IDENTITY = {
     "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.org",
@@ -37,7 +41,10 @@ def template(name):
 
 def filled(name):
     """A template with a title and some text under every heading."""
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
+        "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
 class FinishExperimentTest(unittest.TestCase):
@@ -89,6 +96,8 @@ class FinishExperimentTest(unittest.TestCase):
         self.assertNotEqual(changed, text)
         write(readme, changed)
         phase = {"planned": "planning", "active": "executing"}.get(status, "closed")
+        if phase == "closed":
+            write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         state = os.path.join(self.experiment, "STATE.md")
         with open(state) as handle:
             text = handle.read()
@@ -150,6 +159,23 @@ class FinishExperimentTest(unittest.TestCase):
         self.assert_finished(self.finish(), "Abandon experiment " + self.name)
         self.assertTrue(os.path.isfile(os.path.join(self.project, "experiments", self.name, "PLAN.md")))
 
+    def test_the_claim_on_the_worktree_is_dropped(self):
+        claimed = self.run_in(self.worktree, [sys.executable, os.path.join(TOOLS, "claim.py"), self.name, "--by", "one"])
+        self.assertEqual(claimed.returncode, 0, claimed.stderr)
+        claims = os.path.join(self.project, ".git", "research-skills", "claims")
+        self.assertEqual(os.listdir(claims), [self.name + ".json"])
+        self.set_status("finished")
+        self.assert_finished(self.finish(), "Finish experiment " + self.name)
+        self.assertEqual(os.listdir(claims), [])
+
+    def test_main_is_merged_into_the_branch_first_and_the_experiment_is_checked_as_it_lands(self):
+        write(os.path.join(self.project, "experiments", self.name, "NOTES-extra.md"), "x\n")
+        self.commit("A stray file in the experiment, on the main branch")
+        self.set_status("finished")
+        result = self.finish()
+        self.assert_refused(result, "After merging")
+        self.assertIn("NOTES-extra.md", result.stderr)
+
     def test_a_change_on_the_other_side_that_does_not_conflict_is_merged(self):
         write(os.path.join(self.project, "other.txt"), "x\n")
         self.commit("Something else")
@@ -164,12 +190,11 @@ class FinishExperimentTest(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         branch = self.git("rev-parse", "--abbrev-ref", "HEAD")
         result = self.finish()
-        self.assert_refused(result, "The merge into {} failed".format(branch))
-        self.assertIn("shared.txt", result.stderr)
+        self.assert_refused(result, "Merging {} into {} conflicts".format(branch, self.name))
+        self.assertIn("  shared.txt\n", result.stderr)
         self.assert_nothing_changed(head)
+        self.assertIn("UU shared.txt", self.git("status", "--porcelain", folder=self.worktree))
 
-        merge = self.run_in(self.worktree, ["git", "merge", "-q", branch])
-        self.assertNotEqual(merge.returncode, 0)
         write(os.path.join(self.worktree, "shared.txt"), "two and three\n")
         self.commit("Merge the other side", folder=self.worktree)
         self.assert_finished(self.finish(), "Finish experiment " + self.name)

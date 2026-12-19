@@ -9,7 +9,10 @@ This skill takes the user's idea to an approved plan. It ends there and starts
 no run: the runs are the work of the `execute` skill, on a separate request.
 
 Every question to the user goes through the user-question tool (see Asking the
-user). If the idea is missing, ask what the user wants to find out.
+user). If the idea is missing, ask what the user wants to find out. When the
+idea is to reproduce a paper's results, plan it with the `reproduce` skill,
+which follows these steps and adds the ambiguity audit and the hiding of the
+paper.
 
 ## Steps
 
@@ -18,32 +21,57 @@ user). If the idea is missing, ask what the user wants to find out.
    each in its worktree at `.worktrees/<name>/experiments/<name>/`. Read their
    `README.md` and `STATE.md`, and their `PLAN.md` and ADRs where you need the
    detail. Run `python3 .agents/skills/harness/list_notes.py` and read the
-   literature notes that bear on the idea, and the file in `directions/` that
-   the idea belongs to, if there is one. Look for the project's ADR convention
+   literature notes and the searches in `literature/searches/` that bear on
+   the idea, and the file in `directions/` that the idea belongs to, if there
+   is one. List the active lessons with
+   `python3 .agents/skills/harness/retro.py lessons` and heed the ones that
+   apply; name them to the user. When the project knows nothing of the literature the idea rests on,
+   offer a search with the `literature` skill before the plan. Look for the project's ADR convention
    (a `docs/adr/`, `docs/decisions/` or `adr/` folder, or a rule in
    `AGENTS.md`). Finding facts is your job, never the user's.
 2. **Settle the root.** In the first round, settle the question of the
-   experiment and its slug (see Grilling).
+   experiment and its slug (see Grilling), and which roadmap question it works
+   on. Offer the open questions that are not blocked, listed with the
+   `roadmap` skill, and "none".
 3. **Create the experiment.** Run
    `python3 .agents/skills/harness/new_experiment.py <slug>` and work inside the
-   worktree whose path it prints. Fill in the title of `STATE.md`, keep the
-   phase `planning`, and add the first History line.
+   worktree whose path it prints. Claim it with
+   `python3 .agents/skills/harness/claim.py <name> --by "<agent> experiment <date>"`.
+   Fill in the title of `STATE.md`, keep the phase `planning`, and add the
+   first History line. When the experiment works on a roadmap question, set
+   that question to `in experiment <slug>` with the `roadmap` skill.
 4. **Grill the rest.** Continue the rounds. Each time a topic is settled, write
    its ADR and ask for its approval (see Decision records). Keep `STATE.md`
    current: the next step, and the questions still open under Pending
-   decisions. Commit after each approved ADR.
+   decisions. Commit after each approved ADR. When a decision waits on what
+   a person outside the session knows, offer a questionnaire with the
+   `questionnaire` skill, and keep grilling the rest meanwhile.
 5. **Write the plan.** When the frontier is empty, write `PLAN.md`, and the
    title and the question in `README.md`, under the headings they come with.
    Link every ADR from the section of `PLAN.md` it bears on. Run
    `python3 ../../.agents/skills/harness/check_experiment.py --plan` from the
    experiment folder, fix what it lists, and commit.
-6. **Approve the plan.** Tell the user where `PLAN.md` is, name the choices in
-   it that no ADR covered, and ask for the approval of the plan. This approval
+6. **Write the validators.** Settle with the user, as part of the grilling,
+   how the experiment is checked from outside (see Validators), and have each
+   validator written into the vault. Put the lines that `vault.py add` prints
+   under Validators in `PLAN.md`, or `None: <why>` when the user agrees there
+   is none, and commit.
+7. **Review the plan.** Run the `review` skill on `PLAN.md` (kind `plan`). It
+   asks the user for the roles, records every finding with the user's decision
+   in `reviews/`, and applies the accepted ones. `check_experiment.py` refuses
+   the phase `executing` without a complete review of the plan.
+8. **Approve the plan.** First bring in what other sessions committed with
+   `python3 ../../.agents/skills/harness/sync_worktree.py`, and read the new
+   literature notes and finished experiments that bear on the plan. Tell the
+   user where `PLAN.md` is, name the choices in it that no ADR covered, and
+   ask for the approval of the plan. This approval
    is separate from the ADR approvals. Change the plan, and any ADR it touches
    (asking again for that ADR), and commit, until the user approves.
-7. **Hand over.** Set the status in `README.md` to `active` and the phase in
+9. **Hand over.** Set the status in `README.md` to `active` and the phase in
    `STATE.md` to `executing`, with the next step "run the plan with the
-   `execute` skill" and a History line. Commit, and stop.
+   `execute` skill, in a new session" and a History line. Commit, and stop.
+   Tell the user to execute in a new session: the `execute` skill refuses the
+   session that wrote the validators.
 
 Only the user approves an ADR or a plan. If they cannot answer, stop: the
 status stays `planned`, and `STATE.md` says what waits for them.
@@ -92,11 +120,61 @@ These are always settled:
   and no. If the user sets one, use it. Where none can be set beforehand, the
   plan says what will be compared and how, and leaves the verdict to the
   analysis.
+- **The statistics of the result**, once what is compared is settled:
+  - how many runs or repeats each condition gets, and why that many;
+  - the seeds, fixed and recorded, and what varies between repeats (seed,
+    split, machine, data sample);
+  - how the spread is reported (standard deviation, standard error, interval,
+    every run shown) and over what;
+  - whether that number of runs can show a difference of the size the user
+    cares about, or what size it can show (a power estimate where the user can
+    name the effect, a plain statement where not);
+  - the unit of every measured quantity;
+  - the evaluation type of every measurement: what it is measured against,
+    which caps what may be claimed from it (the agents block lists the types:
+    ground-truth, proxy, self-supervised, simulation, human). Say the ceiling
+    to the user, such as "a docking score is a proxy: the report may say the
+    poses score better, not that they bind better".
+  Write the answers into Method (runs, seeds) and Measurements (spread, power,
+  units, `(evaluation: <type>)` on each item) of `PLAN.md`, not into a section
+  of their own. Where a question does
+  not apply (one deterministic run), say why in one line instead of skipping
+  it.
 - **The slug of the experiment**, before it is created.
 
 The other decisions cover what you could not settle yourself, such as the data,
-the baselines, the size and the number of runs, the machines, and what is left
-out.
+the baselines, the size of the runs, the machines, and what is left out.
+
+## Validators
+
+A validator checks the experiment with something its executor never sees, so
+that the executor cannot fit the work to the check. The kinds:
+- `script`: a script over the run outputs (a threshold, a sanity check);
+- `held-out`: held-out data and a scorer that calls the experiment's code
+  through an interface. Write that interface in `PLAN.md`, Validators or
+  Method: what the code must offer, never the data;
+- `tests`: hidden tests against the code;
+- `checklist`: points a person checks by hand.
+
+Ask the user which kinds fit, and what each validator checks and when it
+passes; recommend at least one wherever a check from outside is possible. The
+project needs a vault (`vault.py init`, run by the `research-setup` skill).
+
+Have each validator written by a fresh agent, never by yourself: give it the
+plan, the kind, what to check and when it passes, and tell it to:
+1. write the folder outside the project (in its scratch folder): `VALIDATOR.md`
+   with a `**Kind:** <kind>` line, what it checks and when it passes; and
+   `run.py`, called as `python3 run.py <experiment folder>`, exiting 0 when the
+   experiment passes (or `CHECKLIST.md` with `- [ ]` items for a checklist);
+2. try `run.py` on a made-up experiment folder, never on this one;
+3. run `python3 ../../.agents/skills/harness/vault.py add V<n> --from <folder>`
+   from the experiment folder, which moves it into the vault;
+4. answer with the line that `add` printed and one sentence on what it checks,
+   and nothing of the thresholds, data or tests.
+
+Do not read the vault yourself; the project's settings deny it. A change to a
+validator after the plan is approved is an amendment the user approves:
+`vault.py add V<n> --from <folder> --replace`, and the new line in `PLAN.md`.
 
 ## Decision records
 

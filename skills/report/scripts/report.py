@@ -5,12 +5,24 @@ Call it from inside an experiment folder:
 
     python3 <skill folder>/scripts/report.py start [--language en|pt]
     python3 <skill folder>/scripts/report.py build
+    python3 <skill folder>/scripts/report.py final
 
 start copies the template to report/report.tex and fills in the project, the
 experiment and the date. The template's language is the one given, else the
 project's (`"language"` in .agents/research.json, which research-setup
 writes), else English. build checks report/report.tex against the template
-whose preamble it has, and then makes report/report.pdf with latexmk.
+whose preamble it has, writes report/references.bib from the literature notes
+of the papers that report.tex cites (citations.py of the harness), and then
+makes the draft report/build/report.pdf with latexmk. final does the same and
+then writes report/report.pdf, the PDF for the reader, but only when reviews/
+of the experiment holds a complete review of kind report whose Covers line
+matches report/report.tex as it is now (reviews.py of the harness), and, when
+the report cites notes, report/report.claims.md gives every citing sentence a
+verdict and none is unsupported or from the wrong source (claimcheck.py).
+After LaTeX, both read report/build/report.log with latexlog.py of the
+harness and print what it lists; final also refuses while it lists an
+undefined reference or citation, a pending rerun, a BibTeX error or a missing
+font or character.
 """
 
 import argparse
@@ -22,7 +34,9 @@ import shutil
 import subprocess
 import sys
 
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
+HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(HERE, "..", "assets")
+BIBLIOGRAPHY = "\\IfFileExists{references.bib}{\\bibliographystyle{unsrturl}\\bibliography{references}}{}"
 TEMPLATES = {"en": os.path.join(ASSETS, "report.tex"), "pt": os.path.join(ASSETS, "report-pt.tex")}
 PLACEHOLDERS = ["TITLE", "PROJECT", "EXPERIMENT", "AGENT", "MODEL", "DATE"]
 MONTHS = {
@@ -141,7 +155,7 @@ def section_problems(body, expected):
         problems.append("The summary, which is the abstract, is empty.")
     pieces = SECTION.split(body)[1:]
     for name, content in zip(pieces[0::2], pieces[1::2]):
-        content = content.replace("\\appendix", "").replace("\\end{document}", "")
+        content = content.replace("\\appendix", "").replace("\\end{document}", "").replace(BIBLIOGRAPHY, "")
         if not content.strip():
             problems.append("The section '{}' is empty.".format(name))
     return problems
@@ -157,21 +171,39 @@ def float_problems(body):
     return problems
 
 
+GRAPHIC = re.compile(r"\\includegraphics(?:\[([^\]]*)\])?\{([^}]+)\}")
+SCALING = re.compile(r"\b(?:width|height|totalheight|scale)\s*=")
+
+
+def included(body):
+    """The figures the report includes, as paths from the experiment folder."""
+    paths = []
+    for _, name in GRAPHIC.findall(body):
+        path = os.path.normpath(os.path.join("report", name))
+        paths.append(path if os.path.splitext(path)[1] else path + ".pdf")
+    return paths
+
+
 def graphic_problems(body):
     problems = []
-    for name in re.findall(r"\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}", body):
-        path = os.path.normpath(os.path.join("report", name))
-        if not os.path.splitext(path)[1]:
-            path += ".pdf"
+    for options, name in GRAPHIC.findall(body):
+        if SCALING.search(options):
+            problems.append("The figure {} is scaled ({}). Include it at its own size: draw it at the width it "
+                            "is printed.".format(name, options))
+    for path in included(body):
         stem = os.path.splitext(path)[0]
         if os.path.dirname(path) != "figures":
-            problems.append("The figure {} is not in the figures/ folder of the experiment.".format(name))
+            problems.append("The figure {} is not in the figures/ folder of the experiment.".format(path))
         elif not os.path.isfile(path):
             problems.append("The figure {} does not exist.".format(path))
-        else:
+        elif not os.path.isfile(stem + ".plan.md"):
             for needed in (stem + ".py", stem + ".csv"):
                 if not os.path.isfile(needed):
-                    problems.append("The figure {} lacks {} beside it.".format(path, os.path.basename(needed)))
+                    problems.append("The figure {} lacks {} beside it, or a plan, {}.plan.md, if it is not a "
+                                    "plot.".format(path, os.path.basename(needed), os.path.basename(stem)))
+    if "\\begin{tikzpicture}" in body:
+        problems.append("The report draws a diagram inline. Draw it as figures/<name>.tex, a standalone file "
+                        "(figcritic.py plan figures/<name> --kind diagram), and include its PDF.")
     return problems
 
 
@@ -183,6 +215,54 @@ def run_problems(body):
     problems = ["The run {} is not named in the report.".format(run) for run in recorded if run not in named]
     problems += ["The report names the run {}, which does not exist.".format(run) for run in sorted(named - set(recorded))]
     return problems
+
+
+def harness_module(name):
+    """A module of the harness: the one beside this skill, else the project's copy."""
+    folders = [os.path.join(HERE, "..", "..", "harness")]
+    experiments = os.path.dirname(os.path.realpath(os.getcwd()))
+    folders.append(os.path.join(os.path.dirname(experiments), ".agents", "skills", "harness"))
+    for folder in folders:
+        if os.path.isfile(os.path.join(folder, name + ".py")):
+            sys.dont_write_bytecode = True  # no __pycache__ in the project's harness
+            sys.path.insert(0, os.path.abspath(folder))
+            try:
+                return __import__(name)
+            finally:
+                sys.path.pop(0)
+    raise Refusal("{}.py of the harness was not found beside this skill nor in .agents/skills/harness/.".format(name))
+
+
+def citations_module():
+    return harness_module("citations")
+
+
+def review_problems():
+    """Why report/report.pdf cannot be written yet: no complete report review that covers report.tex as it is."""
+    reviews = harness_module("reviews")
+    if reviews.covering(".", "report", ["report/report.tex"]):
+        return []
+    return [
+        "There is no complete review of kind report in reviews/ that covers report/report.tex as it is now. "
+        "Review the report with the review skill, decide every finding, apply the accepted ones, and seal "
+        "the review: reviews.py seal reviews/<review>.md report/report.tex. Any later edit needs a new review."
+    ]
+
+
+def bibliography(body):
+    """The text of report/references.bib for the citations of the report, and the problems that stop it."""
+    citations = citations_module()
+    keys = citations.cited_keys(body)
+    if not keys:
+        return "", []
+    problems = []
+    if "\\bibliography{references}" not in body:
+        problems.append("The report cites papers but has no bibliography. Put this line before \\appendix: "
+                        + BIBLIOGRAPHY)
+    project = os.path.dirname(os.path.dirname(os.path.realpath(os.getcwd())))
+    roots = [project] + [root for root in citations.checkout_roots(os.getcwd()) if root != project]
+    text, found = citations.bibliography(keys, citations.notes_folders(roots))
+    return text, problems + found
 
 
 def find_problems(text, template, language="en"):
@@ -203,20 +283,8 @@ def find_problems(text, template, language="en"):
     problems += float_problems(body)
     problems += graphic_problems(body)
     problems += run_problems(body)
+    problems += bibliography(body)[1]
     return problems
-
-
-def latex_errors():
-    try:
-        with open("report/build/report.log", encoding="utf-8", errors="replace") as handle:
-            lines = handle.read().splitlines()
-    except OSError:
-        return []
-    errors = []
-    for index, line in enumerate(lines):
-        if line.startswith("!"):
-            errors += lines[index : index + 3]
-    return errors
 
 
 def warn_figure_rng():
@@ -267,28 +335,56 @@ def warn_figure_rng():
             return
 
 
-def build():
+def build(final=False):
     locate()
     if not os.path.isfile("report/report.tex"):
         raise Refusal("There is no report/report.tex. Run start first.")
     text = read("report/report.tex")
     language = template_of(text) or project_language(os.getcwd())
     problems = find_problems(text, read(TEMPLATES[language]), language)
+    if final:
+        problems += review_problems()
+        problems += harness_module("claimcheck").problems("report/report.tex")
+        problems += harness_module("figcritic").problems(included(re.sub(r"(?<!\\)%.*", "", text)))
     if problems:
         print("report: not built. Fix these first:", file=sys.stderr)
         for problem in problems:
             print("  - " + problem, file=sys.stderr)
         return 1
     warn_figure_rng()
+    references = bibliography(re.sub(r"(?<!\\)%.*", "", text))[0]
+    if references:
+        with open("report/references.bib", "w", encoding="utf-8") as handle:
+            handle.write(references)
+    elif os.path.exists("report/references.bib"):
+        os.remove("report/references.bib")
     if shutil.which("latexmk") is None:
         raise Refusal("latexmk is not installed.")
+    latexlog = harness_module("latexlog")
     command = ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", "-outdir=build", "report.tex"]
-    result = subprocess.run(command, cwd="report", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    environment = dict(os.environ, max_print_line="10000")  # unwrapped log lines, for latexlog
+    result = subprocess.run(command, cwd="report", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            env=environment)
+    log = "report/build/report.log"
     if result.returncode != 0:
-        print("report: LaTeX stopped with an error. From report/build/report.log:", file=sys.stderr)
-        for line in latex_errors():
+        print("report: LaTeX stopped with an error. From {}:".format(log), file=sys.stderr)
+        for line in latexlog.errors(log):
             print("  " + line, file=sys.stderr)
         return 1
+    stops = latexlog.problems(log)
+    for line in latexlog.warnings(log):
+        print("report: warning: " + line, file=sys.stderr)
+    if stops and final:
+        print("report: not final. The LaTeX log ({}) lists:".format(log), file=sys.stderr)
+        for line in stops:
+            print("  - " + line, file=sys.stderr)
+        return 1
+    for line in stops:
+        print("report: warning (final refuses it): " + line, file=sys.stderr)
+    if not final:
+        print("report: wrote the draft report/build/report.pdf. After the review, final writes report/report.pdf.",
+              file=sys.stderr)
+        return 0
     shutil.copyfile("report/build/report.pdf", "report/report.pdf")
     print("report: wrote report/report.pdf", file=sys.stderr)
     return 0
@@ -296,11 +392,13 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(description="Start and build the report of an experiment.")
-    parser.add_argument("action", choices=["start", "build"])
+    parser.add_argument("action", choices=["start", "build", "final"])
     parser.add_argument("--language", choices=sorted(TEMPLATES), help="for start: the template's language")
     options = parser.parse_args()
     try:
-        return start(options.language) if options.action == "start" else build()
+        if options.action == "start":
+            return start(options.language)
+        return build(final=options.action == "final")
     except Refusal as refusal:
         print("report: {}".format(refusal), file=sys.stderr)
         return 2

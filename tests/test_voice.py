@@ -17,13 +17,38 @@ def write(path, text):
         handle.write(text)
 
 
-def filled():
-    """The template with every section filled in and approved."""
-    with open(os.path.join(SKILL, "assets", "profile.md"), encoding="utf-8") as handle:
+def filled(template="profile.md"):
+    """A template with every section filled in and approved."""
+    with open(os.path.join(SKILL, "assets", template), encoding="utf-8") as handle:
         text = handle.read()
     text = text.replace("# Voice: LANGUAGE", "# Voice: English").replace(
+        "# Slides voice: LANGUAGE", "# Slides voice: English").replace(
+        "# Poster voice: LANGUAGE", "# Poster voice: English").replace(
         "**Approved:** never", "**Approved:** 2026-12-14")
     return text.replace("-->\n", "-->\nFilled from the interview.\n")
+
+
+def tiny_pdf():
+    """A 100 x 50 pt PDF: the word 'Hi' in Helvetica at 6 pt and a red line 0.5 pt wide."""
+    stream = b"BT /F1 6 Tf 10 30 Td (Hi) Tj ET\n1 0 0 RG 0.5 w 10 10 m 90 10 l S\n"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 50] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"endstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out = b"%PDF-1.4\n"
+    offsets = []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % number + body + b"\nendobj\n"
+    table = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, table)
+    return out
 
 
 class VoiceTest(unittest.TestCase):
@@ -89,6 +114,184 @@ class VoiceTest(unittest.TestCase):
         result = self.run_script("check", path)
         self.assertEqual(result.returncode, 1)
         self.assertIn("Section '## Claims and hedging' is missing", result.stderr)
+
+    def test_slides_and_figure_profiles_are_found_by_name(self):
+        write(os.path.join(self.config, "research-skills", "voice", "figures.md"), filled("figures.md"))
+        path = os.path.join(self.project, ".agents", "voice", "slides-pt.md")
+        write(path, filled("slides.md"))
+        self.assertEqual(self.run_script("find", "slides-pt", "--project", self.worktree).stdout.strip(),
+                         path + "\tproject")
+        self.assertIn("\tglobal", self.run_script("find", "figures", "--project", self.worktree).stdout)
+        self.assertEqual(self.run_script("find", "figures-slides", "--project", self.worktree).returncode, 1)
+
+    def test_a_slides_profile_is_checked_against_its_own_template(self):
+        path = os.path.join(self.project, "slides-en.md")
+        write(path, filled("slides.md"))
+        self.assertEqual(self.run_script("check", path).returncode, 0)
+        write(path, filled("slides.md").replace("## Spoken register", "## Register"))
+        result = self.run_script("check", path)
+        self.assertIn("Section '## Spoken register' is missing", result.stderr)
+        result = self.run_script("check", os.path.join(SKILL, "assets", "slides.md"))
+        self.assertIn("'# Slides voice: <language>'", result.stderr)
+
+    def test_a_figure_profile_checks_its_settings(self):
+        path = os.path.join(self.project, "figures.md")
+        write(path, filled("figures.md"))
+        result = self.run_script("check", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        broken = (filled("figures.md").replace("[venue.journal]", "[venue.journal]\nheight = 3")
+                  .replace("main = #0072B2", "main = blue").replace("ticks = out", "ticks = sideways")
+                  .replace("[axes]", "[axis]"))
+        write(path, broken)
+        result = self.run_script("check", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("[venue.journal] has an unknown key height", result.stderr)
+        self.assertIn("[palette] main must be #RRGGBB", result.stderr)
+        self.assertIn("unknown section [axis]", result.stderr)
+        write(path, filled("figures.md").replace("min_dpi = 300", "min_dpi = 150")
+              .replace("position = top-left", "position = middle").replace("palette = bw", "palette = cpk"))
+        result = self.run_script("check", path)
+        self.assertIn("[raster] min_dpi must be at least 300", result.stderr)
+        self.assertIn("[panels] position must be one of top-left, top-right", result.stderr)
+        self.assertIn("[structure] palette must be one of default, bw, cdk, avalon", result.stderr)
+        write(path, filled("figures.md").replace("[font]\nfamily = sans-serif\n", "[font]\n"))
+        self.assertIn("[font] needs family", self.run_script("check", path).stderr)
+        write(path, filled("figures.md").replace("```ini", "```"))
+        self.assertIn("exactly one ```ini block", self.run_script("check", path).stderr)
+
+    def test_figures_writes_the_style_files(self):
+        path = os.path.join(self.project, ".agents", "voice", "figures.md")
+        write(path, filled("figures.md").replace("[venue.journal]", "[venue.slides]\nwidth_mm = 160\n"
+                                                 "font_min_pt = 9\nline_min_pt = 0.5\n\n[venue.journal]"))
+        out = os.path.join(self.project, "figures")
+        result = self.run_script("figures", out, "--project", self.worktree, "--venue", "journal")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(out, "profile.mplstyle"), encoding="utf-8") as handle:
+            style = handle.read()
+        self.assertIn("pdf.fonttype : 42", style)
+        self.assertIn("figure.figsize : 3.504, 2.628", style)
+        self.assertIn("cycler('color', ['0072B2', 'D55E00', '009E73', 'CC79A7', '56B4E9', 'E69F00']) "
+                      "+ cycler('ls', ['-', '--', ':', '-.', '-', '--'])", style)
+        self.assertIn("axes.spines.top : False", style)
+        with open(os.path.join(out, "figstyle.sty"), encoding="utf-8") as handle:
+            sty = handle.read()
+        self.assertIn("\\definecolor{figmain}{HTML}{0072B2}", sty)
+        self.assertIn("fig arrow/.style={-{Stealth}, line width=0.8pt}", sty)
+        import json
+        with open(os.path.join(out, "structure.json"), encoding="utf-8") as handle:
+            structure = json.load(handle)
+        self.assertEqual((structure["palette"], structure["acs1996"]), ("bw", True))
+        self.assertEqual(result.stdout.count("\n"), 3)
+        write(path, filled("figures.md").replace("[structure]\npalette = bw\nacs1996 = yes\n",
+                                                 "[structure]\nbond_length_px = 25\n"))
+        self.run_script("figures", out, "--project", self.worktree)
+        with open(os.path.join(out, "structure.json"), encoding="utf-8") as handle:
+            structure = json.load(handle)
+        self.assertEqual((structure["palette"], structure["acs1996"], structure["fixedBondLength"]),
+                         ("default", False, 25.0))
+        write(path, filled("figures.md").replace("[venue.journal]", "[venue.slides]\nwidth_mm = 160\n"
+                                                 "font_min_pt = 9\nline_min_pt = 0.5\n\n[venue.journal]"))
+        self.assertEqual(self.run_script("figures", out, "--project", self.worktree).returncode, 0)
+        with open(os.path.join(out, "profile.mplstyle"), encoding="utf-8") as handle:
+            style = handle.read()
+        self.assertIn("(venue slides)", style)
+        self.assertIn("figure.figsize : 6.299, 4.724", style)
+
+    def test_a_poster_voice_is_checked_against_its_own_template(self):
+        path = os.path.join(self.project, ".agents", "voice", "poster-en.md")
+        write(path, filled("poster.md"))
+        self.assertEqual(self.run_script("check", path).returncode, 0)
+        self.assertEqual(self.run_script("find", "poster-en", "--project", self.worktree).stdout.strip(),
+                         path + "\tproject")
+        write(path, filled("poster.md").replace("## Reading path", "## Path"))
+        self.assertIn("Section '## Reading path' is missing", self.run_script("check", path).stderr)
+        result = self.run_script("check", os.path.join(SKILL, "assets", "poster.md"))
+        self.assertIn("'# Poster voice: <language>'", result.stderr)
+
+    def test_a_poster_profile_keeps_the_floors_the_grid_and_the_contrast(self):
+        path = os.path.join(self.project, "figures-poster.md")
+        write(path, filled("figures-poster.md"))
+        result = self.run_script("check", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        write(path, filled("figures-poster.md").replace("title_pt = 72", "title_pt = 60")
+              .replace("caption_pt = 24", "caption_pt = 30").replace("footer_pt = 24", "footer_pt = 40"))
+        found = self.run_script("check", path).stderr
+        self.assertIn("[type] title_pt must be at least 72: a profile may raise the baseline, never lower it.", found)
+        self.assertIn("[type] sizes must not grow from title_pt", found)
+        self.assertIn("[type] footer_pt must not be larger than body_pt.", found)
+        write(path, filled("figures-poster.md").replace("width_mm = 356\n", "width_mm = 400\n")
+              .replace("heading = #40739E", "heading = #9FB8CC").replace("min_contrast = 4.5", "min_contrast = 3"))
+        found = self.run_script("check", path).stderr
+        self.assertIn("[venue.column] width_mm is 400 mm, wider than one column of the grid (356.7 mm).", found)
+        self.assertIn("[colour] heading on page has a contrast of 2.", found)
+        self.assertIn("[colour] min_contrast must be at least 4.5", found)
+        write(path, filled("figures-poster.md").replace("[grid]\ncolumns = 3\n", "[grid]\ncolumns = 40\n"))
+        self.assertIn("[grid] leaves no room for the columns", self.run_script("check", path).stderr)
+        write(path, filled("figures-poster.md").replace("accent = #273C75\n", "accent = #273C75\nshade = #000000\n"
+                                                        "pairs = text/banner\n"))
+        found = self.run_script("check", path).stderr
+        self.assertIn("[colour] has an unknown key shade", found)
+        self.assertIn("[colour] text on banner has a contrast of", found)
+        write(path, filled("figures-poster.md").replace("[page]\n", "[paper]\n"))
+        self.assertIn("A poster profile needs [page].", self.run_script("check", path).stderr)
+
+    def test_figures_poster_writes_the_beamer_colour_theme(self):
+        path = os.path.join(self.project, ".agents", "voice", "figures-poster.md")
+        write(path, filled("figures-poster.md"))
+        out = os.path.join(self.project, "posters", "docking", "figures")
+        result = self.run_script("figures", out, "--poster", "--project", self.worktree)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(out, "beamercolorthemeprofile.sty"), encoding="utf-8") as handle:
+            theme = handle.read()
+        self.assertIn("\\definecolor{posterbanner}{HTML}{40739E}", theme)
+        self.assertIn("\\definecolor{posteralert}{HTML}{E8F4FF}", theme)
+        self.assertIn("\\setbeamercolor{headline}{fg=posterbannertext,bg=posterbanner}", theme)
+        for name in ("profile.mplstyle", "figstyle.sty"):
+            self.assertTrue(os.path.isfile(os.path.join(out, name)), name)
+        self.assertNotIn("beamercolorthemeprofile", " ".join(os.listdir(os.path.join(self.project, ".agents"))))
+
+    def test_figures_refuses_an_unapproved_profile(self):
+        path = os.path.join(self.project, "figures.md")
+        write(path, filled("figures.md").replace("**Approved:** 2026-12-14", "**Approved:** never"))
+        result = self.run_script("figures", os.path.join(self.project, "out"), "--profile", path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not approved", result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.project, "out")))
+        self.assertEqual(self.run_script("figures", "out", "--slides", "--project", self.worktree).returncode, 1)
+
+    def test_measure_figure_reads_size_fonts_lines_and_colours(self):
+        path = os.path.join(self.project, "tiny.pdf")
+        with open(path, "wb") as handle:
+            handle.write(tiny_pdf())
+        command = ["uv", "run", "--offline", "--no-config", "--quiet", "--script",
+                   os.path.join(SKILL, "scripts", "measure_figure.py"), path]
+        try:
+            result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        except OSError:
+            self.skipTest("uv is not installed")
+        if result.returncode != 0 and "network" in result.stderr:
+            self.skipTest("PyMuPDF is not in uv's cache and the network is off")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        import json
+        measured = json.loads(result.stdout)
+        self.assertEqual((measured["width_mm"], measured["height_mm"]), (35.28, 17.64))
+        self.assertEqual(measured["text_pt"], [6.0])
+        self.assertEqual(measured["line_pt"], [0.5])
+        self.assertEqual(measured["fonts"], [{"name": "Helvetica", "type": "Type1", "embedded": False}])
+        self.assertIn({"colour": "#FF0000", "stroke": 1}, measured["colours"])
+        self.assertNotIn("layout", measured)
+        result = subprocess.run(command + ["--layout"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                universal_newlines=True)
+        layout = json.loads(result.stdout)["layout"]
+        self.assertEqual([(item["text"], item["size"], item["colour"]) for item in layout["lines"]],
+                         [("Hi", 6.0, "#000000")])
+        self.assertAlmostEqual(layout["lines"][0]["bbox_mm"][0], 3.53, places=1)
+        self.assertEqual(layout["images"], [])
+
+    def test_the_script_keeps_to_python_3_6(self):
+        import ast
+        with open(SCRIPT, encoding="utf-8") as handle:
+            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

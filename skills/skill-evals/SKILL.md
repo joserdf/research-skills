@@ -1,0 +1,116 @@
+---
+name: skill-evals
+description: Test what agents do with a skill's text - run behaviour cases in Claude Code, opencode or codex, headless, several times each, grade the transcripts with assertions and a blind model, and compare pass rates between versions of the skills. Use when the user wants to test, evaluate or benchmark a skill, check that a rewording did not change behaviour, or write eval cases for their own skills.
+---
+
+# Skill evals
+
+A skill's scripts have unit tests; its text does not. A rule such as "ask
+through the question tool" or "never read the vault" holds only as long as
+agents follow the words, and rewording a paragraph can change that with no
+script changing. This skill runs **cases**: an agent starts in a small
+workspace with the skill installed, gets a prompt, and its transcript and the
+files it leaves are checked against what the rule says.
+
+The runner is `scripts/evals.py`, in this skill's folder; it needs Python 3.6
+or newer and nothing else, except that Claude runs go through the Claude Agent
+SDK, which `uv` fetches into a cache on first use. Paths that start with
+`references/` or `scripts/` are inside this skill's folder.
+
+Every question to the user goes through the user-question tool
+(`AskUserQuestion` in Claude Code), with a recommended answer first.
+
+## Steps
+
+1. **Find the cases.** A case folder holds `cases/<id>.yaml` and the fixtures
+   they use (see `references/cases.md`). The research-skills repository keeps
+   its own at `evals/`; the user's cases for their own skills live wherever
+   they like, outside the skills they test if those are installed copies. To
+   write a case, take one rule, name the file and heading it comes from, and
+   make the situation the smallest one in which an agent could break it.
+   Prefer checks the transcript can settle; use a `grader` question only for
+   what no pattern can judge.
+2. **Check them.** `python3 scripts/evals.py check <cases>`. Fix every problem
+   it lists. For a new case, `run ... --setup-only` builds its workspace
+   without an agent, so the setup can be looked at before it costs a run.
+3. **Agree on the run.** Ask which agents (`claude`, `opencode`, `codex`;
+   `claude-cli` is `claude -p` with no question tool), how many runs per case
+   (3 by default; agents vary, and one run says little), which model where it
+   matters (opencode needs `--model`), and where the results go: a folder
+   outside every repository, such as `~/skill-evals/<date>`. Say what it
+   costs: each run is a full agent session, minutes long, on the user's own
+   logins and quota.
+4. **Run.**
+   `python3 scripts/evals.py run --cases <cases> --skills <skills folder> --agent <agent> --out <results> [--runs 3] [--case <id>]...`.
+   Run it in the background for long sets and tell the user when it is done.
+   It grades as it ends and prints a table.
+5. **Grade the open questions.** When it reports grader questions queued, run
+   `python3 scripts/evals.py judge <results>` (a tool-less `claude -p`; or
+   `--with opencode|codex`). The grader sees the transcript and the files
+   with every path replaced, and never the agent's name or the skills'
+   version. The user may decide an item instead:
+   `evals.py verdict <results> <item> pass|fail --reason "..."`.
+6. **Compare.** `python3 scripts/evals.py drift <old results> <new results>`
+   puts the pass rates of two versions side by side and marks each
+   REGRESSION, improved or same.
+7. **Tell the user** the pass rate per case and agent, each failing check with
+   its reason (from `report` and each run's `grades.json`), and what in the
+   skill's text the failures point to. A case that fails is a finding about
+   the skill or about the case; never loosen a case to make it pass without
+   saying so and why.
+
+## What a run is
+
+Each run is a fresh session, `<results>/<case>/<agent>/run-<n>/`:
+
+- `workspace/`: the fixture after the run, with the skills under test in
+  `.agents/skills/` (linked from `.claude/skills/` for Claude);
+- `raw.jsonl` (what the agent printed), `events.jsonl` (the same, in one shape
+  for every agent), `stderr.txt`, `meta.json` (agent, model, the skills'
+  commit and a hash of their files, seconds, status), `grades.json`.
+
+When the agent asks a question, the runner answers it: with the case's scripted
+answer when one matches, else the option marked recommended, else the first.
+Claude gets the answer through its question tool. opencode and codex get it as
+the next turn of the same session. `answer_rounds` caps how many questions get
+answers; at the cap, the run stops.
+
+## Isolation
+
+- **Your setup stays out.** Claude runs load only the workspace's project
+  settings and no MCP servers. opencode runs standalone, with a temporary
+  home that holds only your provider settings and login. codex gets a
+  temporary `CODEX_HOME` with only your login. Your own instructions, skills,
+  agents and servers never enter a run, so a result says what the skill
+  does, not what your setup adds.
+- **Logins are copied, then deleted.** The copies live in a private temporary
+  folder outside the results and are removed when the run ends. Claude's login
+  is never copied; the SDK uses it in place.
+- **The environment is filtered.** Only the variables a run needs pass (paths,
+  locale, proxies, the agents' API keys), and the case's own `env` is added.
+- **Shell commands are not confined.** Claude's edits and writes outside the
+  workspace are refused, but a shell command can touch any file you can.
+  opencode runs with `--auto` and codex with `--sandbox workspace-write`.
+  Run cases you have read, from fixtures you trust. Agents also look around:
+  a run may list folders beyond the workspace (data in other projects, the
+  GPU), and what it finds there can change what it does, so results from
+  two machines can differ.
+- **Results never go into a repository** that holds the cases or the skills;
+  `run` refuses such an `--out`. Do not commit them: they hold transcripts.
+
+## What a check can see
+
+The agents' headless transcripts differ. Claude shows tool batches, what its
+subagents do, and calls to its question tool. opencode shows batches and its
+question tool, but not inside subagents. codex shows none of the three. A
+check that needs what an agent does not show is `n/a` for that agent and does
+not count; `references/cases.md` lists which checks those are.
+
+## Credits
+
+The case format, the runner/grader split, the blind grader queue, the
+drift table and the selftest of hand-written transcripts follow the
+evaluation design of task-observer by rebelytics
+(<https://github.com/rebelytics/one-skill-to-rule-them-all>, `evals/README.md`,
+CC BY 4.0). Only the design is used; the text and code here are new, and
+extend it to opencode and codex.

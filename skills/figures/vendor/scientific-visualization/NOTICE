@@ -1,0 +1,36 @@
+K-Dense scientific-visualization, scripts subset
+
+Source:   https://github.com/K-Dense-AI/scientific-agent-skills
+Commit:   157fc7be3a4b6784821be0b58fa19d69b26990e0 (2026-12-14)
+Copied:   2026-12-18
+Licence:  MIT, in LICENSE.md (copied unchanged from the repository root).
+          Copyright (c) 2025 K-Dense Inc.
+
+Files taken, unchanged
+- skills/scientific-visualization/scripts/_common.py -> scripts/_common.py
+- skills/scientific-visualization/scripts/image_metadata.py -> scripts/image_metadata.py
+- skills/scientific-visualization/scripts/palette_audit.py -> scripts/palette_audit.py
+- skills/scientific-visualization/assets/color_palettes.py -> assets/color_palettes.py
+
+Not taken
+- SKILL.md, references/, the style presets, export and preview scripts and
+  mplstyle files: research-skills has its own figure style (the voice
+  skill's figure profile and baseline, the report skill's figure.mplstyle).
+
+How research-skills uses them
+- image_metadata.py inspects a raster, SVG, PDF or EPS figure (size, DPI at
+  a target width, fonts of a PDF's first page) and screens it against
+  limits. It needs Pillow and pypdf: run it with
+  uv run --with pillow --with pypdf python3 scripts/image_metadata.py ...
+- palette_audit.py checks WCAG contrast of colours against a background and
+  a grayscale separation heuristic. It needs only the standard library
+  (Python 3.7 or later). Run it from any folder; it finds _common.py and
+  assets/color_palettes.py beside it.
+- Both scripts use the network for nothing.
+
+Note
+- color_palettes.py lists Paul Tol's bright scheme in the order of Tol's
+  technical note, issue 3.2 (blue, red, green, yellow, cyan, purple, grey).
+  The report skill's figure.mplstyle cycles the same seven colours in
+  another order (yellow after cyan and purple). Both are Tol's colours;
+  only the order differs.

@@ -12,7 +12,24 @@ before a run. finish_experiment.py runs the whole check before the merge.
 
 The title lines and the headings come from experiment-template/, which is
 beside this script. The plan of an abandoned experiment is not checked.
-STATE.md must have a phase that fits the status in README.md.
+STATE.md must have a phase that fits the status in README.md. Every file in
+reviews/ must have the form that reviews.py describes, and the phases executing,
+verifying and reporting need a complete review of the plan there. Every file in
+questionnaires/ must pass questionnaire.py check. The phase closed needs a
+RETRO.md that passes retro.py check. The Validators section of PLAN.md must
+declare the validators or say why there are none; from the phase executing
+on, each must be in the vault (when the vault is on this machine) with the
+sha256 the plan declares, and from the phase reporting on VALIDATION.md must
+hold each result, a failure only with the decision result (vault.py). Each
+item of Measurements must declare its evaluation type, which caps the claims
+made from it (EVALUATIONS). The Waves of STATE.md must have the form that
+waves.py describes, a run marked done must have a completed run.json, and the
+phases reporting and closed need every wave accepted.
+
+It also warns, without failing, about a figure CSV that holds a seeded random
+sequence, and about a Blockers entry of STATE.md whose `Attempts:` line counts
+STALL_ASK or more attempts while Pending decisions is empty: the user is asked
+before another attempt.
 """
 
 import argparse
@@ -25,6 +42,13 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
+sys.path.insert(0, HERE)
+import questionnaire  # noqa: E402
+import retro  # noqa: E402
+import reviews  # noqa: E402
+import vault  # noqa: E402
+import waves  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -39,8 +63,22 @@ PHASES_OF = {
     "finished": ["closed"],
     "abandoned": ["closed"],
 }
-MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md"]
+# The phases that need a complete review of the plan in reviews/.
+REVIEWED = ["executing", "verifying", "reporting"]
+MARKDOWN = ["PLAN.md", "README.md", "STATE.md", "NOTES.md", "RETRO.md", "VALIDATION.md"]
 FIGURE = [".py", ".pdf", ".csv"]
+# The evaluation types of a measurement, and the claim each allows (the agents block repeats them).
+EVALUATIONS = {
+    "ground-truth": "performance on that reference data",
+    "proxy": "agreement with the proxy, never the quantity it stands for",
+    "self-supervised": "a change relative to a baseline under the same measure",
+    "simulation": "a result in simulation (in silico), never about the real system",
+    "human": "the judges' view, with their number and their agreement",
+}
+EVALUATION = re.compile(r"\(evaluation: *([a-z-]+)\)")
+# Attempts at one blocker: after 2 without progress the approach changes (agents block), after STALL_ASK the user decides.
+ATTEMPTS = re.compile(r"^\W*Attempts:\W*(\d+)", flags=re.MULTILINE)
+STALL_ASK = 4
 
 
 def read(path):
@@ -77,6 +115,29 @@ def form_problems(name, text, template):
 
 def question_of(text):
     return " ".join(dict(sections_of(text)).get("Question", "").split())
+
+
+def measurement_problems(plan):
+    """Each item of Measurements, with the lines indented under it, declares one evaluation type."""
+    text = dict(sections_of(plan)).get("Measurements")
+    if not text:
+        return []
+    items = []
+    for line in text.splitlines():
+        if line.startswith("- "):
+            items.append(line)
+        elif items and line[:1] in (" ", "\t"):
+            items[-1] += " " + line.strip()
+    form = "'- <name>: <definition> (evaluation: <type>)', with a type of: " + ", ".join(EVALUATIONS)
+    if not items:
+        return ["PLAN.md: Measurements must list each measurement as " + form + "."]
+    problems = []
+    for item in items:
+        found = EVALUATION.findall(item)
+        if len(found) != 1 or found[0] not in EVALUATIONS:
+            short = item if len(item) <= 70 else item[:67] + "..."
+            problems.append("PLAN.md: Measurements: '{}' must read {}.".format(short, form))
+    return problems
 
 
 def readme_problems(readme, plan, status):
@@ -249,6 +310,19 @@ def figure_rng_warnings():
     return warnings
 
 
+def stall_warnings(state):
+    """A warning when a blocker took STALL_ASK attempts or more and no decision is pending with the user."""
+    pieces = HEADING.split(COMMENT.sub("", state or ""))
+    sections = dict(zip(pieces[1::2], pieces[2::2]))
+    pending = sections.get("Pending decisions", "").strip()
+    counts = [int(found) for found in ATTEMPTS.findall(sections.get("Blockers", ""))]
+    stalled = [count for count in counts if count >= STALL_ASK]
+    if not stalled or pending not in ("", "None", "None."):
+        return []
+    return ["STATE.md: a blocker took {} attempts. Ask the user how to go on before another, and record the "
+            "question under Pending decisions.".format(max(stalled))]
+
+
 def find_problems(plan_only):
     plan = read("PLAN.md")
     readme = read("README.md")
@@ -260,6 +334,9 @@ def find_problems(plan_only):
             problems.append("PLAN.md is missing.")
         else:
             problems += form_problems("PLAN.md", plan, read(os.path.join(TEMPLATE, "PLAN.md")))
+            if "## Validators" in plan:
+                problems += vault.declared(plan)[1]
+            problems += measurement_problems(plan)
     if plan_only:
         return problems
     if readme is None:
@@ -273,7 +350,69 @@ def find_problems(plan_only):
     else:
         problems += form_problems("STATE.md", state, read(os.path.join(TEMPLATE, "STATE.md")))
         problems += state_problems(state, status)
+        problems += review_problems(state)
+        problems += ["questionnaires/" + problem if not problem.startswith("STATE.md") else problem
+                     for problem in questionnaire.problems_in(state)]
+        found = PHASE.search(state)
+        if found and found.group(1) == "closed":
+            problems += retro.retro_problems(".")
+        if plan is not None and status != "abandoned":
+            problems += validator_problems(plan, found.group(1) if found else None)
+        if status != "abandoned":
+            problems += waves.problems(state, found.group(1) if found else None, complete_review)
     return problems + folder_problems() + run_problems()
+
+
+def validator_problems(plan, phase):
+    """The validators of PLAN.md against the vault once executing, and VALIDATION.md once reporting."""
+    entries = vault.declared(plan)[0]
+    if not entries or phase not in REVIEWED + ["closed"]:
+        return []
+    problems = []
+    project = os.path.dirname(os.path.dirname(os.path.realpath(os.getcwd())))
+    folder = vault.vault_of(project)
+    if folder is None:
+        problems.append("PLAN.md declares validators, but the project has no vault. Run vault.py init.")
+    elif os.path.isdir(folder):
+        stored = vault.bundles(os.path.join(folder, os.path.basename(os.path.realpath(os.getcwd()))))
+        for name, kind, digest, what in entries:
+            if name not in stored:
+                problems.append("PLAN.md declares {}, which is not in the vault.".format(name))
+            elif stored[name][1] != digest:
+                problems.append("PLAN.md: {} in the vault is not the one the plan declares (sha256). A changed "
+                                "validator is a plan amendment, approved by the user.".format(name))
+    if phase in ("reporting", "closed"):
+        text = read("VALIDATION.md")
+        if text is None:
+            problems.append("VALIDATION.md is missing. At the phase reporting, write it with vault.py reveal.")
+        else:
+            for name, kind, digest, what in entries:
+                heading = re.search(r"(?m)^## {} \([a-z-]+\): (passed|failed)\s*$".format(name), text)
+                if not heading:
+                    problems.append("VALIDATION.md has no result of {}. Write it again with vault.py reveal.".format(name))
+                elif heading.group(1) == "failed" and not re.search(
+                        r"(?m)^\*\*Decision:\*\* result", text[heading.end():].split("\n## ", 1)[0]):
+                    problems.append("VALIDATION.md: {} failed without the decision result.".format(name))
+    return problems
+
+
+def complete_review(path, kind):
+    found_kind, covers, problems = reviews.parse(path)
+    return found_kind == kind and not problems
+
+
+def review_problems(state):
+    """The form of every file in reviews/, and the plan review that executing needs."""
+    problems = reviews.problems_in(".")
+    found = PHASE.search(state)
+    phase = found.group(1) if found else None
+    if phase in REVIEWED and not reviews.complete(".", "plan"):
+        message = (
+            "STATE.md: the phase is `{}`, but reviews/ holds no complete review of the plan. "
+            "Review PLAN.md with the review skill, and decide every finding, before executing."
+        )
+        problems.append(message.format(phase))
+    return problems
 
 
 def main():
@@ -285,7 +424,7 @@ def main():
         return 2
     problems = find_problems(options.plan)
     if not options.plan:
-        for warning in figure_rng_warnings():
+        for warning in figure_rng_warnings() + stall_warnings(read("STATE.md")):
             print("check_experiment: warning: " + warning, file=sys.stderr)
     if not problems:
         return 0

@@ -1,0 +1,31 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[justification=raggedright]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup[table]{position=above, skip=6pt}
+\graphicspath{{figures/}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+
+\title{Supplementary material: TITLE}
+\author{AUTHORS}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+% Methods, figures and tables that the paper cites as S1, S2, ... and that
+% do not fit in it. Each figure comes from figures/ of the paper, with its
+% script and its data beside it.
+
+\IfFileExists{references.bib}{\bibliographystyle{unsrturl}\bibliography{references}}{}
+
+\end{document}

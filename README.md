@@ -47,9 +47,38 @@ project, the agent keeps four habits:
 - **It writes a report when you ask for one.** The report is a short PDF for a
   human reader, which says what the experiment asked, what was done and what
   was found.
+- **It keeps what ran apart from what was judged.** A wave of runs that
+  finished is done, read from the run records; it is accepted only when you or
+  a fresh reviewer has looked at its outputs, never by the agent that ran it.
+  Each measurement in the plan declares what it is measured against (ground
+  truth, a proxy, a simulation...), and no claim in a report or paper goes
+  further than that allows.
+- **It keeps long executions going while nobody looks.** A wave too large to
+  start at once runs as a queue, with a cap on parallel runs, GPU slots and
+  retries after running out of memory, or as a Slurm job array. A watchdog on
+  each machine writes down runs that died, went quiet or left their GPUs idle.
+  In Claude Code, a stop hook reminds the agent of waves still open before it
+  ends its turn.
+- **It checks an experiment with validators its executor never sees.** While
+  planning, a fresh agent writes each check (a script, held-out data, hidden
+  tests or a checklist) into a vault outside the project, and the plan records
+  its sha256. Another session executes the plan, a third runs the validators
+  and learns only pass or fail, and the full results are revealed in the
+  report.
 - **It reads a paper in full before it summarises it.** The summary is a note
   with the same sections for every paper, and the agent goes back to these
   notes when it plans the next experiment.
+- **It checks that each cited note says what the text says.** Before a final
+  report, a paper or a literature search, a fresh agent gives every sentence
+  that cites a note a verdict: supported, partial, unsupported or from the
+  wrong source. A number missing from the cited notes is caught by a script.
+  Doubts the reader marked as `[uncertain: <why>]` are listed, and text from
+  outside the project reaches other agents fenced as data, never as
+  instructions.
+- **It researches a question on the web without making things up.** An
+  investigation keeps the passages each researcher relied on, its report
+  cites only those, and the same claim check holds every cited sentence to
+  them.
 
 ## The skills, and the rules for everyday work
 
@@ -62,11 +91,27 @@ start one by itself when your request plainly asks for it.
 | --- | --- | --- |
 | `research-setup` | Once, when you start using `research-skills` in a project | It prepares the project. |
 | `experiment` | When you have an idea that you want to test | It looks at what the project has already done, then interviews you in rounds through the question tool, each question with its recommended answer, records each settled decision as an ADR you approve, and writes the plan. It stops when you approve the plan. |
+| `reproduce` | When you want to reproduce a paper's results | It plans the reproduction as an experiment: an ambiguity audit of the method with a quote or the alternatives for every choice, a look for the authors' code, the open choices settled as ADRs, the reported numbers sealed in validators, and the paper hidden from the session that implements it. |
 | `execute` | When the plan is approved | It runs the whole plan in waves of parallel runs, checks for blockers before each wave, logs blockers in `STATE.md` and keeps independent work going, and verifies the result against the plan. |
 | `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
+| `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text blind; you decide each finding, and the review is kept in `reviews/`. |
 | `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
-| `voice` | Once per language | It builds your voice profile from samples of your writing and an interview. |
+| `voice` | Once per language, and once for your figures | It builds your voice profile from samples of your writing and an interview, and in the same way your slides and poster voices and your figure styles for documents, slides and posters. |
+| `figures` | For every figure of a report or a paper | It plans each figure that is not a plot with you before drawing it (diagrams, chemical structures, renders, images, composites, hand-made ones), builds it from pinned inputs, measures it against your figure style or the baseline, and has a fresh critic judge it in rounds until no finding is open. |
+| `molrender` | When a figure shows a 3D structure drawn by PyMOL or ChimeraX | It builds the render from a script with a fixed view, at the printed size, and records the tool's version for the figure's plan. |
+| `blender` | When a figure needs a Blender render of a structure | It renders with Molecular Nodes from a locked script, headless, so that a rebuild gives the same file. |
+| `images` | When a figure is a micrograph, a gel, a photograph or a screenshot | It crops, draws scale bars and captures pages at a fixed size, and writes a provenance file that chains every step back to the original. |
+| `latex` | When a LaTeX build fails or warns, before a final PDF, and for slides and posters | It reads the build log (undefined references and citations, pending reruns, bibliography errors, missing fonts and characters, overfull boxes) and says how to fix each; final reports and papers are refused while one that changes the PDF's content is open. Slides and posters are rendered and looked at, since their logs miss overflows. |
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
+| `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
+| `investigate` | When you want a question answered from the web and the papers in hours, such as which tool, dataset or method to use | It plans the research with you, sends parallel researchers that save the passages they rely on, has one writer report only what those passages say, checks every cited sentence against them, and passes the papers you pick to `ingest` or starts a literature search from it. |
+| `brainstorm` | When you have an idea to shape before any experiment | It turns the idea into research questions and competing hypotheses (prediction, refutation, prior evidence, cost), ranks each question's hypotheses by an Elo tournament of debates between fresh agents, and puts the ones you choose on the roadmap. |
+| `questionnaire` | When a decision of an experiment waits on what someone outside knows | It writes a questionnaire that person can answer without the project, keeps the decision pending in `STATE.md` while you send it, and settles the decision from their answers, word for word, as an ADR. |
+| `retro` | Before an experiment is closed, finished or abandoned | It goes through the experiment's history, blockers, amendments, failed runs and reviews with you, writes `RETRO.md`, adds the lessons you approve to `LESSONS.md` (read by later plans and brainstorms) and the changes to the skills you approve to `.agents/proposals.md`. Closing an experiment needs it. |
+| `paper` | When closed experiments are ready to be published | It writes the paper in LaTeX with you in a fixed order (figures and tables, Results, Methods, Discussion, Introduction, Conclusion, Abstract, title, statements, supplement), checks every number of the Abstract and Results against the experiments' reports, reviews it before the final PDF, and formats it for the venue last. It can keep the paper on Overleaf as a git submodule. |
+| `poster` | When closed experiments go to a conference as a poster | It makes the poster in LaTeX (the gemini theme) with you in a fixed order (venue and story, figures at column width, text block by block, title and authors), checks every number against the experiments' reports, measures the built poster (page, type sizes, margins, grid, overlaps, image resolution, fonts) and has a fresh critic judge it in rounds, then a sealed review and a print and peer checklist before the final PDF. |
+| `roadmap` | When you want to see, add or settle the project's research questions | It keeps one item per question (hypothesis, prediction, refutation, prior evidence, cost, status) in the backend chosen at setup: files in `roadmap/`, GitHub issues or Plane work items. It shows you every write first, and moving to another backend migrates the questions. |
+| `skill-evals` | When you change a skill's text, or want to know whether agents follow your own skills | It runs behaviour cases (a small workspace, a prompt, what must be true afterwards) in Claude Code, opencode or codex, headless and several times each, answers the agent's questions, grades the transcripts with assertions and a blind model that never learns which agent or version ran, and compares pass rates between versions. |
 
 The rest of the work needs no skill. To start a run, to send it to a cluster
 and follow it there, or to close an experiment, you ask in your own words, for
@@ -84,8 +129,10 @@ benchmark.
    suggest: how to word the question exactly, how the result will be judged,
    which data to use. Each settled decision becomes a short decision record
    that you approve.
-2. It writes the plan to a file and tells you where it is. You read it, ask for
-   changes if you want any, and approve it.
+2. It writes the plan to a file and tells you where it is. You agree on how
+   the result will be checked from outside, and a fresh agent writes those
+   validators into the project's vault, out of the executing agent's sight.
+   You read the plan, ask for changes if you want any, and approve it.
 3. You ask it to execute the plan. It groups the runs into waves that can run
    in parallel, shows you the waves and what could block them, and after your
    approval runs them, recording where it stands in `STATE.md`. If a run belongs on another machine, such as a
@@ -171,7 +218,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/execute .agents/skills/report .agents/skills/revise .agents/skills/voice .agents/skills/ingest .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/skill-evals .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
@@ -189,10 +236,23 @@ after a restart, clone it again with the first line of the installation.
   Portuguese support for reports in Portuguese), and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.
+- For the `figures` skill, only what each kind of figure uses: RDKit
+  (fetched by uv) for chemical structures, PyMOL or ChimeraX for renders
+  (Blender and Molecular Nodes are fetched by uv), Playwright's Chromium or
+  Google Chrome for screenshots, and the draw.io desktop app or Inkscape for
+  figures drawn in them. The skills never install them for you.
+- For the `latex` skill, the same LaTeX installation; `pdftoppm` (poppler)
+  to render slides and posters, and, optionally, `chktex` for style advice.
+- For the `poster` skill, the same LaTeX installation with LuaLaTeX and
+  beamerposter, the Raleway and Lato fonts (the gemini theme's), and uv,
+  which fetches PyMuPDF to measure the poster.
 - An agent that is allowed to commit in your project, because the skills commit
   their work. For a run on another machine the agent also needs the network,
   since it reaches the machine over SSH. Codex blocks both in its default
   sandbox, and how much to allow is your choice.
+- For the `skill-evals` skill, the agents you test with (`claude`, `opencode`,
+  `codex`) logged in, and uv, which fetches the Claude Agent SDK for Claude
+  runs.
 
 ## Running the tests
 
@@ -202,10 +262,42 @@ The scripts have tests, for those who want to change them:
 
 The full suite needs git and Python 3.9 or later.
 
+The skills' text has behaviour cases in `evals/`, run with the `skill-evals`
+skill against the agents themselves. They cost agent time, so they are not part
+of the suite. A run of every case with Claude:
+
+    python3 skills/skill-evals/scripts/evals.py run --cases evals/cases --skills skills --agent claude --out ~/skill-evals/$(date +%F)
+
 ## Licence
 
 The project uses the MIT licence in `LICENSE`. The RNG checks include
 [material adapted from rngdetect](skills/harness/rng/NOTICE) under the
 [Apache 2.0 licence](skills/harness/rng/LICENSE). The catalogs of the `revise`
 skill are adapted from humanizer and academic-humanizer, both under the MIT
-licence; see [its NOTICE](skills/revise/NOTICE).
+licence; see [its NOTICE](skills/revise/NOTICE). The `review` skill adapts
+ideas from ghost-writer (MIT) and the Elephant-Goldfish Model (Apache 2.0); see
+[its NOTICE](skills/review/NOTICE).
+
+Vendored copies, each with its licence and a NOTICE of the source commit and
+the changes made:
+
+- draw.io's diagram skill (Apache 2.0):
+  [NOTICE](skills/figures/vendor/drawio/NOTICE);
+- Anthropic's webapp-testing and theme-factory skills (Apache 2.0):
+  [NOTICE](skills/figures/vendor/webapp-testing/NOTICE),
+  [NOTICE](skills/figures/vendor/theme-factory/NOTICE);
+- K-Dense's scientific-visualization scripts (MIT):
+  [NOTICE](skills/figures/vendor/scientific-visualization/NOTICE);
+- the gemini beamerposter theme by Anish Athalye (MIT):
+  [NOTICE](skills/poster/vendor/gemini/NOTICE);
+- K-Dense's poster checklist and review checks (MIT), adapted and
+  re-implemented: [NOTICE](skills/poster/vendor/latex-posters/NOTICE).
+
+Other skills follow the design of published work without copying its text or
+code: ARIS (MIT) for gates, the watchdog and the queue; hyperresearch (MIT)
+for the claim check, untrusted-source fences, the Stop hook and the patch
+log; open_deep_research (MIT) for `investigate`; Zhu et al., PaperBanana
+(arXiv:2601.23265, CC BY 4.0) for figure plans and critic rounds; paper2code
+(MIT) for `reproduce`; dembrandt for `voice.py extract`; Noi1r's beamer skill
+(MIT) for rendering slides and posters to look at them; and task-observer by
+rebelytics (CC BY 4.0) for `skill-evals`.

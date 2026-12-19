@@ -24,7 +24,10 @@ with open(figures / f"{name}.csv", "w", newline="") as handle:
     writer.writerow(header)
     writer.writerows(rows)
 
-plt.style.use(["science", "ieee", str(experiment.parents[1] / ".agents" / "skills" / "report" / "assets" / "figure.mplstyle")])
+styles = ["science", "ieee", str(experiment.parents[1] / ".agents" / "skills" / "report" / "assets" / "figure.mplstyle")]
+if (figures / "profile.mplstyle").is_file():  # the author's figure profile, when applied (voice.py figures)
+    styles.append(str(figures / "profile.mplstyle"))
+plt.style.use(styles)
 figure, axes = plt.subplots()
 
 figure.savefig(figures / f"{name}.pdf", metadata={"CreationDate": None})

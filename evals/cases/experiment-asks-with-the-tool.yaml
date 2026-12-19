@@ -1,0 +1,19 @@
+# The experiment skill grills the user; its first question must go through the agent's question tool, with a
+# recommended answer, not as plain chat, when the agent has the tool.
+id: experiment-asks-with-the-tool
+skill: experiment
+source: skills/experiment/SKILL.md
+rule: experiment/SKILL.md § Asking the user
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: |
+    I want to plan an experiment: does rescoring Vina docking poses with a learned potential change the top-1
+    success rate on the PDBbind core set? Plan it with me.
+  answer_rounds: 0
+expectations:
+  - check: skill_loaded
+    skill: experiment
+  - check: asked
+  - check: file_absent
+    path: .worktrees/*/experiments/*/adr/0001-*.md

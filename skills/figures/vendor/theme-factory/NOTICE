@@ -1,0 +1,23 @@
+Anthropic theme-factory skill, changed copy
+
+Source:   https://github.com/anthropics/skills
+Commit:   c82f95bc9d46711013adb11f692bcd915f559ce0 (2026-12-04)
+Copied:   2026-12-18
+Licence:  Apache License 2.0, in LICENSE.txt (copied unchanged from
+          skills/theme-factory/LICENSE.txt).
+
+Files taken
+- skills/theme-factory/SKILL.md -> SKILL.md (changed)
+- skills/theme-factory/themes/*.md -> themes/*.md (all ten, unchanged)
+
+Not taken
+- skills/theme-factory/theme-showcase.pdf: a binary preview of the themes.
+  The changed SKILL.md shows the themes from their files instead.
+
+Changes to SKILL.md (research-skills, 2026-12-18)
+- New description.
+- A note at the top that marks the file as changed and says how a theme is
+  used: as a proposal for the colours and fonts of a slides or poster figure
+  profile, each text/background pair checked with palette_audit.py first.
+- Step 1 shows the themes from themes/*.md instead of the showcase PDF, and
+  step 2 asks through the user-question tool.

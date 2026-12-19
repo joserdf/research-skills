@@ -19,8 +19,13 @@ recorded as running, when the history of the branch has lost the commit that a
 run names, while a run keeps an outputs folder of its own inside the worktree,
 while the worktree holds a file that git ignores for another reason, which may
 be worth keeping, and while the experiment does not pass check_experiment.py.
-It does not resolve conflicts: when the merge fails, it undoes the merge and
-says so.
+
+Before it merges, it merges the main branch into the experiment's branch inside
+the worktree (sync_worktree.py), so the experiment is checked as it will land.
+When that merge conflicts, it is left in place in the worktree to resolve and
+commit there. It does not resolve conflicts: when the merge into the main
+branch fails, it undoes that merge and says so. It drops the session's claim
+on the worktree (claim.py).
 """
 
 import argparse
@@ -30,6 +35,12 @@ import os
 import re
 import subprocess
 import sys
+
+sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import claim  # noqa: E402
+import sync_worktree  # noqa: E402
+import worktrees  # noqa: E402
 
 STATUS = re.compile(r"^\*\*Status:\*\* `(\w+)`", flags=re.MULTILINE)
 VERBS = {"finished": "Finish", "abandoned": "Abandon"}
@@ -175,6 +186,14 @@ def finish_experiment(name):
     on_a_branch, target = git(project, "symbolic-ref", "--quiet", "--short", "HEAD")
     if not on_a_branch:
         raise Refusal("The project folder is not on a branch.")
+    try:
+        brought = sync_worktree.sync(project, name, worktree)
+    except worktrees.Refusal as refusal:
+        raise Refusal(str(refusal))
+    if brought:
+        problems = form_problems(os.path.join(worktree, "experiments", name))
+        if problems:
+            raise Refusal("After merging {} into the branch, the experiment cannot be finished as it is.\n{}".format(target, problems))
 
     merged, message = git(project, "merge", "--no-ff", "-m", "{} experiment {}".format(VERBS[status], name), name)
     if not merged:
@@ -187,6 +206,7 @@ def finish_experiment(name):
     removed, message = git(project, "worktree", "remove", worktree)
     if not removed:
         raise Refusal("The merge is done, but git could not remove the worktree:\n" + message)
+    claim.release(project, name)
     deleted, message = git(project, "branch", "-d", name)
     if not deleted:
         raise Refusal("The merge is done and the worktree is removed, but git could not delete the branch:\n" + message)

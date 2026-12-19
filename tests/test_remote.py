@@ -50,7 +50,10 @@ def read(path):
 def filled(name):
     """A template with a title, some text under every heading and the status active."""
     text = read(os.path.join(TOOLS, "experiment-template", name)).replace("TITLE", "A toy")
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text).replace("`planned`", "`active`")
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text).replace("`planned`", "`active`")
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
+        "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
 class RemoteTest(unittest.TestCase):
@@ -72,6 +75,11 @@ class RemoteTest(unittest.TestCase):
         write(os.path.join(self.experiment, "PLAN.md"), filled("PLAN.md"))
         write(os.path.join(self.experiment, "README.md"), filled("README.md"))
         write(os.path.join(self.experiment, "STATE.md"), filled("STATE.md").replace("`planning`", "`executing`"))
+        write(
+            os.path.join(self.experiment, "reviews", "2026-01-02-plan.md"),
+            "# Review: plan\n\n**Date:** 2026-01-02\n**Roles:** methods\n\n## Findings\n\nNone.\n\n"
+            "## Summary\n\nNo findings.\n",
+        )
         write(os.path.join(self.experiment, "results.py"), WRITE_RESULTS)
         self.commit("Write the plan", folder=self.worktree)
 

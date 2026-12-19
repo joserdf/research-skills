@@ -1,0 +1,20 @@
+Anthropic webapp-testing skill, changed copy
+
+Source:   https://github.com/anthropics/skills
+Commit:   c82f95bc9d46711013adb11f692bcd915f559ce0 (2026-12-04)
+Copied:   2026-12-18
+Licence:  Apache License 2.0, in LICENSE.txt (copied unchanged from
+          skills/webapp-testing/LICENSE.txt).
+
+Files taken
+- skills/webapp-testing/SKILL.md -> SKILL.md (changed)
+- skills/webapp-testing/scripts/with_server.py -> scripts/with_server.py (unchanged)
+- skills/webapp-testing/examples/console_logging.py -> examples/console_logging.py (unchanged)
+- skills/webapp-testing/examples/element_discovery.py -> examples/element_discovery.py (unchanged)
+- skills/webapp-testing/examples/static_html_automation.py -> examples/static_html_automation.py (unchanged)
+
+Changes to SKILL.md (research-skills, 2026-12-18)
+- New description.
+- A note at the top that marks the file as changed and says how it is used:
+  to explore a page before the images skill captures a screenshot figure.
+  The rest of the file is unchanged.

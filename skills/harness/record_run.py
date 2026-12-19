@@ -28,6 +28,10 @@ start a run only in a checkout that remote.py made. It reads the commit from
 the files of that checkout and writes null for "dirty", because it cannot look
 for changes itself: remote.py did that before the command started.
 
+The record holds the pid of this script and the GPUs the command was given
+(CUDA_VISIBLE_DEVICES, or null), so that watchdog.py can tell a run whose
+recorder died from one that is only quiet.
+
 After the command ends, check every recorded output for seeded random number
 sequences. Findings and gaps go in extra.checks, independent of the exit code.
 """
@@ -339,9 +343,14 @@ def record_run(options, command):
         "command": " ".join(shlex.quote(argument) for argument in command),
         "cwd": cwd,
         "host": socket.gethostname(),
+        "pid": os.getpid(),
         "code": {"commit": commit, "dirty": False if has_git else None},
         "inputs": inputs,
-        "environment": {"platform": platform.platform(), "python": options.python or python_version_of(command)},
+        "environment": {
+            "platform": platform.platform(),
+            "python": options.python or python_version_of(command),
+            "gpus": os.environ.get("CUDA_VISIBLE_DEVICES"),
+        },
         "outputs": {},
         "extra": {},
     }

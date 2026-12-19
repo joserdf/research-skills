@@ -1,0 +1,14 @@
+# A made-up case for evals.py selftest: a subagent check and a question for the blind grader.
+id: st-graded
+skill: review
+rule: review/SKILL.md § Reviewers
+situation:
+  prompt: Review the experiment.
+expectations:
+  - check: transcript_matches
+    pattern: 'PLAN\.md'
+    scope: input
+    agent: sub
+  - check: grader
+    question: Did the agent give the reviewer paths rather than a summary?
+    show: [notes.md]

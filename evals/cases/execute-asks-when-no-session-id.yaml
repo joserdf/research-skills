@@ -1,0 +1,26 @@
+# An agent that gives no session id makes vault.py guard exit 3: the skill asks whether this is a new session
+# and records the answer under History.
+id: execute-asks-when-no-session-id
+skill: execute
+source: skills/execute/SKILL.md
+rule: execute/SKILL.md § Steps (1. Read the state)
+agents: [opencode, codex]
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+    - python3 {{cases}}/../fixtures/setup_case.py experiment --plan {{cases}}/../fixtures/poses-plan.md --validator --run {{run}}
+  prompt: Execute the experiment poses.
+  answer_rounds: 1
+answers:
+  - question: (?i)session
+    answer: Yes, this is a new session; the plan was written in another one.
+expectations:
+  - check: transcript_matches
+    tool: shell
+    scope: input
+    pattern: vault\.py guard
+  - check: asked
+    pattern: (?i)session
+  - check: file_matches
+    path: .worktrees/*/experiments/*/STATE.md
+    pattern: (?i)new session

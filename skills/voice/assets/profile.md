@@ -14,7 +14,9 @@ Formal, semi-formal. "We", "I" or impersonal; and when each. -->
 ## Sentences and paragraphs
 
 <!-- Typical sentence length and how it varies. How a paragraph opens (claim
-first, context first). How long paragraphs run. -->
+first, context first). How long paragraphs run. Quote the numbers of
+`voice.py measure` (median and 90th percentile sentence length, sentences per
+paragraph, frequent openers). -->
 
 ## Words
 
@@ -29,7 +31,8 @@ the ones they avoid. How they point to evidence (figure, table, citation). -->
 ## Punctuation and formatting
 
 <!-- Dashes, semicolons, parentheses, lists, emphasis, number formatting and
-decimal separator, quotes. -->
+decimal separator, quotes. Quote the rates per 1000 words of `voice.py
+measure`. -->
 
 ## Do not change
 

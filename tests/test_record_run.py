@@ -32,7 +32,7 @@ WAIT = (
 )
 KEYS = [
     "schema", "id", "experiment", "purpose", "status", "started_at", "ended_at", "elapsed_seconds",
-    "exit_code", "command", "cwd", "host", "code", "inputs", "environment", "outputs", "extra",
+    "exit_code", "command", "cwd", "host", "pid", "code", "inputs", "environment", "outputs", "extra",
 ]
 
 
@@ -48,7 +48,10 @@ def template(name):
 
 def filled(name):
     """A template with a title and some text under every heading."""
-    return re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
+    return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
+        "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
 class RecordRunTest(unittest.TestCase):
@@ -131,6 +134,8 @@ class RecordRunTest(unittest.TestCase):
         self.assertEqual(record["code"], {"commit": self.git("rev-parse", "HEAD"), "dirty": False})
         self.assertEqual(record["inputs"], {})
         self.assertEqual(record["environment"]["python"], platform.python_version())
+        self.assertIsInstance(record["pid"], int)
+        self.assertEqual(record["environment"]["gpus"], os.environ.get("CUDA_VISIBLE_DEVICES"))
         check = record["extra"]["checks"]["rng"]
         self.assertEqual(check["status"], "unchecked")
         self.assertEqual(set(check["files"]), set(record["outputs"]))

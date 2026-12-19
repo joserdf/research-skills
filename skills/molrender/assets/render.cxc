@@ -1,0 +1,31 @@
+# ChimeraX render of figures/NAME.png. Build:
+#   chimerax --nogui --offscreen --exit --script figures/NAME.cxc
+# (--offscreen renders with no window; --exit quits when the script ends.)
+# Run it from the folder that holds figures/. Replace NAME, the structure
+# file and the selections; keep the order: open, represent, colour, view,
+# lighting, save.
+
+open figures/inputs/STRUCTURE.cif
+delete solvent
+
+hide atoms
+show ligand atoms
+cartoon protein
+style ligand stick
+
+# Colours: hex codes from the figure profile's palette, or the baseline's.
+color protein #BBBBBB target c
+color ligand & C #4477AA target a
+
+# The camera: in a ChimeraX session with this file opened, set the view and
+# run "view matrix"; paste the camera's 12 numbers here.
+view matrix camera 1,0,0,0,0,1,0,0,0,0,1,50
+
+# Lighting and background, from the figure profile's [render].
+set bgColor white
+lighting soft
+graphics silhouettes true width 1.5
+
+# Width and height in pixels: printed width in mm / 25.4 * dpi
+# (89 mm at 300 dpi = 1051 px). supersample from [render].
+save figures/NAME.png width 1051 height 788 supersample 3 transparentBackground false

@@ -20,9 +20,15 @@ def template():
         return handle.read()
 
 
-def note(title="A paper", takeaway="It works on small data. It fails on large data."):
-    """The template with a title and some text under every heading."""
+def bibtex(key, identifier="doi = {10.1000/xyz}"):
+    return "```bibtex\n@article{%s,\n  title = {A paper},\n  %s,\n}\n```" % (key, identifier)
+
+
+def note(title="A paper", takeaway="It works on small data. It fails on large data.", key=None):
+    """The template with a title and some text under every heading, and a BibTeX entry when a key is given."""
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template().replace("TITLE", title))
+    if key:
+        text = text.replace("## Reference\n\nSome text.", "## Reference\n\nSome text.\n\n" + bibtex(key))
     return text.replace("## Takeaway\n\nSome text.", "## Takeaway\n\n" + takeaway)
 
 
@@ -59,8 +65,10 @@ class ListNotesTest(unittest.TestCase):
         self.assertEqual("; ".join(re.findall(r"(?m)^## (.+)$", template())), HEADINGS)
 
     def test_it_prints_one_line_for_each_note_in_the_order_of_their_names(self):
-        self.write("2024-silva-docking.md", note(takeaway="Docking improves\nwith more poses. But only up to 50."))
-        self.write("2021-souza-folding.md", note(takeaway="Is folding solved? Not for complexes."))
+        self.write("2024-silva-docking.md", note(takeaway="Docking improves\nwith more poses. But only up to 50.",
+                                                 key="2024-silva-docking"))
+        self.write("2021-souza-folding.md", note(takeaway="Is folding solved? Not for complexes.",
+                                                 key="2021-souza-folding"))
         result = self.list_notes()
         self.assertEqual(result.returncode, 0, result.stderr)
         expected = "2021-souza-folding: Is folding solved?\n2024-silva-docking: Docking improves with more poses.\n"
@@ -98,11 +106,32 @@ class ListNotesTest(unittest.TestCase):
         self.write("2021-souza-folding.md", note().replace("# A paper", "# "))
         result = self.list_notes()
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(len(result.stderr.strip().splitlines()), 3)
+        self.assertEqual(len([line for line in result.stderr.splitlines() if line.startswith("  - ")]), 2)
 
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
+    def test_a_note_without_bibtex_is_only_a_warning(self):
+        self.write("2024-silva-docking.md", note())
+        result = self.list_notes()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("warning: no ```bibtex block, so these cannot be cited yet: 2024-silva-docking.", result.stderr)
+
+    def test_a_bibtex_key_other_than_the_name_is_a_problem(self):
+        self.write("2024-silva-docking.md", note(key="silva2024"))
+        self.assert_problem("the BibTeX key is 'silva2024'; it must be the name of the note, '2024-silva-docking'")
+
+    def test_a_bibtex_entry_needs_an_identifier(self):
+        text = note(key="2024-silva-docking").replace("doi = {10.1000/xyz}", "year = {2024}")
+        self.write("2024-silva-docking.md", text)
+        self.assert_problem("the BibTeX entry needs a doi field, or eprint or url")
+
+    def test_an_arxiv_entry_without_doi_is_accepted(self):
+        text = note(key="2024-silva-docking").replace("doi = {10.1000/xyz}", "eprint = {2401.00001}")
+        self.write("2024-silva-docking.md", text)
+        self.assertEqual(self.list_notes().returncode, 0)
+
+    def test_the_scripts_use_only_syntax_that_python_3_6_has(self):
+        for name in ("list_notes.py", "citations.py"):
+            with open(os.path.join(TOOLS, name)) as handle:
+                ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

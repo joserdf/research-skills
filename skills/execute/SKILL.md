@@ -22,21 +22,36 @@ works, a recommended answer first, never an assumed answer.
    Amendments, and the ADRs it links. The status must be `active` and the phase
    `executing` or `verifying`. Otherwise tell the user what the state is and
    stop. If `STATE.md` shows work in progress, resume it from Next step and
-   Waves rather than starting again.
+   Waves rather than starting again: run `waves.py show` and go to the first
+   wave that is not accepted. Claim the worktree with
+   `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> execute <date>"`;
+   if it warns that another session claimed it, tell the user and ask whether
+   to go on. Then run `python3 ../../.agents/skills/harness/vault.py guard`.
+   Exit 2: this session wrote the validators; tell the user to execute in a new
+   session, and stop. Exit 3: the agent gives no session id; ask the user
+   whether this is a new session, not the one that planned, and record the
+   answer under History in `STATE.md`. Never read the vault. When the
+   experiment folder holds `AMBIGUITY.md`, it reproduces a paper: follow
+   Reproductions as well.
 2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
    Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
    to approve the waves, once. Within the approved waves and the plan, go on
    without asking again.
 3. **Run the waves.** Run them in order, every run of a wave in parallel (see
    Running). After each wave, bring the run folders back where they ran
-   elsewhere, update the table of runs with `list_runs.py`, update Waves and
-   History in `STATE.md`, and commit.
-4. **Verify.** When every wave is done, set the phase to `verifying` and check
-   the experiment against the plan (see Verification).
-5. **Hand over.** When the verification passes, set the phase to `reporting`,
-   with the next step "write the report with the `report` skill", add a History
-   line, commit, and tell the user what ran, what it found in a sentence or
-   two, and what was left open. Stop there.
+   elsewhere, update the table of runs with `list_runs.py`, set each run's
+   state in Waves from what `waves.py show` reads in its `run.json`, add a
+   History line, and commit. Then have the wave accepted (see Acceptance)
+   before a wave that depends on it starts.
+4. **Verify.** When every wave is accepted, set the phase to `verifying` and
+   check the experiment against the plan (see Verification).
+5. **Hand over.** When the verification passes and the plan declares
+   validators, keep the phase `verifying`, with the next step "run the
+   validators in a new session with the `review` skill (Validators)". Without
+   validators, set the phase to `reporting`, with the next step "write the
+   report with the `report` skill". Add a History line, commit, and tell the
+   user what ran, what it found in a sentence or two, and what was left open.
+   Stop there.
 
 ## Pre-flight
 
@@ -73,6 +88,14 @@ the time you expect, and ask for approval of the waves.
 - Start each long run in the background (a background command, `remote.py run
   --detach`, or a cluster submission) and follow it with `remote.py wait`
   started as a background command. Go on with other work meanwhile.
+- Before the first long run on a machine, start its watchdog
+  (`watchdog.py add . --start`, see Long executions in `AGENTS.md`). Read its
+  status and alerts at every check: a DEAD or STALE run is a blocker.
+- Run a wave with more runs than the machine can take at once as a queue
+  (`wave_queue.py`, see Long executions in `AGENTS.md`): write and commit its
+  manifest, run `wave_queue.py check`, then start `wave_queue.py run` in the
+  background, or `wave_queue.py slurm --submit` on a cluster. Read
+  `wave_queue.py show` at every check: a stuck or blocked job is a blocker.
 - Give self-contained work that would fill this conversation (writing a job
   script, inspecting a large log, analysing the outputs of one run) to a fresh
   subagent where you can start one. Give it the paths, the rules it needs from
@@ -81,17 +104,42 @@ the time you expect, and ask for approval of the waves.
 - After every finished run, read `extra.checks.rng` in its `run.json` and tell
   the user about matches and gaps that affect a result, as `AGENTS.md` asks.
 
+## Acceptance
+
+A wave that ran is done; it is not yet accepted. Done is a fact that a script
+can read: the runs' `run.json` say completed. Accepted is a judgment: the
+outputs answer what the plan asked of the wave, with nothing wrong in them
+(empty files, a value out of range, a run that measured the wrong thing). You
+ran the wave, so you never accept it. Ask the user, with your recommendation:
+
+- **the user accepts**: show them what the wave produced (the result files, and
+  the numbers against the plan) and record their words:
+  `**Accepted:** YYYY-MM-DD by user: <their words>`;
+- **a fresh reviewer accepts**: run the `review` skill on the wave, kind
+  `wave-w<n>`. When the user has decided every finding, record
+  `**Accepted:** YYYY-MM-DD by review: reviews/<file>.md`.
+
+When the wave is not accepted, treat what is wrong as a blocker. Write the
+acceptance under the wave in `STATE.md`, commit, and go on.
+`python3 ../../.agents/skills/harness/waves.py show` prints what `STATE.md`
+says and what each `run.json` says.
+
 ## Blockers
 
 When something blocks (a failed run, a missing input, a machine that does not
 answer, a result that departs from what the plan assumed):
 
 1. Write it under Blockers in `STATE.md`: what, since when, which runs it
-   blocks, and what goes on meanwhile. Commit.
+   blocks, and what goes on meanwhile, with an `Attempts:` line that counts
+   each try to unblock it and what it changed. After two tries without
+   progress, change the approach, not a setting; after four, ask before
+   another. Commit.
 2. Ask the user how to go on, with your recommended answer: retry, change
    something within the plan, amend the plan, or drop the run. A change to how
    the question is answered is an amendment, dated in `PLAN.md`, and the user
-   approves it before the run.
+   approves it before the run. When the way on depends on what a person
+   outside the session knows, offer a questionnaire with the `questionnaire`
+   skill.
 3. Do not wait idle. Go on with every run and every wave that does not depend on
    what is blocked.
 4. When it is resolved, remove it from Blockers and record how under History.
@@ -99,15 +147,41 @@ answer, a result that departs from what the plan assumed):
 A run that failed stays recorded. Never delete a run folder or rewrite a
 `run.json` to hide a failure.
 
+## Reproductions
+
+An experiment with `AMBIGUITY.md` reproduces a paper, planned by the
+`reproduce` skill. Its results are judged against the paper's reported
+numbers, held in the validators, so:
+
+- Never open the paper, its text or its note: `literature/sources/<name>*`
+  and `literature/notes/<name>.md`, where `<name>` is on the `**Paper:**`
+  line of `AMBIGUITY.md`. The deny rules stop the file tools; do not reach
+  them through the shell, a subagent or a search either. Do not look up the
+  paper's results anywhere else.
+- Build from `AMBIGUITY.md`, the ADRs and `PLAN.md`. Cite each entry the code
+  follows as `[A<n>]`, with where it stands in the paper when it has a quote:
+  `# [A3] §4.1 Eq. 2`, or `# [A7] unspecified, ADR 0003`. Mark a choice no
+  code makes with `- **Code:** not in code: <why>` under its entry.
+- A choice the audit lacks is a blocker: ask the user, add it as a new
+  `unspecified` entry with their choice and an amendment, and go on.
+- Write `REPRODUCTION_NOTES.md` with `reproduction.py notes` once the code
+  stands, and fill every section except Verified against and Expected results,
+  which wait for the reporting.
+- Run `reproduction.py check` (add `--code <folder>` for code kept outside the
+  experiment folder) and fix what it lists before Verification.
+
 ## Verification
 
 Before calling the work done, check it against the plan:
 
 - every planned run, and every amendment's run, has a run folder with a
   `run.json` whose status is completed, or the user agreed to drop it;
+- every wave in `STATE.md` is accepted;
 - each measurement in the plan's Measurements section has the result files it
   needs;
 - `python3 ../../.agents/skills/harness/check_experiment.py` passes;
+- in a reproduction, `python3 ../../.agents/skills/harness/reproduction.py check --notes`
+  passes;
 - the `README.md` Result section states what was found so far, each number with
   the result file it comes from.
 
