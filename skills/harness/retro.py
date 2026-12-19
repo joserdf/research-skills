@@ -10,7 +10,8 @@ harness, which the user sends where they choose. Entries are never deleted:
 a lesson is retired and a proposal is closed, each with a reason.
 
     python3 ../../.agents/skills/harness/retro.py new        (inside the experiment; prints the path and the next ids)
-    python3 .agents/skills/harness/retro.py lessons [--all]  (the active lessons, one line each)
+    python3 .agents/skills/harness/retro.py lessons [--all]  (the active lessons, most confirmed first)
+    python3 .agents/skills/harness/retro.py consolidate      (a draft for the retro skill; applies nothing)
     python3 .agents/skills/harness/retro.py proposals [--all]
     python3 .agents/skills/harness/retro.py init             (initialize missing capture lists; commit nothing)
     python3 .agents/skills/harness/retro.py parked [--all]
@@ -25,6 +26,11 @@ experiment. check_experiment.py requires a RETRO.md that passes once the phase
 is closed. Both .agents/parked-ideas.md and .agents/candidate-lessons.md are
 required, including upgrades; open entries from this experiment block closure.
 Their strict grammar and promotion/routing checks live in capture.py.
+Every lesson records its Evidence (a path and a quote, or 'unconfirmed: <why>'),
+one Confirmed line per confirmation and, once retired, a Retirement and an
+Approval; lessons.py checks them, counts distinct confirming experiments and
+writes the consolidation draft. Malformed lessons fail check and closure; the
+references a closing experiment wrote must verify.
 """
 
 import argparse
@@ -39,6 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import worktrees  # noqa: E402
 import capture  # noqa: E402
+import lessons  # noqa: E402
 
 TEMPLATES = os.path.join(HERE, "retro-template")
 RETRO = "RETRO.md"
@@ -52,7 +59,7 @@ SECTIONS = ["Outcome", "What worked", "What went wrong", "Surprises", "Lessons",
 NONE = ("none", "none.")
 # kind -> (file, id letter, fields, how a status may start)
 KINDS = collections.OrderedDict([
-    ("lesson", (LESSONS, "L", ["Date", "From", "Lesson", "Applies when", "Status"], ("active", "retired: "))),
+    ("lesson", (LESSONS, "L", ["Date", "From", "Lesson", "Applies when", "Evidence", "Status"], ("active", "retired: "))),
     ("proposal", (PROPOSALS, "P", ["Date", "From", "Concerns", "Proposal", "Status"],
                   ("open", "sent: ", "done: ", "dropped: "))),
 ])
@@ -146,7 +153,8 @@ def retro_problems(folder="."):
     """The problems of the RETRO.md of the experiment in a folder, with its entries in the shared files."""
     project = project_of(folder)
     experiment = os.path.basename(os.path.realpath(folder))
-    routed = capture.problems(project, experiment, entries("lesson", project) or [])
+    routed = (capture.problems(project, experiment, entries("lesson", project) or []) + lesson_problems(project)
+              + lessons.closure_problems(project, experiment))
     path = os.path.join(folder, RETRO)
     if not os.path.isfile(path):
         return ["RETRO.md is missing. Write the retro with the retro skill before the experiment is closed."] + routed
@@ -179,6 +187,11 @@ def retro_problems(folder="."):
             problems.append("{} holds {} from this experiment, which RETRO.md does not name under {}.".format(
                 name, entry, heading))
     return problems
+
+
+def lesson_problems(project):
+    """The form of LESSONS.md: the shared entry checks and the evidence fields."""
+    return entry_problems("lesson", project) + lessons.form_problems(project)
 
 
 def ids_after(kind, project):
@@ -224,8 +237,10 @@ def listing(kind, everything):
 
 def check():
     project = project_of()
-    problems = retro_problems() if in_experiment() else capture.problems(project, lessons=entries("lesson", project) or [])
-    return problems + entry_problems("lesson", project) + entry_problems("proposal", project)
+    if in_experiment():
+        return retro_problems() + entry_problems("proposal", project)
+    return (capture.problems(project, lessons=entries("lesson", project) or []) + lesson_problems(project)
+            + entry_problems("proposal", project))
 
 
 def main():
@@ -238,10 +253,11 @@ def main():
     commands.add_parser("init", help="initialize missing capture lists in the main checkout; commit nothing")
     for kind in ("parked", "candidates"):
         commands.add_parser(kind, help="list open " + kind).add_argument("--all", action="store_true")
+    commands.add_parser("consolidate", help="print a lesson consolidation draft; nothing is applied")
     commands.add_parser("check", help="list the problems of the retro and the shared files")
     arguments = parser.parse_args()
     if not arguments.command:
-        parser.error("choose a command: new, init, lessons, proposals, parked, candidates or check")
+        parser.error("choose a command: new, init, lessons, proposals, parked, candidates, consolidate or check")
     try:
         if arguments.command == "init":
             capture.initialize(project_of())
@@ -257,8 +273,18 @@ def main():
         if arguments.command == "new":
             print(new())
             return 0
-        if arguments.command in ("lessons", "proposals"):
-            print(listing(arguments.command[:-1], arguments.all))
+        if arguments.command in ("lessons", "consolidate"):
+            project = project_of()
+            invalid = lesson_problems(project)
+            if invalid:
+                print("\n".join(invalid + ["Audit LESSONS.md first; see skills/retro/references/evidence.md."]),
+                      file=sys.stderr)
+                return 1
+            print(lessons.listing(project, arguments.all) if arguments.command == "lessons"
+                  else lessons.consolidate(project), end="" if arguments.command == "consolidate" else "\n")
+            return 0
+        if arguments.command == "proposals":
+            print(listing("proposal", arguments.all))
             return 0
         found = check()
     except (Refusal, OSError) as refusal:

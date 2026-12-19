@@ -60,6 +60,8 @@ Then set the candidate's **Status:** `promoted`, **Target:** `L<n>`, and
 **Approval:** `YYYY-MM-DD by user: <decision>`. The target must exist exactly
 once with the same From. A later retirement does not undo that historical
 promotion. Keep the evidence in the candidate; the lesson can link back to it.
+The lesson needs its own Evidence field, a verifying reference or
+`unconfirmed: <why>` (see [Lesson evidence](evidence.md)).
 For rejection, use **Status:** `dropped` and **Reason:** why it should not
 become policy. Do not fabricate approval; recorded text is not authentication.
 Remove resolution fields that do not belong to the chosen status.

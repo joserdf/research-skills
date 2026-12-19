@@ -199,7 +199,7 @@ class CaptureTest(unittest.TestCase):
     def test_project_sourced_lesson_is_valid_after_approved_promotion(self):
         write(os.path.join(self.project, "LESSONS.md"), "# Lessons\n\n## L1: Pin inputs\n\n"
               "**Date:** 2026-12-19\n**From:** project\n**Lesson:** Pin inputs.\n"
-              "**Applies when:** Inputs change.\n**Status:** active\n")
+              "**Applies when:** Inputs change.\n**Evidence:** unconfirmed: promoted from C1.\n**Status:** active\n")
         self.put("candidates", entry("candidates", source="project", status="promoted", extra=(
             "**Target:** L1\n**Approval:** 2026-12-19 by user: Keep for future plans.\n")))
         result = self.cli("check")

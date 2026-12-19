@@ -104,6 +104,25 @@ Commit both in the main checkout with `shared.py commit`, even for existing
 projects. Setup, new experiment and `retro.py new` initialize missing lists;
 there are **no new STATE.md headings**.
 
+## Lesson evidence and consolidation
+
+Each lesson in `LESSONS.md` records its **Evidence**, a reference of the form
+`<path>[#anchor] "<quote>"` or `unconfirmed: <why>`, and one **Confirmed** line
+per later confirmation. Its count is the number of distinct experiments that
+confirmed it; `retro.py lessons` lists the most confirmed first. A retirement
+needs a **Retirement** reference and your **Approval**; one whose reference
+does not name a file holding the quote is UNVERIFIED and not applied: the
+lesson stays active. `retro.py consolidate` prints a deterministic draft (an
+evidence inventory, gaps, word-overlap duplicate hints) that the retro skill
+reviews with you; it changes nothing. At closure, the references the closing
+experiment wrote must verify. See [Lesson evidence](skills/retro/references/evidence.md).
+
+**Upgrade:** existing lessons need an evidence audit. Until every lesson has
+Evidence (and every retired one a Retirement), `retro.py check`, `lessons`,
+`consolidate` and closing an experiment fail. Never invent evidence: write
+`unconfirmed: <why>` where no file supports a lesson, and `legacy: <why>` for
+an old retirement only under a dated `**Evidence audit:**` line in the header.
+
 ## The skills, and the rules for everyday work
 
 A skill is a set of written instructions that an agent follows for one kind of

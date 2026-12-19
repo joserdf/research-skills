@@ -57,15 +57,25 @@ answer first.
 
    **Propose lessons.** A lesson is what a later plan should do differently,
    beyond this experiment. Each has an Applies when line, specific enough that
-   a later plan can tell whether it applies. Read the active lessons first
-   (`python3 <harness>/retro.py lessons`):
+   a later plan can tell whether it applies, and its Evidence: a reference
+   `<path>[#anchor] "<quote>"` to a file that supports it, or
+   `unconfirmed: <why>`. Never invent evidence. Read the active lessons first
+   (`python3 <harness>/retro.py lessons`) and the consolidation draft
+   (`python3 <harness>/retro.py consolidate`); if either refuses an older
+   `LESSONS.md`, audit it with the user first, as
+   [Lesson evidence](references/evidence.md) says.
    - Where this experiment confirms an existing lesson, say so in the retro
-     and add nothing.
-   - Where it contradicts one, propose to retire it, with the reason.
-   Ask the user which lessons to add or retire. Write each approved one in the
-   project folder's `LESSONS.md` as the next `L<n>`, with From set to this
-   experiment's name. Retiring sets `**Status:** retired: <why>, <date>`;
-   never delete an entry.
+     and propose a `**Confirmed:** <date> <this experiment>: <reference>` line
+     on it. Only the first line from an experiment counts.
+   - Where it contradicts one, or the draft shows duplicates, propose to retire
+     or merge, each with a reference that shows why. A proposal whose
+     reference does not verify is UNVERIFIED: say so, and do not write it.
+   Ask the user which lessons to add, confirm or retire. Write each approved
+   one in the project folder's `LESSONS.md` as the next `L<n>`, with From set
+   to this experiment's name. Retiring sets
+   `**Status:** retired: <why>, <date>` with `**Retirement:**` and
+   `**Approval:**` lines; never delete an entry. The fields are in
+   [Lesson evidence](references/evidence.md).
 5. **Propose changes to the skills.** Where the trouble came from a skill or
    a harness script (a missing check, a step in the wrong order, a rule that
    misled), write what to change and the problem it fixes. Ask the user which
@@ -77,7 +87,9 @@ answer first.
    - Under Lessons and Proposals of `RETRO.md`, list the new entries as
      `- L<n>: <title>` and `- P<n>: <title>`, or write None. Promoted candidates
      from this experiment count as lessons added; link their C<n> provenance too.
-   - Run `python3 <harness>/retro.py check` and fix what it lists.
+   - Run `python3 <harness>/retro.py check` and fix what it lists. It also
+     checks that every reference this experiment wrote in `LESSONS.md` names
+     a file that holds its quote.
    - Commit `RETRO.md` in the worktree. Commit the shared files in the project
      folder with `python3 <harness>/shared.py commit -m "Retro <name>" LESSONS.md .agents/proposals.md .agents/parked-ideas.md .agents/candidate-lessons.md`.
    - Then close the experiment as `AGENTS.md` says.

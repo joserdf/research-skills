@@ -265,9 +265,14 @@ not done; tell the user about it when it matters.
 per lesson, each with when it applies; `.agents/proposals.md` holds the
 changes to the skills or the harness that retros proposed. The `retro` skill
 writes both. Before you plan an experiment or brainstorm, read the active
-lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
-on the work. A lesson that no longer holds is retired with its reason, never
-deleted. Both files are shared (see Parallel work).
+lessons, `python3 .agents/skills/harness/retro.py lessons` (the most confirmed
+first), and say which bear on the work. Each lesson records its Evidence (a
+file and a quote, or `unconfirmed: <why>`) and one Confirmed line per later
+confirmation; never invent evidence. A lesson that no longer holds is retired
+with its reason, a verifying reference and the user's approval, never deleted;
+a retirement that does not verify is not applied. `retro.py consolidate` prints
+a draft of duplicates and evidence gaps and changes nothing. Both files are
+shared (see Parallel work).
 
 ## Scope and tentative lessons
 

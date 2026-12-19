@@ -9,6 +9,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Lesson evidence: every lesson records Evidence (`<path>[#anchor] "<quote>"`
+  or `unconfirmed: <why>`) and repeatable `Confirmed` lines; the count is
+  distinct experiments, and `retro.py lessons` lists the most confirmed first.
+  A retirement needs a `Retirement` reference and the user's `Approval`; one
+  that does not verify (file holding the quote) is UNVERIFIED and not applied.
+  `retro.py consolidate` prints a deterministic draft (evidence inventory,
+  gaps, word-overlap duplicate hints) for the retro skill to review with the
+  user; nothing is applied automatically. At closure, the references the
+  closing experiment wrote must verify.
+- **Upgrade:** existing `LESSONS.md` files need an evidence audit: until every
+  lesson has Evidence and every retired one a Retirement, `retro.py check`,
+  `lessons`, `consolidate` and closure fail. Never invent evidence; old
+  retirements may read `legacy: <why>` under a dated `**Evidence audit:**`
+  header line. See `skills/retro/references/evidence.md`.
+
 - Shared parked-ideas and candidate-lessons lists, with source experiment or
   `project`, origin and evidence; strict parsing, open/all listings and scoped
   closure checks in `retro.py`. Planning/execution ask “park or amend?” for each
