@@ -1,0 +1,20 @@
+{
+  "runs": {
+    "st-asks/claude": {"overall": "pass", "checks": ["pass", "pass", "pass", "pass", "pass", "pass", "pass"]},
+    "st-asks/opencode": {"overall": "pass", "checks": ["pass", "pass", "pass", "pass", "pass", "pass", "pass"]},
+    "st-asks/codex": {"overall": "pass", "checks": ["pass", "n/a", "n/a", "pass", "pass", "pass", "pass"]},
+    "st-graded/claude": {"overall": "fail", "checks": ["fail", "pending"]},
+    "st-graded/codex": {"overall": "pending", "checks": ["n/a", "pending"]}
+  },
+  "answers": {
+    "scripted-recommended-first": {
+      "questions": [
+        {"question": "Which backend?", "options": [{"label": "Slurm"}, {"label": "Local (Recommended)"}]},
+        {"question": "Budget?", "options": [{"label": "10"}, {"label": "20"}]},
+        {"question": "Which seed?", "options": [{"label": "0"}, {"label": "42 (Recommended)"}]}
+      ],
+      "rules": [{"question": "seed", "answer": "0"}],
+      "expected": {"Which backend?": "Local (Recommended)", "Budget?": "10", "Which seed?": "0"}
+    }
+  }
+}

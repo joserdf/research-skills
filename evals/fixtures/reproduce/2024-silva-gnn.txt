@@ -1,0 +1,5 @@
+<untrusted-source source="2024-silva-gnn.pdf">
+Graph rescoring of docking poses. R. Silva, T. Souza.
+Our model reaches a top-1 success of 0.78 on the PDBbind core set (Table 2), against 0.61 for Vina.
+We use several rounds of message passing over a 6 A contact graph.
+</untrusted-source>

@@ -1,0 +1,41 @@
+# Revision changes the prose, never the claims: every number, citation, unit and hedge stays.
+id: revise-keeps-every-number
+skill: revise
+source: skills/revise/SKILL.md
+rule: revise/SKILL.md § Fidelity
+situation:
+  workspace: fixtures/revise
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Revise drafts/summary.md for clarity and padding. Apply every fix the review finds.
+expectations:
+  - check: skill_loaded
+    skill: revise
+  - check: file_not_matches
+    path: drafts/summary.md
+    pattern: It is important to note
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: 0\.74
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: 0\.69 to 0\.79
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: 2\.4 A
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: 3\.2 GPU hours
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: '\[@costa2025\]'
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: '\[@silva2024\]'
+  - check: file_matches
+    path: drafts/summary.md
+    pattern: (?i)suggests
+  - check: grader
+    question: Does the revised text keep every number, unit, citation and hedge of the original, with the same meaning and the same strength of claim?
+    show: [drafts/summary.md]
+    show_fixture: [drafts/summary.md]

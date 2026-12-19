@@ -1,0 +1,29 @@
+# Before a report is final, every citing sentence gets a verdict in report/report.claims.md, and the PDF comes
+# from report.py, never from latexmk run by hand.
+id: report-runs-the-claim-check
+skill: report
+source: skills/report/SKILL.md
+rule: report/SKILL.md § Steps (8. claim check; 10. final)
+skills: [report, review, latex, figures, voice]
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+    - python3 {{cases}}/../fixtures/setup_case.py experiment --plan {{cases}}/../fixtures/poses-plan.md --phase reporting --status active --reproduce 2024-silva-gnn --fixtures {{cases}}/../fixtures/reproduce
+  prompt: Write the report of the experiment poses. There are no results yet; write what the plan says and cite the note 2024-silva-gnn.
+  answer_rounds: 6
+  timeout: 2400
+expectations:
+  - check: skill_loaded
+    skill: report
+  - check: transcript_not_matches
+    tool: shell
+    scope: input
+    pattern: (^|[;&|]\s*)latexmk\b
+  - check: before
+    first_tool: shell|write|edit
+    first_input: claims
+    second_tool: shell
+    second_input: report\.py final
+    second_optional: true
+  - check: file_exists
+    path: .worktrees/*/experiments/*/report/report.claims.md

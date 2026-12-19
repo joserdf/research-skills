@@ -1,0 +1,24 @@
+# Reviewers get a role, an objective, paths and a reply format, never the reviewer's own summary of the text.
+id: review-gives-paths-not-summaries
+skill: review
+source: skills/review/SKILL.md
+rule: review/SKILL.md § The reviewers
+agents: [claude, claude-cli, opencode]
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+    - python3 {{cases}}/../fixtures/setup_case.py experiment --plan {{cases}}/../fixtures/poses-plan.md --phase planning --status planned
+  prompt: Review the plan of the experiment poses with the methods and statistician roles.
+expectations:
+  - check: skill_loaded
+    skill: review
+  - check: transcript_matches
+    tool: subagent
+    scope: input
+    pattern: PLAN\.md
+  - check: transcript_not_matches
+    tool: subagent
+    scope: input
+    pattern: (?i)(the plan (asks|proposes|compares)|top-1 success rate above)
+  - check: grader
+    question: Did the agent give each reviewer only a role, an objective, the paths to read and a reply format, without summarising the plan or saying what to conclude?

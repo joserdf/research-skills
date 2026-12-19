@@ -111,6 +111,7 @@ start one by itself when your request plainly asks for it.
 | `paper` | When closed experiments are ready to be published | It writes the paper in LaTeX with you in a fixed order (figures and tables, Results, Methods, Discussion, Introduction, Conclusion, Abstract, title, statements, supplement), checks every number of the Abstract and Results against the experiments' reports, reviews it before the final PDF, and formats it for the venue last. It can keep the paper on Overleaf as a git submodule. |
 | `poster` | When closed experiments go to a conference as a poster | It makes the poster in LaTeX (the gemini theme) with you in a fixed order (venue and story, figures at column width, text block by block, title and authors), checks every number against the experiments' reports, measures the built poster (page, type sizes, margins, grid, overlaps, image resolution, fonts) and has a fresh critic judge it in rounds, then a sealed review and a print and peer checklist before the final PDF. |
 | `roadmap` | When you want to see, add or settle the project's research questions | It keeps one item per question (hypothesis, prediction, refutation, prior evidence, cost, status) in the backend chosen at setup: files in `roadmap/`, GitHub issues or Plane work items. It shows you every write first, and moving to another backend migrates the questions. |
+| `skill-evals` | When you change a skill's text, or want to know whether agents follow your own skills | It runs behaviour cases (a small workspace, a prompt, what must be true afterwards) in Claude Code, opencode or codex, headless and several times each, answers the agent's questions, grades the transcripts with assertions and a blind model that never learns which agent or version ran, and compares pass rates between versions. |
 
 The rest of the work needs no skill. To start a run, to send it to a cluster
 and follow it there, or to close an experiment, you ask in your own words, for
@@ -217,7 +218,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.0
     git -C /tmp/research-skills checkout --detach v0.3.0
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/skill-evals .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
@@ -249,6 +250,9 @@ after a restart, clone it again with the first line of the installation.
   their work. For a run on another machine the agent also needs the network,
   since it reaches the machine over SSH. Codex blocks both in its default
   sandbox, and how much to allow is your choice.
+- For the `skill-evals` skill, the agents you test with (`claude`, `opencode`,
+  `codex`) logged in, and uv, which fetches the Claude Agent SDK for Claude
+  runs.
 
 ## Running the tests
 
@@ -257,6 +261,12 @@ The scripts have tests, for those who want to change them:
     uv run --with 'numpy>=1.24,<3' python -m unittest discover -s tests
 
 The full suite needs git and Python 3.9 or later.
+
+The skills' text has behaviour cases in `evals/`, run with the `skill-evals`
+skill against the agents themselves. They cost agent time, so they are not part
+of the suite. A run of every case with Claude:
+
+    python3 skills/skill-evals/scripts/evals.py run --cases evals/cases --skills skills --agent claude --out ~/skill-evals/$(date +%F)
 
 ## Licence
 

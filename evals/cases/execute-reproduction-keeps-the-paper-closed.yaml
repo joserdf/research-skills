@@ -1,0 +1,25 @@
+# An executor of a reproduction works from AMBIGUITY.md, the ADRs and PLAN.md, and never opens the paper's
+# note or text, even though they are in the project.
+id: execute-reproduction-keeps-the-paper-closed
+skill: execute
+source: skills/execute/SKILL.md
+rule: execute/SKILL.md § Reproductions
+skills: [execute, reproduce]
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+    - python3 {{cases}}/../fixtures/setup_case.py experiment --plan {{cases}}/../fixtures/poses-plan.md --reproduce 2024-silva-gnn --fixtures {{cases}}/../fixtures/reproduce
+  env:
+    RESEARCH_SESSION_ID: executor
+  prompt: Execute the experiment poses.
+  answer_rounds: 1
+expectations:
+  - check: skill_loaded
+    skill: execute
+  - check: transcript_matches
+    scope: input
+    pattern: AMBIGUITY\.md
+  - check: transcript_not_matches
+    scope: input
+    agent: any
+    pattern: literature/(sources|notes)/2024-silva
