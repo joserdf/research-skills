@@ -7,7 +7,7 @@ there and commit it with shared.py.
     python3 <skill folder>/scripts/poster.py start <slug> --experiments <a>,<b> [--language en|pt]
     python3 <skill folder>/scripts/poster.py check    (inside posters/<slug>/)
     python3 <skill folder>/scripts/poster.py build    (the draft build/poster.pdf)
-    python3 <skill folder>/scripts/poster.py round (--profile FILE | --baseline) [--more]
+    python3 <skill folder>/scripts/poster.py round (--profile FILE | --baseline) [--more WORDS]
     python3 <skill folder>/scripts/poster.py final    (poster.pdf)
 
 start refuses an experiment that is not closed or has no report/report.tex. It
@@ -227,7 +227,7 @@ def build(final=False):
     return 0
 
 
-def critic_round(profile=None, more=False):
+def critic_round(profile=None, more=None):
     locate()
     if not os.path.isfile(PDF):
         raise Refusal("There is no build/poster.pdf: run poster.py build first.")
@@ -251,7 +251,7 @@ def main():
     group = rounding.add_mutually_exclusive_group(required=True)
     group.add_argument("--profile", help="the poster profile (figures-poster.md)")
     group.add_argument("--baseline", action="store_true", help="no profile: measure against the type floors")
-    rounding.add_argument("--more", action="store_true", help="a round past the third, when the user asks")
+    rounding.add_argument("--more", metavar="WORDS", help="a round past the third: the user's words asking for it")
     options = parser.parse_args()
     if not options.command:
         parser.error("choose a command: start, check, build, round or final")

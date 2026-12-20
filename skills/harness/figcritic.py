@@ -3,9 +3,10 @@
 
     python3 figcritic.py plan figures/<name> --kind KIND
     python3 figcritic.py pin figures/<name>.plan.md
-    python3 figcritic.py round figures/<name>.<ext> (--profile FILE | --baseline) [--width-mm MM] [--more]
+    python3 figcritic.py round figures/<name>.<ext> (--profile FILE | --baseline) [--width-mm MM] [--more WORDS]
     python3 figcritic.py check figures/<name>.<ext> [...]
-    python3 figcritic.py poster POSTER.pdf --critique FILE (--profile FILE | --baseline) [--more]
+    python3 figcritic.py poster POSTER.pdf --critique FILE (--profile FILE | --baseline) [--more WORDS]
+    python3 figcritic.py ledger CRITIQUE
 
 A plot is figures/<name>.py with its data figures/<name>.csv. Every other
 figure (a diagram, a structure, a render, an image, a screenshot, a composite,
@@ -20,12 +21,19 @@ molecule back from the drawing (structure_roundtrip.py, through uv), and adds
 a round to figures/<name>.critique.md pinned to the figure's sha256. Each
 failed measurement is an open finding. A fresh critic then reads the figure
 and writes its findings under the round. After three rounds, round refuses a
-fourth unless --more says the user asked for it.
+fourth unless --more gives the words in which the user asked for it; they are
+written as the round's **More:** line.
+
+ledger prints the findings the user kept, from every round of a critique (a
+figure's, or a poster's poster.critique.md), with their reasons. Each fresh
+critic gets it, and raises a kept finding again only with new evidence, marked
+inside the finding: `(recurs round <r> <id>: <what is new>)`.
 
 check, and problems() for report.py and paper.py, pass a figure only when its
 plan is approved with every input as pinned (a hand-made figure also signed
 off by the user), and the last round of its critique is of the figure as it is
-now, judged by a critic, with no open finding. It compares hashes only and
+now, judged by a critic, with no open finding and no recurs mark that names
+anything but a finding kept in an earlier round. It compares hashes only and
 never rebuilds a figure.
 
 poster adds a round to a whole poster's critique (the poster skill's
@@ -70,6 +78,8 @@ COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
 ROUND = re.compile(r"^## Round (\d+)\s*$", flags=re.MULTILINE)
 FINDING = re.compile(r"^- ([MF]\d+) \[([a-z-]+)\] (.+?)\s+(?:—|--)\s+(open|kept:.*|addressed.*)$")
+RECURS = re.compile(r"\(recurs\b([^)]*)\)")
+RECURS_MARK = re.compile(r"^ round (\d+) ([MF]\d+): *(.*?)\s*$")
 INPUT = re.compile(r"^- (\S+)(?: sha256:([0-9a-f]{64}))?\s*$")
 
 PLAN = """# Figure: {name}
@@ -127,7 +137,9 @@ agent that has not seen the figure being made, writes its findings below the
 round, one line each: `- F<n> [axis] what is wrong -- open`, with an axis of
 faithfulness, conciseness, readability or aesthetics, and sets Critic to who
 judged it. A finding the user decides to keep reads `-- kept: <their reason>`.
-Only the last round counts for the gate. -->
+The critic gets the kept findings (figcritic.py ledger) and raises one again
+only with new evidence, marked inside the finding: `(recurs round <r> <id>:
+<what is new>)`. Only the last round counts for the gate. -->
 """
 
 
@@ -341,7 +353,50 @@ def critique_problems(output, path=None):
     bare = [identifier for identifier, _, _, status in findings if status.startswith("kept") and not status[5:].strip()]
     if bare:
         problems.append("{}: kept findings need the user's reason: {}.".format(name, ", ".join(bare)))
+    problems += recurs_problems(name, found)
     return problems
+
+
+def kept(found):
+    """The kept findings of a critique's rounds, keyed by (round, id), with their text and reason."""
+    return {(number, identifier): (axis, text, status[5:].strip())
+            for number, _fields, findings in found
+            for identifier, axis, text, status in findings if status.startswith("kept") and status[5:].strip()}
+
+
+def recurs_problems(name, found):
+    """Why the recurs marks of the last round do not name a finding kept in an earlier round, with what is new."""
+    number, _fields, findings = found[-1]
+    earlier = kept(found[:-1])
+    problems = []
+    for identifier, _axis, text, _status in findings:
+        for mark in RECURS.findall(text):
+            parts = RECURS_MARK.match(mark)
+            if not parts:
+                problems.append("{}: round {} {}: a recurs mark reads '(recurs round <r> <id>: <what is new>)'."
+                                .format(name, number, identifier))
+            elif not parts.group(3):
+                problems.append("{}: round {} {}: the recurs mark must say what is new since round {} {} was kept."
+                                .format(name, number, identifier, parts.group(1), parts.group(2)))
+            elif (int(parts.group(1)), parts.group(2)) not in earlier:
+                problems.append("{}: round {} {}: round {} {} is not a finding the user kept (figcritic.py ledger)."
+                                .format(name, number, identifier, parts.group(1), parts.group(2)))
+    return problems
+
+
+def ledger(path):
+    """The kept findings of a critique as Markdown, for the next critic."""
+    if not os.path.isfile(path):
+        raise Refusal("there is no critique {}.".format(path))
+    found = kept(rounds(read(path)))
+    lines = ["# Kept findings: {}".format(os.path.basename(path)), ""]
+    if not found:
+        return "\n".join(lines + ["Nothing kept yet.", ""])
+    lines += ["The user kept these as they are, for the reasons given. Do not raise one again unless you",
+              "have new evidence; then mark your finding `(recurs round <r> <id>: <what is new>)`.", ""]
+    for (number, identifier), (axis, text, reason) in sorted(found.items()):
+        lines.append("- round {} {} [{}] {} -- kept: {}".format(number, identifier, axis, text, reason))
+    return "\n".join(lines + [""])
 
 
 def problems(outputs):
@@ -554,7 +609,7 @@ def profile_limits(voice, profile, poster=False):
 
 
 def next_round(path, title, more):
-    """The critique's text so far and the number of its next round; refused past the third without --more."""
+    """The critique's text so far and the number of its next round; refused past the third without --more words."""
     text = read(path) if os.path.isfile(path) else CRITIQUE.format(name=title)
     done = rounds(text)
     number = done[-1][0] + 1 if done else 1
@@ -565,9 +620,10 @@ def next_round(path, title, more):
     return text, number
 
 
-def round_lines(number, output, profile, found):
+def round_lines(number, output, profile, found, more=None):
     return ["", "## Round {}".format(number), "",
-            "**Date:** {}".format(datetime.date.today().isoformat()),
+            "**Date:** {}".format(datetime.date.today().isoformat())] + (
+            ["**More:** {}".format(more)] if more else []) + [
             "**Sha256:** {}".format(sha256(output)),
             "**Profile:** {}".format(os.path.abspath(profile) if profile else "baseline"),
             "**Measured:** {}".format("pass" if not found else "{} failed".format(len(found)))]
@@ -585,8 +641,18 @@ def finish_round(path, text, number, lines, found, measured, picture):
     return 0
 
 
-def poster_round(output, critique, profile=None, more=False):
+def words_of(more):
+    """The user's words for a round past the third, squeezed; a bare True is refused."""
+    if more is None or more is False:
+        return None
+    if not isinstance(more, str) or not more.strip():
+        raise Refusal("--more takes the words in which the user asked for another round.")
+    return " ".join(more.split())
+
+
+def poster_round(output, critique, profile=None, more=None):
     """Measure a whole poster and add a round to its critique."""
+    more = words_of(more)
     if not os.path.isfile(output):
         raise Refusal("{} does not exist.".format(output))
     limits = profile_limits(voice_module(), profile, poster=True)
@@ -594,11 +660,12 @@ def poster_round(output, critique, profile=None, more=False):
     picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), "poster.png")
     measured, error = measure(output, picture, layout=True)
     found = ["measurement failed: {}".format(error)] if error else poster_findings(measured, limits)
-    return finish_round(critique, text, number, round_lines(number, output, profile, found), found,
+    return finish_round(critique, text, number, round_lines(number, output, profile, found, more), found,
                         None if error else measured, picture)
 
 
-def critique_round(output, profile=None, width_mm=None, more=False):
+def critique_round(output, profile=None, width_mm=None, more=None):
+    more = words_of(more)
     if not os.path.isfile(output):
         raise Refusal("{} does not exist.".format(output))
     stem = stem_of(output)
@@ -614,7 +681,7 @@ def critique_round(output, profile=None, width_mm=None, more=False):
     picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), os.path.basename(stem) + ".png")
     measured, error = measure(output, picture, width_mm)
     found = ["measurement failed: {}".format(error)] if error else measured_findings(measured, limits, kind)
-    lines = round_lines(number, output, profile, found)
+    lines = round_lines(number, output, profile, found, more)
     if kind == "structure":
         checked, problem = roundtrip(stem, output)
         if problem or checked is None:
@@ -651,7 +718,7 @@ def main():
     group.add_argument("--profile", help="the figure profile applied to this text")
     group.add_argument("--baseline", action="store_true", help="no profile: measure against the baseline")
     command.add_argument("--width-mm", type=float, help="for a raster figure: its printed width")
-    command.add_argument("--more", action="store_true", help="a round past the third, when the user asks")
+    command.add_argument("--more", metavar="WORDS", help="a round past the third: the user's words asking for it")
     command = commands.add_parser("check", help="list why figures are not ready")
     command.add_argument("outputs", nargs="+")
     command = commands.add_parser("poster", help="measure a whole poster and add a critic round")
@@ -660,7 +727,9 @@ def main():
     group = command.add_mutually_exclusive_group(required=True)
     group.add_argument("--profile", help="the poster profile (figures-poster.md)")
     group.add_argument("--baseline", action="store_true", help="no profile: measure against the type floors")
-    command.add_argument("--more", action="store_true", help="a round past the third, when the user asks")
+    command.add_argument("--more", metavar="WORDS", help="a round past the third: the user's words asking for it")
+    command = commands.add_parser("ledger", help="print the findings the user kept, for the next critic")
+    command.add_argument("critique", help="a figure's or a poster's critique file")
     options = parser.parse_args()
     try:
         if options.command == "plan":
@@ -673,6 +742,9 @@ def main():
             return check(options.outputs)
         if options.command == "poster":
             return poster_round(options.output, options.critique, options.profile, options.more)
+        if options.command == "ledger":
+            print(ledger(options.critique), end="")
+            return 0
         parser.print_help()
         return 2
     except Refusal as refusal:

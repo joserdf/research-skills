@@ -9,6 +9,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Declined-findings ledger: fresh reviewers and critics get what the user
+  already declined, with the reasons, derived from the decision files:
+  `reviews.py ledger <folder>` (findings rejected or deferred in that
+  `reviews/` folder, any kind, plus patch log entries dropped),
+  `figcritic.py ledger <critique>` (kept findings of every round, figures and
+  posters) and the new harness `revisions.py` (`start`, `record`, `check`),
+  which keeps each revise run in `<file>.revise.md` beside the text. A
+  declined finding comes back only with new evidence and a mark (`Recurs:`,
+  `(recurs round <r> <id>: ...)`, `recurs: run <r> #<n>: ...`) that the
+  checks validate.
+- Caps: a fourth review of a kind in one `reviews/` folder, a fourth critic
+  round, and a fourth revise run of a text each need `--more "<the user's
+  words>"`, recorded as a `**More:**` line.
+- **Upgrade:** `figcritic.py round|poster --more` and `poster.py round --more`
+  take words instead of a bare flag. The review skill's reviewers now get the
+  ledger (the blindness rule otherwise stands).
+
 - Lesson evidence: every lesson records Evidence (`<path>[#anchor] "<quote>"`
   or `unconfirmed: <why>`) and repeatable `Confirmed` lines; the count is
   distinct experiments, and `retro.py lessons` lists the most confirmed first.

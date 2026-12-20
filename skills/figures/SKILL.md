@@ -113,7 +113,8 @@ send you to the tools below; each tool's own instructions say how to call it.
    under the round. Fix every open finding, rebuild, and run the next round
    with a new critic. After three rounds, ask the user about each finding
    still open: keep it, with their reason (`-- kept: <their reason>`), or run
-   another round (`--more`, only when they ask).
+   another round (`--more "<their words>"`, only when they ask; the words go
+   into the round's `**More:**` line).
 6. **Hand-made figures.** A figure drawn by hand (BioRender, a GUI edit) has
    Kind `hand-made`, Build `none`, and Source: its editable file or the link
    to it. The user exports it into `figures/`, checks it, and sets
@@ -135,7 +136,11 @@ every round. Give it:
 - the caption the text gives the figure;
 - the figure profile applied, or the `voice` skill's
   `references/figure-baseline.md`;
-- the critique file, to append its findings to the last round.
+- the critique file, to append its findings to the last round;
+- the kept findings, as `python3 figcritic.py ledger figures/<name>.critique.md`
+  prints them: what the user decided to keep, and why. The critic raises one
+  again only with new evidence, marked `(recurs round <r> <id>: <what is
+  new>)`; `figcritic.py check` refuses a mark that names no kept finding.
 
 Its findings go under the last round, one line each, and it sets `**Critic:**`
 to who it is (agent and model). It changes nothing else.

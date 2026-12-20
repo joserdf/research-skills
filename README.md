@@ -123,6 +123,30 @@ Evidence (and every retired one a Retirement), `retro.py check`, `lessons`,
 `unconfirmed: <why>` where no file supports a lesson, and `legacy: <why>` for
 an old retirement only under a dated `**Evidence audit:**` line in the header.
 
+## Declined findings and round caps
+
+What you decline stays declined. Every fresh reviewer or critic gets the
+**ledger** of what you already turned down, with your reasons, read from the
+files that hold your decisions (no new file to keep):
+
+- `reviews.py ledger <folder>`: findings you rejected or deferred in that
+  `reviews/` folder, in reviews of any kind, and patch log entries you dropped;
+- `figcritic.py ledger <critique>`: the findings you kept in a figure's
+  critique or a poster's `poster.critique.md`;
+- `revisions.py start <file>`: what you declined in earlier revisions of a
+  text, kept in `<file>.revise.md` beside it and committed.
+
+A reviewer raises a declined finding again only with new evidence, and marks
+it (`- **Recurs:** <file>#<n>: <what is new>`, or `(recurs round <r> <id>:
+...)` for a critic, `recurs: run <r> #<n>: ...` for a revision); the checks
+refuse a mark that names nothing declined. Reviews of one kind in a folder,
+critic rounds of a figure or a poster, and revisions of a text stop at three:
+a fourth needs `--more "<your words>"`, which is recorded with it.
+
+**Upgrade:** `figcritic.py round|poster --more` and `poster.py round --more`
+now take your words instead of a bare flag. A folder that already holds three
+reviews of a kind needs `--more` for the next one.
+
 ## The skills, and the rules for everyday work
 
 A skill is a set of written instructions that an agent follows for one kind of
@@ -137,7 +161,7 @@ start one by itself when your request plainly asks for it.
 | `reproduce` | When you want to reproduce a paper's results | It plans the reproduction as an experiment: an ambiguity audit of the method with a quote or the alternatives for every choice, a look for the authors' code, the open choices settled as ADRs, the reported numbers sealed in validators, and the paper hidden from the session that implements it. |
 | `execute` | When the plan is approved | It runs the whole plan in waves of parallel runs, checks for blockers before each wave, logs blockers in `STATE.md` and keeps independent work going, and verifies the result against the plan. |
 | `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
-| `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text blind; you decide each finding, and the review is kept in `reviews/`. |
+| `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text with nothing from you but the ledger of what you already declined; you decide each finding, and the review is kept in `reviews/`. |
 | `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
 | `voice` | Once per language, and once for your figures | It builds your voice profile from samples of your writing and an interview, and in the same way your slides and poster voices and your figure styles for documents, slides and posters. |
 | `figures` | For every figure of a report or a paper | It plans each figure that is not a plot with you before drawing it (diagrams, chemical structures, renders, images, composites, hand-made ones), builds it from pinned inputs, measures it against your figure style or the baseline, and has a fresh critic judge it in rounds until no finding is open. |

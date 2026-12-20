@@ -14,7 +14,9 @@ files.
 - the style it must keep: the author's figure profile, or the baseline
   (`figure-baseline.md` of the `voice` skill);
 - the critique file, whose last round holds the measured findings (`M1`,
-  `M2`, ...).
+  `M2`, ...);
+- the kept findings (`figcritic.py ledger`): findings of earlier rounds that
+  the user decided to keep as they are, each with their reason.
 
 Read the record before you look at the picture, so that you know what the
 figure must show before you see what it does show.
@@ -84,6 +86,17 @@ The axis is one of `faithfulness`, `conciseness`, `readability`,
 in one sentence; it may say how to fix it. Write a finding only when it costs
 the reader something or breaks the record or the style; "could be nicer" is
 not a finding.
+
+Do not raise a kept finding again unless the figure gives new evidence (it
+changed there, or the problem is now worse than when it was kept). Then mark
+it inside the finding with the round and id it was kept under, and what is
+new:
+
+```
+- F3 [readability] the palette hides the error bars (recurs round 1 F2: the bars are new in this version) -- open
+```
+
+`figcritic.py check` refuses a recurs mark that names no kept finding.
 
 Then set the round's `**Critic:**` line to who you are: your agent and your
 model, for example `fresh subagent, <model>`. When you find nothing, leave the

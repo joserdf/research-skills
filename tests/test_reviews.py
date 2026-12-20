@@ -130,6 +130,55 @@ class ReviewsTest(unittest.TestCase):
         result = self.run_script("seal", self.path, "a.tex")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_a_fourth_review_of_a_kind_needs_the_users_words(self):
+        for _ in range(3):
+            self.assertEqual(self.run_script("new", "plan").returncode, 0)
+        self.assertEqual(self.run_script("new", "report").returncode, 0)
+        refused = self.run_script("new", "plan")
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("already holds 3 reviews of the kind plan", refused.stderr)
+        self.assertEqual(self.run_script("new", "plan", "--more").returncode, 2)
+        more = self.run_script("new", "plan", ".", "--more", "user:  one more,  after the new data")
+        self.assertEqual(more.returncode, 0, more.stderr)
+        with open(os.path.join(self.folder, more.stdout.strip())) as handle:
+            self.assertIn("**More:** user: one more, after the new data\n", handle.read())
+
+    def test_the_ledger_holds_what_the_user_declined_and_recurs_must_name_it(self):
+        write(self.path, review(FINDING.format(n=1, severity="major", decision="rejected: the seeds are pinned")
+                                + FINDING.format(n=2, severity="minor", decision="accepted: done")
+                                + FINDING.format(n=3, severity="minor", decision="deferred: STATE.md")))
+        log = os.path.join(self.folder, "reviews", "2026-01-02-plan.patches.md")
+        header = "# Patch log\n\n**File:** `../a.tex`\n**Original:** `/gone/a.tex`\n**Cap:** 40 words\n\n## Patches\n\n"
+        write(log, header + "### 4. Wordy\n- **Severity:** minor\n- **Where:** a.tex\n- **Quote:** \"in order to\"\n"
+                            "- **Fix:** to\n- **Status:** dropped: the author likes it\n")
+        result = self.run_script("ledger")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("- 2026-01-02-plan.md#1 (plan rejected, major): A point -- Something. "
+                      "Reason: the seeds are pinned", result.stdout)
+        self.assertIn("- 2026-01-02-plan.md#3 (plan deferred, minor)", result.stdout)
+        self.assertNotIn("plan.md#2", result.stdout)
+        self.assertIn("- 2026-01-02-plan.patches.md#4 (dropped): Wordy -- \"in order to\". "
+                      "Reason: the author likes it", result.stdout)
+        later = os.path.join(self.folder, "reviews", "2026-01-09-plan.md")
+        recurs = FINDING.format(n=1, severity="major", decision="accepted: fixed") + "- **Recurs:** {}\n\n"
+        cases = {
+            "2026-01-02-plan.md#1: the runner ignores run.json": None,
+            "2026-01-02-plan.patches.md#4: it now repeats three times": None,
+            "2026-01-02-plan.md#2: again": "not a finding the user rejected",
+            "2026-01-02-plan.md#1:": "must say what is new",
+            "2026-01-09-plan.md#1: me": "this same review",
+            "finding 1 of the plan review": "must read '<file>#<n>: <what is new>'",
+        }
+        for line, expected in cases.items():
+            write(later, review(recurs.format(line)))
+            found = " ".join(reviews.parse(later)[2])
+            if expected is None:
+                self.assertEqual(found, "", line)
+            else:
+                self.assertIn(expected, found, line)
+        empty = tempfile.mkdtemp(dir=self.folder)
+        self.assertIn("Nothing declined yet.", reviews.ledger(empty))
+
     def test_check_exits_one_on_a_problem(self):
         write(self.path, review(FINDING.format(n=1, severity="major", decision="")))
         result = self.run_script("check", self.path)

@@ -117,10 +117,12 @@ commit after each step.
    finding. Then give the poster to a fresh critic (the `figures` skill's
    Critic, with its `references/critic.md`, which has a section for a whole
    poster; give it `poster.tex`, the reports and the profile or baseline in
-   place of a plan). Fix every open finding, rebuild, and run the next round
-   with a new critic. After three rounds, ask the user about each finding
-   still open: keep it (`-- kept: <their reason>`) or another round
-   (`--more`, only when they ask).
+   place of a plan, and the kept findings that
+   `python3 <harness>/figcritic.py ledger poster.critique.md` prints). Fix
+   every open finding, rebuild, and run the next round with a new critic.
+   After three rounds, ask the user about each finding still open: keep it
+   (`-- kept: <their reason>`) or another round (`--more "<their words>"`,
+   only when they ask).
 7. **Review, claim check and seal.** Run the `review` skill with kind
    `poster` from inside `posters/<slug>/`, then the `revise` skill on the
    text, in the voice when the Voice line is `yes`, and `poster.py check`
@@ -142,7 +144,7 @@ commit after each step.
   `build/poster.pdf`. It stops only on a citation without a note; it prints
   the other problems as warnings, with what the LaTeX log says, and warns
   when the PDF is over 50 MB.
-- `python3 scripts/poster.py round (--profile FILE | --baseline) [--more]`:
+- `python3 scripts/poster.py round (--profile FILE | --baseline) [--more WORDS]`:
   measures `build/poster.pdf` and adds a critic round to
   `poster.critique.md`.
 - `python3 scripts/poster.py final`: writes `poster.pdf` only when check

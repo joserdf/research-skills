@@ -168,8 +168,34 @@ class FigcriticTest(unittest.TestCase):
         with self.assertRaises(figcritic.Refusal) as refused:
             figcritic.critique_round(output, None)
         self.assertIn("already has 3 rounds", str(refused.exception))
-        figcritic.critique_round(output, None, more=True)
-        self.assertIn("## Round 4\n", read("figures/curve.critique.md"))
+        with self.assertRaises(figcritic.Refusal) as refused:
+            figcritic.critique_round(output, None, more=True)
+        self.assertIn("--more takes the words", str(refused.exception))
+        figcritic.critique_round(output, None, more="user:  one more round,  please")
+        text = read("figures/curve.critique.md")
+        self.assertIn("## Round 4\n", text)
+        self.assertIn("**More:** user: one more round, please\n", text)
+
+    def test_the_ledger_lists_kept_findings_and_a_recurs_mark_must_name_one(self):
+        output = self.plot()
+        figcritic.critique_round(output, None)
+        path = figcritic.stem_of(output) + ".critique.md"
+        self.assertIn("Nothing kept yet.", figcritic.ledger(path))
+        self.judge(output, "- F1 [aesthetics] the palette is loud -- kept: house style")
+        ledger = figcritic.ledger(path)
+        self.assertIn("- round 1 F1 [aesthetics] the palette is loud -- kept: house style", ledger)
+        figcritic.critique_round(output, None)
+        self.judge(output, "- F1 [aesthetics] loud palette (recurs round 1 F1: it now hides the error bars) -- kept: still house style")
+        self.assertEqual(figcritic.problems([output]), [])
+        figcritic.critique_round(output, None, more="user: go on")
+        self.judge(output, "- F1 [readability] small ticks (recurs round 1 F2: they shrank) -- addressed")
+        self.assertTrue(any("round 1 F2 is not a finding the user kept" in problem
+                            for problem in figcritic.problems([output])))
+        text = read(path).replace("(recurs round 1 F2: they shrank)", "(recurs round 2 F1:)")
+        write(path, text)
+        self.assertTrue(any("must say what is new" in problem for problem in figcritic.problems([output])))
+        write(path, text.replace("(recurs round 2 F1:)", "(recurs F1)"))
+        self.assertTrue(any("a recurs mark reads" in problem for problem in figcritic.problems([output])))
 
     def test_a_failed_measurement_is_an_open_finding(self):
         output = self.plot()
