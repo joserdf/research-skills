@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 
+from direction_fixture import checkpoint
+
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
 SCRIPT = os.path.join(TOOLS, "check_experiment.py")
 
@@ -200,6 +202,7 @@ class CheckExperimentTest(unittest.TestCase):
         }
         phases = ["planning", "executing", "verifying", "reporting", "closed"]
         self.write_review()
+        checkpoint(self.experiment)
         write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         for status, fitting in allowed.items():
             for phase in phases:
@@ -229,6 +232,18 @@ class CheckExperimentTest(unittest.TestCase):
         self.assert_problem("STATE.md: the phase is `executing`, but reviews/ holds no complete review of the plan.")
         self.write_review()
         self.assert_passes()
+
+    def test_reporting_needs_current_direction_but_verifying_can_await_it(self):
+        self.start_executing()
+        self.write_review()
+        self.change(self.state, "`executing`", "`verifying`")
+        self.assert_passes()
+        self.change(self.state, "`verifying`", "`reporting`")
+        self.assert_problem("fresh direction checkpoint")
+        checkpoint(self.experiment)
+        self.assert_passes()
+        write(self.plan, filled("PLAN.md") + "\nChanged evidence.\n")
+        self.assert_problem("Direction evidence changed")
 
     def test_planning_needs_no_review(self):
         self.assert_passes()
@@ -261,6 +276,7 @@ class CheckExperimentTest(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(self.experiment))
         parked = os.path.join(root, ".agents", "parked-ideas.md")
         candidate = os.path.join(root, ".agents", "candidate-lessons.md")
+        checkpoint(self.experiment)
         for status in ("finished", "abandoned"):
             with self.subTest(status=status):
                 write(self.readme, filled("README.md").replace("`planned`", "`{}`".format(status)))

@@ -183,7 +183,7 @@ class Fixture(object):
 
     def permissions(self):
         self.study()
-        self.replace("state", "`reporting`", "`executing`")
+        self.replace("state", "`reporting`", "`verifying`")
         self.setup(os.path.join(HARNESS, "vault.py"), "init", "--path", self.vault)
         source = os.path.join(self.home, "validator-source")
         write(os.path.join(source, "VALIDATOR.md"), "# Synthetic validator\n\n**Kind:** script\n\nAlways passes.\n")
@@ -442,6 +442,12 @@ def run_case(case):
         fixture.build(case.gate)
         if case.seed:
             case.seed(fixture)
+        if case.gate in ("experiment", "vault-run"):
+            # Known synthetic review of this fixture's bytes; direction freshness
+            # has its own tests. Keep each older gate's planted fault isolated.
+            sys.path.insert(0, os.path.join(ROOT, "tests"))
+            from direction_fixture import checkpoint
+            checkpoint(fixture.experiment)
         result = fixture.check(case.gate)
         stdout, stderr = fixture.normalize(result.stdout), fixture.normalize(result.stderr)
         issues = assess(case, result.returncode, stdout, stderr)

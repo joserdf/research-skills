@@ -21,9 +21,13 @@ an answer the user did not give.
 1. Read the experiment's `STATE.md`, `PLAN.md`, `README.md`, `NOTES.md` if it
    exists, and the result files of its runs. The phase in `STATE.md` should be
    `reporting`, or `closed` when the report of a finished experiment is being
-   redone. If it is earlier, tell the user what is left (the `execute` skill
-   runs and verifies the plan) and ask whether to write the report anyway.
-   Check `extra.checks.rng` in each `run.json` where present, and any figure
+   redone. Run `python3 ../../.agents/skills/harness/direction.py check`
+   before reporting: a fresh proceed or stop/report decision is required,
+   including for reproductions. If it is missing/stale or the phase is
+   earlier, return to the `execute` and `review` skills; do not bypass the
+   direction gate by writing the report anyway. Existing closed legacy
+   experiments need an explicit user-approved exemption as described in the
+   review skill's `references/direction.md`. Check `extra.checks.rng` in each `run.json` where present, and any figure
    CSV warnings printed by `report.py build`. Claim the worktree with
    `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> report <date>"`
    (tell the user if it warns), and bring in what other sessions committed

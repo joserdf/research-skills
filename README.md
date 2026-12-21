@@ -147,6 +147,40 @@ a fourth needs `--more "<your words>"`, which is recorded with it.
 now take your words instead of a bare flag. A folder that already holds three
 reviews of a kind needs `--more` for the next one.
 
+## Direction before validation and reporting
+
+After all waves are accepted, a fresh `direction` review compares the results
+with the **original success criterion** and strongest credible visible
+baseline. It distinguishes contrary evidence from protocol, implementation
+and budget gaps, and names the one comparison most likely to change the
+decision. You choose **proceed**, **change approach**, or **stop** (report the
+results or abandon). Missing evidence is not a failed result; negative results
+can still deserve a report. Stop/report follows the normal validators.
+
+`direction.py start` pins PLAN.md, every run record and result, including linked
+outputs, and named visible sources **before** the panel reads them. All must
+be locally readable. New or changed evidence requires a new checkpoint;
+`seal` cannot silently refresh it. Your decision and words are recorded in
+DIRECTION.json, and decided reviews stay frozen. Hidden reproduction papers
+and validator output never enter the panel. A validator reopening invalidates
+the decision even when the evidence has not changed. Validator entrypoints,
+final report PDFs and reporting/closure gates refuse a missing or stale decision.
+
+One approach change is allowed by default, counted when you decide it. A
+second needs `--more "<your words>"`; a new experiment is recommended instead.
+An approach change returns to planning, then requires a dated amendment,
+linked ADR and a new plan review sealed against the amended plan before
+resuming execution. The three-review cap is independent of this allowance.
+See the [checkpoint workflow and commands](skills/review/references/direction.md).
+
+**Upgrade:** install the updated harness with `research-setup`. Existing
+active experiments need this checkpoint, including reproductions. Already
+finished/closed experiments can receive an explicit `direction.py grandfather
+--words "<your confirmation>"` exemption, pinned to their plan/results; no
+automatic migration or fabricated reviews. New experiments carry a required
+marker and cannot be grandfathered. Reopening or changed evidence ends the
+exemption. Abandoned experiments remain exempt.
+
 ## The skills, and the rules for everyday work
 
 A skill is a set of written instructions that an agent follows for one kind of

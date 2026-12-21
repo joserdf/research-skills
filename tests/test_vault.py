@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 
+from direction_fixture import checkpoint
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, "..", "skills", "harness")
 SCRIPT = os.path.join(TOOLS, "vault.py")
@@ -28,7 +30,7 @@ def read(path):
 
 
 def plan(validators):
-    return "# Plan: Poses\n\n## Question\n\nDo poses rank?\n\n## Validators\n\n{}\n\n## Amendments\n\nNone.\n".format(validators)
+    return "# Plan: Poses\n\n## Question\n\nDo poses rank?\n\n## Expected result\n\nRank above the baseline.\n\n## Validators\n\n{}\n\n## Amendments\n\nNone.\n".format(validators)
 
 
 class VaultTest(unittest.TestCase):
@@ -42,7 +44,9 @@ class VaultTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q", self.project], check=True)
         self.experiment = os.path.join(self.project, "experiments", NAME)
         write(os.path.join(self.experiment, "PLAN.md"), plan("None: not yet."))
-        write(os.path.join(self.experiment, "STATE.md"), "# State: Poses\n\n**Phase:** `executing`\n")
+        write(os.path.join(self.experiment, "README.md"), "# Poses\n\n**Status:** `active`\n")
+        write(os.path.join(self.experiment, "STATE.md"), "# State: Poses\n\n**Phase:** `executing`\n\n"
+              "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-19 by user: enough.\n")
         self.vault = os.path.join(self.home, "research-vaults", "project")
         made = self.run_script("init", cwd=self.project)
         self.assertEqual(made.returncode, 0, made.stderr)
@@ -119,6 +123,9 @@ class VaultTest(unittest.TestCase):
         write(os.path.join(self.experiment, "PLAN.md"), plan(line + "\n" + checklist.replace("the results exist", "a look")))
         self.run_script("guard", session="executor")
         self.assertIn("planned or executed", self.run_script("run", session="executor").stderr)
+        state = os.path.join(self.experiment, "STATE.md")
+        write(state, read(state).replace("`executing`", "`verifying`"))
+        checkpoint(self.experiment)
         ran = self.run_script("run", session="reviewer")
         self.assertEqual(ran.returncode, 0, ran.stderr)
         self.assertIn("V1: failed", ran.stdout)
@@ -129,7 +136,7 @@ class VaultTest(unittest.TestCase):
         self.assertEqual(self.run_script("record", "V2", "--passed", "--note", "fine", session="reviewer").returncode, 0)
         self.assertIn("at the phase reporting", self.run_script("reveal").stderr)
         state = os.path.join(self.experiment, "STATE.md")
-        write(state, read(state).replace("`executing`", "`reporting`"))
+        write(state, read(state).replace("`verifying`", "`reporting`"))
         self.assertIn("V1 failed and its decision is 'none'", self.run_script("reveal").stderr)
         self.assertIn("only a failure", self.run_script("decide", "V2", "result").stderr)
         self.assertEqual(self.run_script("decide", "V1", "result").returncode, 0)
@@ -150,7 +157,32 @@ class VaultTest(unittest.TestCase):
         self.assertIn("secret threshold 0.7", text)
         self.assertIn("## V2 (checklist): passed", text)
         write(os.path.join(self.experiment, "results.csv"), "a\n")
+        write(state, read(state).replace("`reporting`", "`verifying`"))
         self.assertIn("V1: passed", self.run_script("run", "V1", session="reviewer").stdout)
+
+    def test_direction_gates_every_validator_entrypoint_and_reopening(self):
+        line = self.add("V1", self.bundle())
+        checklist = self.add("V2", self.bundle("checklist", run=None, checklist="- [ ] Look\n"))
+        write(os.path.join(self.experiment, "PLAN.md"), plan(line + "\n" + checklist))
+        state = os.path.join(self.experiment, "STATE.md")
+        write(state, read(state).replace("`executing`", "`verifying`"))
+        for args in (("run",), ("checklist", "V2"), ("record", "V2", "--passed")):
+            result = self.run_script(*args, session="reviewer")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("fresh direction checkpoint", result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.vault, NAME, "results")))
+        checkpoint(self.experiment)
+        self.assertEqual(self.run_script("run", session="reviewer").returncode, 0)
+        self.assertEqual(self.run_script("decide", "V1", "reopen-same").returncode, 0)
+        journal = read(os.path.join(self.experiment, "DIRECTION.json"))
+        self.assertIn('"kind": "reopen"', journal)
+        self.assertNotIn("secret threshold", journal)
+        self.assertIn("fresh direction checkpoint", self.run_script("run", session="reviewer").stderr)
+        checkpoint(self.experiment)
+        self.assertEqual(self.run_script("run", session="reviewer").returncode, 0)
+        write(os.path.join(self.experiment, "runs", "new", "run.json"), '{"status":"completed","outputs":{}}')
+        for args in (("run",), ("checklist", "V2"), ("record", "V2", "--passed")):
+            self.assertIn("evidence changed", self.run_script(*args, session="reviewer").stderr)
 
     def test_a_changed_validator_is_refused(self):
         line = self.add("V1", self.bundle())
@@ -264,6 +296,9 @@ class VaultTest(unittest.TestCase):
         self.assertEqual(self.run_script("guard").returncode, 0)
 
     def test_bypass_mode_is_a_warning_in_shared_or_local_settings(self):
+        state = os.path.join(self.experiment, "STATE.md")
+        write(state, read(state).replace("`executing`", "`verifying`"))
+        checkpoint(self.experiment)
         for relative in (".claude/settings.json", ".claude/settings.local.json"):
             path = os.path.join(self.project, relative)
             original = read(path) if os.path.isfile(path) else "{}"

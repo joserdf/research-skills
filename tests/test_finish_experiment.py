@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from direction_fixture import checkpoint
+
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
 RETRO = (
     "# Retro: A toy\n\n**Date:** 2026-01-09\n\n## Outcome\n\nIt answered.\n\n## What worked\n\nThe pilot.\n\n"
@@ -94,6 +96,8 @@ class FinishExperimentTest(unittest.TestCase):
         self.git("commit", "-q", "-m", message, folder=folder or self.project)
 
     def set_status(self, status):
+        if status == "finished":
+            checkpoint(self.experiment)
         readme = os.path.join(self.experiment, "README.md")
         with open(readme) as handle:
             text = handle.read()
@@ -237,9 +241,10 @@ class FinishExperimentTest(unittest.TestCase):
 
     def test_it_refuses_while_a_run_is_recorded_as_running(self):
         head = self.git("rev-parse", "HEAD")
+        self.set_status("finished")
         record = {"status": "running", "code": {"commit": head}}
         write(os.path.join(self.experiment, "runs", "2026-01-01T000000Z-long", "run.json"), json.dumps(record))
-        self.set_status("finished")
+        self.commit("Plant a running record after the synthetic closure", folder=self.worktree)
         refused = self.finish()
         self.assert_refused(refused, "still running: 2026-01-01T000000Z-long")
         self.assertIn("mark_dead.py", refused.stderr)

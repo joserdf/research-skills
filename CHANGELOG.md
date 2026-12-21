@@ -9,6 +9,28 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Direction checkpoint before validators and reporting, including reproductions:
+  a fresh review compares the original criterion and visible baseline, classifies
+  gaps and recommends proceed/change-approach/stop; the user decides explicitly.
+  `direction.py start|seal|decide|resume|check|grandfather` keeps snapshotted
+  evidence in direction reviews and public bookkeeping in DIRECTION.json.
+  All run records/results and named visible sources are hashed before review;
+  changed/new evidence needs a new checkpoint. Decided reviews stay frozen.
+  Validator run/checklist/record, final report PDFs and reporting/closure enforce
+  freshness; reopening records an output-free public event and invalidates the
+  decision.
+  One approach change by default, then recorded `--more` words; resuming needs
+  a dated amendment, ADR and new sealed plan review. The review cap is separate.
+  The assessment pattern is inspired by ARIS #532 (`b5929ac`, MIT), implemented
+  independently without vendored code or prose.
+- **Upgrade:** re-run setup. Active experiments need the checkpoint; already
+  finished/closed, unmarked experiments can be explicitly grandfathered with
+  the user's words and an evidence snapshot. New experiments carry a required
+  marker. No automatic exemptions; reopening/changed evidence ends a legacy
+  exemption. Abandoned experiments remain exempt. Remote outputs must be
+  restored locally before the checkpoint; hidden papers/validator output are
+  never checkpoint evidence. See `skills/review/references/direction.md`.
+
 - Declined-findings ledger: fresh reviewers and critics get what the user
   already declined, with the reasons, derived from the decision files:
   `reviews.py ledger <folder>` (findings rejected or deferred in that

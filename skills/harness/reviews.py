@@ -247,8 +247,16 @@ def parse(path):
     if field(text, "Covers") is not None and len(covers) != len(re.findall(r"^\*\*Covers:\*\*", text, re.M)):
         problems.append("{}: a covers line must read **Covers:** `<path>` sha256:<hex>. Write it with seal.".format(name))
     found = sections_of(text)
-    if [heading for heading, _ in found] != SECTIONS:
-        problems.append("{}: the headings must be exactly {}.".format(name, " and ".join(SECTIONS)))
+    expected = SECTIONS
+    if kind == "direction":
+        sys.dont_write_bytecode = True
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import direction
+        expected = direction.SECTIONS
+        problems += [name + ": " + problem for problem in direction.assessment_problems(text)]
+    if [heading for heading, _ in found] != expected:
+        problems.append("{}: the headings must be exactly {}.".format(name, " and ".join(expected)))
     sections = dict(found)
     if not sections.get("Findings"):
         problems.append("{}: Findings is empty. Write the findings, or the word None.".format(name))
@@ -346,7 +354,9 @@ def kind_of(path):
     return title.group(1) if title else None
 
 
-def new(kind, folder, more=None):
+def new(kind, folder, more=None, direction_checkpoint=False):
+    if kind == "direction" and not direction_checkpoint:
+        raise ValueError("Use direction.py start to capture evidence before the panel reads it.")
     if not re.match(r"^[a-z0-9][a-z0-9-]*$", kind):
         raise ValueError("the kind must be lowercase letters, digits and hyphens, such as plan or report")
     more = " ".join((more or "").split())
@@ -390,6 +400,8 @@ def ledger(folder):
 
 def seal(review, paths):
     """Replace the Covers lines of a review with the files as they are now."""
+    if kind_of(review) == "direction":
+        raise ValueError("Use direction.py seal; a direction snapshot must never be refreshed by reviews.py seal.")
     base = os.path.dirname(os.path.dirname(os.path.abspath(review)))
     problems = patch_problems(review)
     if problems:

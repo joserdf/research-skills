@@ -52,6 +52,7 @@ import retro  # noqa: E402
 import reviews  # noqa: E402
 import vault  # noqa: E402
 import waves  # noqa: E402
+import direction  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -341,6 +342,10 @@ def find_problems(plan_only):
                 problems += vault.declared(plan)[1]
             problems += measurement_problems(plan)
     if plan_only:
+        state = read("STATE.md") or ""
+        phase = PHASE.search(state)
+        if phase and phase.group(1) in ("executing", "verifying"):
+            problems += direction.problems(".", phase.group(1), status == "abandoned")
         return problems
     if readme is None:
         problems.append("README.md is missing.")
@@ -363,6 +368,7 @@ def find_problems(plan_only):
             problems += validator_problems(plan, found.group(1) if found else None)
         if status != "abandoned":
             problems += waves.problems(state, found.group(1) if found else None, complete_review)
+            problems += direction.problems(".", found.group(1) if found else None)
     if status != "abandoned":
         try:
             problems += vault.permission_problems(os.path.realpath(os.getcwd()))[0]

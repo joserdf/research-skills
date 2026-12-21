@@ -19,6 +19,8 @@ of the experiment holds a complete review of kind report whose Covers line
 matches report/report.tex as it is now (reviews.py of the harness), and, when
 the report cites notes, report/report.claims.md gives every citing sentence a
 verdict and none is unsupported or from the wrong source (claimcheck.py).
+final also requires a current direction checkpoint and user decision (or an
+explicit still-current legacy closure exemption); drafts remain available.
 After LaTeX, both read report/build/report.log with latexlog.py of the
 harness and print what it lists; final also refuses while it lists an
 undefined reference or citation, a pending rerun, a BibTeX error or a missing
@@ -343,6 +345,11 @@ def build(final=False):
     language = template_of(text) or project_language(os.getcwd())
     problems = find_problems(text, read(TEMPLATES[language]), language)
     if final:
+        direction = harness_module("direction")
+        try:
+            direction.require(os.getcwd())
+        except (OSError, ValueError, direction.worktrees.Refusal) as error:
+            problems.append("direction: " + str(error))
         problems += review_problems()
         problems += harness_module("claimcheck").problems("report/report.tex")
         problems += harness_module("figcritic").problems(included(re.sub(r"(?<!\\)%.*", "", text)))

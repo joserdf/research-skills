@@ -599,11 +599,22 @@ def save_result(vault, folder, name, text):
     commit(vault, "Result of {}/{}".format(os.path.basename(folder), name))
 
 
+def require_direction(experiment, before=True):
+    import direction
+    try:
+        if before and direction.status_phase(experiment) != ("active", "verifying"):
+            raise direction.Refusal("Run validators at verifying, after the direction checkpoint.")
+        direction.require(experiment)
+    except (OSError, ValueError, worktrees.Refusal) as error:
+        raise Refusal("direction: " + str(error))
+
+
 def run(names):
     experiment, vault, folder = locate()
     require_permissions(experiment)
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, names)
+    require_direction(experiment)
     lines = []
     for name in wanted:
         kind, digest = known[name][1], known[name][2]
@@ -629,6 +640,7 @@ def checklist(name):
     experiment, vault, folder = locate()
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, [name])
+    require_direction(experiment)
     if known[name][1] != "checklist":
         raise Refusal("{} is not a checklist; run it with vault.py run {}.".format(name, name))
     return read(os.path.join(folder, name, "CHECKLIST.md"))
@@ -638,6 +650,7 @@ def record(name, passed, note):
     experiment, vault, folder = locate()
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, [name])
+    require_direction(experiment)
     if known[name][1] != "checklist":
         raise Refusal("Only a checklist is recorded by hand; run {} with vault.py run.".format(name))
     status = "passed" if passed else "failed"
@@ -653,6 +666,12 @@ def decide(name, decision):
     text = read(path)
     if field("Status", text) != "failed":
         raise Refusal("{} passed; only a failure takes a decision.".format(name))
+    if decision in ("reopen-same", "reopen-new"):
+        import direction
+        try:
+            direction.reopen(experiment, name)
+        except (OSError, ValueError, worktrees.Refusal) as error:
+            raise Refusal("Cannot record direction reopening: " + str(error))
     line = "**Decision:** {}, {}".format(decision, datetime.date.today().isoformat())
     save_result(vault, folder, name, re.sub(r"(?m)^\*\*Decision:\*\*.*$", lambda found: line, text, count=1))
     return "{}: {} ({})".format(name, decision, DECISIONS[decision])
@@ -664,6 +683,7 @@ def reveal():
     phase = re.search(r"(?m)^\*\*Phase:\*\* *`(\w+)`", state)
     if not phase or phase.group(1) not in REVEALED:
         raise Refusal("The results are revealed at the phase reporting, not before.")
+    require_direction(experiment, before=False)
     wanted, known = checked_names(experiment, folder, [])
     parts = ["# Validation", "",
              "The external validators of this experiment, written before it ran and kept from its executor. "

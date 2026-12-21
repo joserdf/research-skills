@@ -48,9 +48,19 @@ works, a recommended answer first, never an assumed answer.
    state in Waves from what `waves.py show` reads in its `run.json`, add a
    History line, and commit. Then have the wave accepted (see Acceptance)
    before a wave that depends on it starts.
-4. **Verify.** When every wave is accepted, set the phase to `verifying` and
-   check the experiment against the plan (see Verification).
-5. **Hand over.** When the verification passes and the plan declares
+4. **Direction and verification.** When every wave is accepted, set the phase
+   to `verifying`. Before any validator, invoke the `review` skill, kind
+   `direction`, following `../review/references/direction.md`: a fresh panel judges
+   the original criterion, visible baseline, results and classified gaps;
+   the user chooses proceed, change approach, or stop (report or abandon).
+   The snapshot precedes the panel. Do not show hidden paper or validator
+   material to the panel. A change of approach returns to planning and needs
+   a dated amendment, ADR and fresh sealed plan review before resuming;
+   one change by default, more only with the user's recorded words. Stop/report
+   still uses normal validators; stop/abandon uses the existing closure path.
+   When the decision allows reporting, check the experiment against the plan
+   (see Verification) and run `python3 <harness>/direction.py check`.
+5. **Hand over.** When the direction decision and verification allow it and the plan declares
    validators, keep the phase `verifying`, with the next step "run the
    validators in a new session with the `review` skill (Validators)". Without
    validators, set the phase to `reporting`, with the next step "write the

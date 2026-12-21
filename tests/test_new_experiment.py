@@ -2,6 +2,7 @@
 
 import ast
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -88,7 +89,10 @@ class NewExperimentTest(unittest.TestCase):
         self.assertEqual(self.git("log", "-1", "--format=%s", folder=self.worktree), "Start experiment " + self.name)
         committed = self.git("show", "--name-only", "--format=", "HEAD", folder=self.worktree).splitlines()
         folder = "experiments/" + self.name
-        self.assertEqual(sorted(committed), [folder + "/PLAN.md", folder + "/README.md", folder + "/STATE.md"])
+        self.assertEqual(sorted(committed), [folder + "/DIRECTION.json", folder + "/PLAN.md",
+                                            folder + "/README.md", folder + "/STATE.md"])
+        with open(os.path.join(self.worktree, folder, "DIRECTION.json")) as handle:
+            self.assertEqual(json.load(handle), {"version": 1, "required": True, "events": []})
         self.assertEqual(self.git("status", "--porcelain", folder=self.worktree), "")
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertEqual(self.git("rev-parse", "HEAD"), start)

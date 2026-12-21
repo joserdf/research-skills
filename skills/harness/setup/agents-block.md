@@ -70,6 +70,20 @@ after a review of the report. `python3 ../../.agents/skills/harness/check_experi
 from inside the experiment folder, checks the files of an experiment, its
 reviews, and that the phase fits the status.
 
+After every wave is accepted, at the start of verifying and before any
+validator, run the review skill's direction checkpoint. A fresh panel compares
+the original success criterion, visible baseline and run evidence, separates
+contrary evidence from protocol/implementation/budget gaps, and recommends
+proceed, change approach or stop. The user decides explicitly. The checkpoint
+pins a closed, locally readable inventory before review; changed/new results
+need another checkpoint. DIRECTION.json records decisions and content-free
+validator reopening events. Reporting/finished closure and validator
+run/checklist/record need a fresh proceed or stop/report decision. An approach
+change returns to planning and requires a dated amendment, ADR and new sealed
+plan review before resuming; a second needs the user's recorded --more words.
+Keep hidden-paper and validator material out of the direction panel. See the
+review skill's direction reference for commands and explicit legacy migration.
+
 When the user agrees that an experiment is over, write its retro with the
 `retro` skill. Both `.agents/parked-ideas.md` and
 `.agents/candidate-lessons.md` must exist, and every entry sourced from this
