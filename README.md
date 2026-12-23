@@ -181,6 +181,25 @@ automatic migration or fabricated reviews. New experiments carry a required
 marker and cannot be grandfathered. Reopening or changed evidence ends the
 exemption. Abandoned experiments remain exempt.
 
+## The reading queue
+
+Papers and topics that come up when it is not their turn go to one shared
+file, `literature/later.md`, and the session start (`status.py`) warns how
+many wait and for how long. An entry is captured with where it came up and
+why, never written by hand, and never deleted. The `later` skill triages one
+entry at a time: a first pass from the title, abstract and introduction (what
+reading it would give, what makes it skippable), then your priority, reason,
+the roadmap question it serves and its next step. A triaged entry is routed to
+a note, a search, an investigation or a brainstorm once that target exists, or
+dropped with your approval. Adding a paper the project already has (a note's
+BibTeX, a search's records, or an investigation's `ingest`/`skip` decision) is
+refused with where it is. The `investigate` skill can defer a paper to the
+queue with the decision `later`. Fit words and a fresh agent's labelled
+estimates only order the list; the user sets priority.
+
+**Upgrade:** re-run setup to create `literature/later.md`; existing entries
+are preserved.
+
 ## Citations from plan to paper
 
 Every plan lists, under **Citations**, each baseline, dataset, metric and
@@ -229,6 +248,7 @@ start one by itself when your request plainly asks for it.
 | `ingest` | When you want the project to know a paper | It reads the whole paper and writes the note. |
 | `literature` | When you want to know what the literature says on a question | It runs recorded queries in at least two databases, screens the records against criteria you fix first, has the kept papers read in full by `ingest`, and writes a PRISMA flow counted from the records, an evidence matrix and a review that cites only the notes. |
 | `investigate` | When you want a question answered from the web and the papers in hours, such as which tool, dataset or method to use | It plans the research with you, sends parallel researchers that save the passages they rely on, has one writer report only what those passages say, checks every cited sentence against them, and passes the papers you pick to `ingest` or starts a literature search from it. |
+| `later` | When a paper or a topic comes up that you want to read later, or you want to triage, rank or clear the reading list | It queues the item in `literature/later.md` with where and why it came up, triages entries one at a time (a first-pass pitch of why read and why skip, then your priority, reason, roadmap question and next step), routes each entry to a note, search, investigation or brainstorm once that exists, drops only with your approval, and ranks open entries against the open roadmap questions. |
 | `brainstorm` | When you have an idea to shape before any experiment | It turns the idea into research questions and competing hypotheses (prediction, refutation, prior evidence, cost), ranks each question's hypotheses by an Elo tournament of debates between fresh agents, and puts the ones you choose on the roadmap. |
 | `questionnaire` | When a decision of an experiment waits on what someone outside knows | It writes a questionnaire that person can answer without the project, keeps the decision pending in `STATE.md` while you send it, and settles the decision from their answers, word for word, as an ADR. |
 | `retro` | Before an experiment is closed, finished or abandoned | It goes through the experiment's history, blockers, amendments, failed runs and reviews with you, writes `RETRO.md`, adds the lessons you approve to `LESSONS.md` (read by later plans and brainstorms) and the changes to the skills you approve to `.agents/proposals.md`. Closing an experiment needs it. |
@@ -285,7 +305,7 @@ your user.
       .agents/voice/     your voice profiles for this project, if any
       .claude/skills     a link to .agents/skills, which is where Claude Code looks
       experiments/       one folder for each experiment: plan, runs, figures, report
-      literature/        one note for each paper that was read
+      literature/        one note for each paper that was read, the reading queue (later.md)
       directions/        where each line of research stands, across experiments and papers
       outputs/           the large files of runs, which git does not track
 
@@ -342,7 +362,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.1
     git -C /tmp/research-skills checkout --detach v0.3.1
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/skill-evals .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/later .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/skill-evals .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
@@ -435,4 +455,6 @@ log; open_deep_research (MIT) for `investigate`; Zhu et al., PaperBanana
 rebelytics (CC BY 4.0) for `skill-evals`; and PaperOrchestra
 (arXiv:2604.05018, CC BY 4.0; its code is Apache 2.0 and is not vendored) for
 plan-sourced citations and the search plans before the Introduction and
-Discussion.
+Discussion. The reading queue's triage follows Readwise Reader (no licence to
+copy from: the pattern only), Keshav's "How to Read a Paper" (first pass),
+and Paper Radar (MIT) for per-interest fit.

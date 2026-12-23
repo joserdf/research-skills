@@ -262,6 +262,11 @@ skill from a reading of the whole paper. The papers themselves are in
   `python3 .agents/skills/harness/claimcheck.py pairs|check <text>`, judged by
   a fresh agent (the `review` skill, Claim check). An unsupported or
   wrong-source sentence stops the final PDF and the search.
+- A paper or a topic that comes up and that the user wants to read later goes
+  to the reading queue, `literature/later.md`, with the `later` skill: ask
+  whether to queue it, then `python3 .agents/skills/harness/later.py add <key>
+  --by <project|experiment> --phrase "<why>"`, and commit it with `shared.py`.
+  Never write a reading-queue entry by hand.
 - Literature is kept in the project folder. Read and write it there, also while
   you work in the worktree of an experiment, and commit it with `shared.py`
   (see Parallel work).

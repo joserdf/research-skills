@@ -28,7 +28,8 @@ The project is the folder that holds .agents/. The script does the following:
   (files, github or plane; files by default). A recorded roadmap backend is
   changed only by the roadmap skill, which moves the questions first, so a
   different --roadmap is refused.
-- It initializes the shared parked-ideas and candidate-lessons lists without overwriting them.
+- It initializes the shared parked-ideas and candidate-lessons lists and the
+  reading queue (literature/later.md) without overwriting them.
 - It adds the stop gate (stop_gate.py) as a Stop hook to the committed
   .claude/settings.json, keeping whatever else the file holds.
 
@@ -54,6 +55,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import stop_gate  # noqa: E402
 import capture  # noqa: E402
+import later  # noqa: E402
 
 PLACE = os.path.join(".agents", "skills", "harness")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -248,6 +250,9 @@ def setup_project(language=None, roadmap=None):
     settings, said_roadmap = with_roadmap(settings, roadmap)
     claude, gate = claude_settings()
     problems = capture.initialization_problems(PROJECT)
+    path = later.queue_path(PROJECT)
+    if os.path.lexists(path) and (os.path.islink(path) or not os.path.isfile(path)):
+        problems.append("{} must be a regular file, not a link or directory.".format(later.QUEUE))
     if problems:
         raise Refusal(" ".join(problems))
 
@@ -269,6 +274,7 @@ def setup_project(language=None, roadmap=None):
         write(os.path.join(PROJECT, CLAUDE_SETTINGS), json.dumps(claude, indent=2) + "\n")
 
     capture.initialize(PROJECT)
+    later.initialize(PROJECT)
 
     if before is None:
         done = "made"
@@ -286,6 +292,7 @@ def setup_project(language=None, roadmap=None):
     print("{}: {}".format(SETTINGS, said_roadmap))
     print("{}: the stop gate {}".format(CLAUDE_SETTINGS, "was added" if gate else "is in place"))
     print("capture lists: initialized in .agents/; existing entries preserved")
+    print("reading queue: {}; existing entries preserved".format(later.QUEUE))
     if claude_file():
         print("CLAUDE.md: {}".format(claude_file()))
     return 0

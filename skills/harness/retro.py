@@ -15,6 +15,7 @@ a lesson is retired and a proposal is closed, each with a reason.
     python3 .agents/skills/harness/retro.py proposals [--all]
     python3 .agents/skills/harness/retro.py init             (initialize missing capture lists; commit nothing)
     python3 .agents/skills/harness/retro.py parked [--all]
+    python3 .agents/skills/harness/retro.py later    (reading-queue entries captured by this experiment)
     python3 .agents/skills/harness/retro.py candidates [--all]
     python3 .agents/skills/harness/retro.py check            (inside an experiment, or in the project folder)
 
@@ -45,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import worktrees  # noqa: E402
 import capture  # noqa: E402
+import later  # noqa: E402
 import lessons  # noqa: E402
 
 TEMPLATES = os.path.join(HERE, "retro-template")
@@ -253,11 +255,13 @@ def main():
     commands.add_parser("init", help="initialize missing capture lists in the main checkout; commit nothing")
     for kind in ("parked", "candidates"):
         commands.add_parser(kind, help="list open " + kind).add_argument("--all", action="store_true")
+    commands.add_parser("later", help="reading-queue entries captured by this experiment (information only)")
     commands.add_parser("consolidate", help="print a lesson consolidation draft; nothing is applied")
     commands.add_parser("check", help="list the problems of the retro and the shared files")
     arguments = parser.parse_args()
     if not arguments.command:
-        parser.error("choose a command: new, init, lessons, proposals, parked, candidates, consolidate or check")
+        parser.error("choose a command: new, init, lessons, proposals, parked, candidates, later, consolidate "
+                     "or check")
     try:
         if arguments.command == "init":
             capture.initialize(project_of())
@@ -269,6 +273,9 @@ def main():
             except ValueError as invalid:
                 print(str(invalid), file=sys.stderr)
                 return 1
+            return 0
+        if arguments.command == "later":
+            later.listing(by=os.path.basename(os.path.realpath(".")))
             return 0
         if arguments.command == "new":
             print(new())

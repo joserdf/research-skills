@@ -53,7 +53,10 @@ answer first.
    only after user approval, or drop with a reason. Preserve all entries and
    their origin/evidence. Valid `project` and other-experiment entries do not
    need resolving to close this one. Follow the fields and checks in
-   [Capture and routing](references/capture.md).
+   [Capture and routing](references/capture.md). `retro.py later` lists the
+   reading-queue entries captured by this experiment, for information only:
+   show them to the user, and triage them with the `later` skill if the user
+   wants to.
 
    **Propose lessons.** A lesson is what a later plan should do differently,
    beyond this experiment. Each has an Applies when line, specific enough that

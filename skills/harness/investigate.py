@@ -52,6 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import claimcheck  # noqa: E402
 import fence  # noqa: E402
+import later  # noqa: E402
 import searches  # noqa: E402
 import worktrees  # noqa: E402
 
@@ -61,7 +62,7 @@ REPORT_FILE = "report.md"
 PLAN_COLUMNS = ["topic", "question", "round", "calls", "approved"]
 QUERY_COLUMNS = ["id", "engine", "query", "date"]
 PAPER_COLUMNS = ["key", "title", "why", "decision"]
-PAPER_DECISIONS = ["ingest", "skip"]
+PAPER_DECISIONS = ["ingest", "skip", "later"]
 NOTE_SECTIONS = ["Takeaway", "Findings", "Inferences", "Queries", "Gaps"]
 REPORT_SECTIONS = ["Answer", "Findings", "Gaps", "Papers to read", "Sources"]
 HEADER_FIELDS = ["title", "url", "accessed", "topic"]
@@ -381,11 +382,18 @@ def report_problems(folder, existing):
             if not KEY.match(paper["key"]):
                 problems.append("report.md: the paper key '{}' is not doi:, arxiv:, pmid: or url:".format(paper["key"]))
             if not paper["decision"]:
-                problems.append("report.md: the paper {} awaits the user's decision (ingest or skip)".format(
+                problems.append("report.md: the paper {} awaits the user's decision (ingest, skip or later)".format(
                     paper["key"]))
             elif paper["decision"] not in PAPER_DECISIONS:
-                problems.append("report.md: the paper {} has the decision '{}'; use ingest or skip".format(
+                problems.append("report.md: the paper {} has the decision '{}'; use ingest, skip or later".format(
                     paper["key"], paper["decision"]))
+            elif paper["decision"] == "later":
+                queued = [key for key in later.load(worktrees.project_folder(folder))[0]
+                          if later.normalized(key) == later.normalized(paper["key"])]
+                if not queued:
+                    problems.append("report.md: the paper {} is decided later but is not in the reading queue; "
+                                    "run later.py add {} --by project --phrase \"<why>\" (the later skill)".format(
+                                        paper["key"], paper["key"]))
     return problems + claimcheck.problems(path)
 
 

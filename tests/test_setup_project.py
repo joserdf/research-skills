@@ -104,6 +104,7 @@ class SetupProjectTest(unittest.TestCase):
             ".agents/research.json: the roadmap backend was set to files",
             ".claude/settings.json: the stop gate was added",
             "capture lists: initialized in .agents/; existing entries preserved",
+            "reading queue: literature/later.md; existing entries preserved",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -122,6 +123,7 @@ class SetupProjectTest(unittest.TestCase):
             ".agents/research.json: the roadmap backend is files",
             ".claude/settings.json: the stop gate is in place",
             "capture lists: initialized in .agents/; existing entries preserved",
+            "reading queue: literature/later.md; existing entries preserved",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -134,6 +136,16 @@ class SetupProjectTest(unittest.TestCase):
         self.assert_set_up(self.setup_project())
         for filename in ("parked-ideas.md", "candidate-lessons.md"):
             self.assertEqual(read(os.path.join(self.project, ".agents", filename)), "Keep this existing file unchanged.\n")
+        queue = os.path.join(self.project, "literature", "later.md")
+        write(queue, "# Reading queue\n\nKeep me.\n")
+        self.assert_set_up(self.setup_project())
+        self.assertEqual(read(queue), "# Reading queue\n\nKeep me.\n")
+        os.unlink(queue)
+        os.mkdir(queue)
+        write(self.agents, "Do not change before validation.\n")
+        self.assert_refused(self.setup_project(), "literature/later.md must be a regular file")
+        self.assertEqual(read(self.agents), "Do not change before validation.\n")
+        os.rmdir(queue)
         path = os.path.join(self.project, ".agents", "parked-ideas.md")
         os.unlink(path)
         os.mkdir(path)
@@ -206,7 +218,8 @@ class SetupProjectTest(unittest.TestCase):
         write(claude, "# Notes for Claude\n\nPrefer short answers.\n")
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(len(result.stdout.splitlines()), 9)
+        self.assertEqual(len(result.stdout.splitlines()), 10)
+        self.assertTrue(os.path.isfile(os.path.join(self.project, "literature", "later.md")))
         self.assertIn("CLAUDE.md: it does not bring AGENTS.md in", result.stdout)
         self.assertIn("Add the line '@AGENTS.md' to it.", result.stdout)
         self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n")

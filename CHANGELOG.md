@@ -111,6 +111,28 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Upgrade:** re-run setup. Active experiments need a Citations section,
   added as a dated amendment. Closed experiments are reopened only when a
   paper reports them.
+- Reading queue. New shared file `literature/later.md` (initialized by setup,
+  preserved on re-run) and harness `later.py` (`add|list|triage|route|drop|rank|check`):
+  papers (`doi:`, `arxiv:`, `pmid:`, `url:`) and `topic:<slug>` items captured
+  with `--by` and a phrase, triaged one at a time (a first-pass Why read / Why
+  skip pitch, the user's Priority, Why, Question and Next), routed to an
+  existing note, search, investigation or brainstorm, or dropped with the
+  user's approval and its date. Entries are never deleted. `add` refuses a key
+  already in the queue, in a literature note's BibTeX, in a search's records,
+  or decided `ingest`/`skip` in an investigation's Papers to read (a `pmid` is
+  matched only against the queue and the records).
+- `rank` writes Fit words (word overlap with each open roadmap question, files
+  backend) and `rank --agent --fit` a fresh agent's 0-1 estimates as Fit
+  agent, labelled uncalibrated; both only order `list`.
+- `investigate.py check` requires a paper decided `later` in Papers to read to
+  be in the reading queue. `status.py` warns how many entries wait and for how
+  long; `retro.py later` lists the entries an experiment captured. Nothing
+  refuses other work because of the queue. New `later` skill, which captures,
+  triages, routes and ranks the entries.
+- **Upgrade:** re-run setup to create `literature/later.md`; existing
+  projects need it too. The triage flow follows Readwise Reader (no licence to
+  copy from: the pattern only), Keshav's "How to Read a Paper" (first pass),
+  and Paper Radar (MIT) for per-interest fit.
 
 ## [0.3.1] - 2026-12-19
 
