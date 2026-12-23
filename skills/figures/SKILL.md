@@ -1,6 +1,6 @@
 ---
 name: figures
-description: Plan, make and critique the figures of a report or a paper - plots, TikZ diagrams, 2D chemical structures, 3D renders, images and screenshots, composites, figures drawn by outside tools and hand-made ones - so that each is faithful to its source, measured against the author's figure style or the baseline, and judged by a fresh critic before it goes into a final PDF. Use when making, fixing or checking a figure, or when report.py or paper.py lists a figure problem.
+description: Plan, make and critique the figures of a report or a paper - plots, TikZ diagrams, 2D chemical structures, 3D renders, images and screenshots, composites, figures drawn by outside tools and hand-made ones - so that each is faithful to its source, measured against the author's figure style or the baseline, and judged by a fresh critic before it goes into a final PDF. Use when making, fixing or checking a figure, or when experiment_report.py or paper.py lists a figure problem.
 ---
 
 # Figures
@@ -15,7 +15,7 @@ goes into a final PDF:
 - a script **measures** it, and a **fresh critic** judges it, in rounds pinned
   to the figure's sha256, until no finding is open.
 
-`report.py final` and `paper.py final` refuse a figure that misses any of
+`experiment_report.py final` and `paper.py final` refuse a figure that misses any of
 this. They compare hashes only; they never rebuild a figure.
 
 Paths that start with `references/`, `assets/` or `vendor/` are inside this
@@ -33,7 +33,7 @@ an answer the user did not give.
 
 | Kind | Files in `figures/` | Inputs the plan pins | How to build it |
 |---|---|---|---|
-| plot | `<name>.py`, `<name>.csv`, `<name>.pdf` | none: the script and the CSV are the record | the `report` skill's Figures section |
+| plot | `<name>.py`, `<name>.csv`, `<name>.pdf` | none: the script and the CSV are the record | the `experiment-report` skill's Figures section |
 | diagram | `<name>.tex` (standalone), `<name>.pdf`, `<name>.plan.md` | `<name>.tex`, `figstyle.sty` | `references/diagram.md` |
 | structure | `<name>.png` or `.svg` drawn by RDKit, its script, `<name>.plan.md` | the `.smi`, `.mol` or `.sdf`, the script, `structure.json` | `references/structure.md` |
 | render | `<name>.png`, `<name>.plan.md` | the structure file, the PyMOL, ChimeraX or Blender script | `references/render.md` |
@@ -43,7 +43,7 @@ an answer the user did not give.
 | external | `<name>.pdf`/`.png`, `<name>.plan.md` | the tool's source file (`.drawio`, `.svg`) | `references/external.md` |
 | hand-made | the exported file, `<name>.plan.md` | none; Source names the editable file or link | `references/hand-made.md` |
 
-A plot follows the `report` skill's Figures section: one script that reads run
+A plot follows the `experiment-report` skill's Figures section: one script that reads run
 results, writes the CSV of exactly the plotted numbers and draws the PDF. Its
 script's docstring and its CSV are its plan.
 
@@ -72,7 +72,7 @@ send you to the tools below; each tool's own instructions say how to call it.
 
 ## Steps
 
-1. **Style.** The `report`, `paper` or `poster` skill has asked whether this
+1. **Style.** The `experiment-report`, `paper`, `poster` or `slides` skill has asked whether this
    text follows the author's figure profile (`figures.md`,
    `figures-slides.md` for slides, or `figures-poster.md` for a poster; the
    `voice` skill builds them). When it does, run
@@ -82,7 +82,7 @@ send you to the tools below; each tool's own instructions say how to call it.
    when the profile has `[structure]`, `structure.json` (RDKit drawing
    options). Without a profile, figures keep the baseline: the `voice`
    skill's `references/figure-baseline.md`, `figure.mplstyle` and the
-   `report` skill's `assets/figstyle.sty`.
+   `experiment-report` skill's `assets/figstyle.sty`.
 2. **Plan.** For any figure that is not a plot, run
    `python3 figcritic.py plan figures/<name> --kind <kind>`. Fill in What it
    shows, Elements, Style, Build and Inputs. For a diagram, sketch it in the
@@ -113,7 +113,8 @@ send you to the tools below; each tool's own instructions say how to call it.
    under the round. Fix every open finding, rebuild, and run the next round
    with a new critic. After three rounds, ask the user about each finding
    still open: keep it, with their reason (`-- kept: <their reason>`), or run
-   another round (`--more`, only when they ask).
+   another round (`--more "<their words>"`, only when they ask; the words go
+   into the round's `**More:**` line).
 6. **Hand-made figures.** A figure drawn by hand (BioRender, a GUI edit) has
    Kind `hand-made`, Build `none`, and Source: its editable file or the link
    to it. The user exports it into `figures/`, checks it, and sets
@@ -135,7 +136,11 @@ every round. Give it:
 - the caption the text gives the figure;
 - the figure profile applied, or the `voice` skill's
   `references/figure-baseline.md`;
-- the critique file, to append its findings to the last round.
+- the critique file, to append its findings to the last round;
+- the kept findings, as `python3 figcritic.py ledger figures/<name>.critique.md`
+  prints them: what the user decided to keep, and why. The critic raises one
+  again only with new evidence, marked `(recurs round <r> <id>: <what is
+  new>)`; `figcritic.py check` refuses a mark that names no kept finding.
 
 Its findings go under the last round, one line each, and it sets `**Critic:**`
 to who it is (agent and model). It changes nothing else.

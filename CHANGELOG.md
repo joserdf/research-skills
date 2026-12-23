@@ -7,6 +7,197 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `skill-evals`: every case also runs a baseline arm, the same workspace with
+  the case's skills not installed (the harness stays), saved as
+  `<case>/<agent>-no-skill/`; a skill check on a skill the arm does not
+  install is `n/a`, and `baseline: false` skips the arm. New checks
+  `skills_loaded` (the exact set of loaded skills) and `skill_not_loaded`.
+  Trigger files `evals/triggers/<skill>.yaml` (`should_trigger` and
+  `should_not_trigger`, 6 + 6 per skill for review/revise, investigate/
+  literature, later/ingest/literature and experiment/brainstorm) run through
+  `evals.py trigger` with a deterministic 60/40 train/test split,
+  `--split` and `--skill`, and 10 `evals/cases/trigger-*.yaml` pair cases
+  check that a prompt loads its skill and only it. `check` takes several
+  folders. `meta.json` records `usage` (input/output tokens and cost) from the
+  agent's transcript when it reports it; `report` gains Tokens and Cost
+  columns and `drift` a Cost column.
+- **Upgrade:** reinstall the `skill-evals` skill (or keep its `scripts/`
+  folder with the new `evals.py` and `claude_sdk.py`). Runs made with the old
+  script have no `-no-skill` arm; rerun them to get baselines, and expect a
+  set of cases to cost about twice as much as before.
+
+- Direction checkpoint before validators and reporting, including reproductions:
+  a fresh review compares the original criterion and visible baseline, classifies
+  gaps and recommends proceed/change-approach/stop; the user decides explicitly.
+  `direction.py start|seal|decide|resume|check|grandfather` keeps snapshotted
+  evidence in direction reviews and public bookkeeping in DIRECTION.json.
+  All run records/results and named visible sources are hashed before review;
+  changed/new evidence needs a new checkpoint. Decided reviews stay frozen.
+  Validator run/checklist/record, final report PDFs and reporting/closure enforce
+  freshness; reopening records an output-free public event and invalidates the
+  decision.
+  One approach change by default, then recorded `--more` words; resuming needs
+  a dated amendment, ADR and new sealed plan review. The review cap is separate.
+  The assessment pattern is inspired by ARIS #532 (`b5929ac`, MIT), implemented
+  independently without vendored code or prose.
+- **Upgrade:** re-run setup. Active experiments need the checkpoint; already
+  finished/closed, unmarked experiments can be explicitly grandfathered with
+  the user's words and an evidence snapshot. New experiments carry a required
+  marker. No automatic exemptions; reopening/changed evidence ends a legacy
+  exemption. Abandoned experiments remain exempt. Remote outputs must be
+  restored locally before the checkpoint; hidden papers/validator output are
+  never checkpoint evidence. See `skills/review/references/direction.md`.
+
+- Declined-findings ledger: fresh reviewers and critics get what the user
+  already declined, with the reasons, derived from the decision files:
+  `reviews.py ledger <folder>` (findings rejected or deferred in that
+  `reviews/` folder, any kind, plus patch log entries dropped),
+  `figcritic.py ledger <critique>` (kept findings of every round, figures and
+  posters) and the new harness `revisions.py` (`start`, `record`, `check`),
+  which keeps each revise run in `<file>.revise.md` beside the text. A
+  declined finding comes back only with new evidence and a mark (`Recurs:`,
+  `(recurs round <r> <id>: ...)`, `recurs: run <r> #<n>: ...`) that the
+  checks validate.
+- Caps: a fourth review of a kind in one `reviews/` folder, a fourth critic
+  round, and a fourth revise run of a text each need `--more "<the user's
+  words>"`, recorded as a `**More:**` line.
+- **Upgrade:** `figcritic.py round|poster --more` and `poster.py round --more`
+  take words instead of a bare flag. The review skill's reviewers now get the
+  ledger (the blindness rule otherwise stands).
+
+- Lesson evidence: every lesson records Evidence (`<path>[#anchor] "<quote>"`
+  or `unconfirmed: <why>`) and repeatable `Confirmed` lines; the count is
+  distinct experiments, and `retro.py lessons` lists the most confirmed first.
+  A retirement needs a `Retirement` reference and the user's `Approval`; one
+  that does not verify (file holding the quote) is UNVERIFIED and not applied.
+  `retro.py consolidate` prints a deterministic draft (evidence inventory,
+  gaps, word-overlap duplicate hints) for the retro skill to review with the
+  user; nothing is applied automatically. At closure, the references the
+  closing experiment wrote must verify.
+- **Upgrade:** existing `LESSONS.md` files need an evidence audit: until every
+  lesson has Evidence and every retired one a Retirement, `retro.py check`,
+  `lessons`, `consolidate` and closure fail. Never invent evidence; old
+  retirements may read `legacy: <why>` under a dated `**Evidence audit:**`
+  header line. See `skills/retro/references/evidence.md`.
+
+- Shared parked-ideas and candidate-lessons lists, with source experiment or
+  `project`, origin and evidence; strict parsing, open/all listings and scoped
+  closure checks in `retro.py`. Planning/execution ask “park or amend?” for each
+  side idea; only user-approved candidates become lessons. Retros route or drop
+  entries without deleting their provenance. No automatic promotions or tracker writes.
+- **Upgrade:** both `.agents/parked-ideas.md` and `.agents/candidate-lessons.md`
+  are required before closing finished or abandoned experiments, including old
+  projects. Re-run setup or use `retro.py init`, then commit the new shared
+  files in main. Valid open items only block their source experiment; malformed
+  structure fails closed. Empty titled lists pass; no new STATE headings.
+
+- Offline seeded-error benchmark under `tests/seeded_errors/`: 56 isolated
+  real-CLI cases for experiment, claim, paper, LaTeX-log, citation and vault
+  permission checks. Clean fixtures and warning controls must pass; each
+  independently planted error must fail with its intended diagnostic and no
+  unrelated failures. Included in unittest discovery, with tests of the oracle;
+  no model calls, network or TeX compilation.
+- `skill-evals`: a stdlib-only `scripts/skill_lint.py` checks a skills folder
+  for frontmatter, names and broken local file references; hard failures exit
+  1, while long skills, weak triggers, unknown keys and orphan resources warn.
+  Vendored trees are skipped. The test suite lints this repository's skills.
+- `vault.py guard` and `run` refuse missing vault or hidden-paper deny rules
+  in project and worktree settings, including later effective opencode allows
+  over protected paths. `check_experiment.py` lists the same problems.
+  Claude `defaultMode: bypassPermissions` in shared or local settings or in
+  the user's `~/.claude/settings.json`, and opencode `"permission": "allow"`
+  in `opencode.json`, warn only; whether denies hold in those modes has not
+  been verified. The check is
+  local configuration validation, not a sandbox or a runtime permission proof.
+- Citations from plan to paper. `PLAN.md` gains a `## Citations` section: one
+  line per baseline, dataset, metric and software, with a literature note key
+  (BibTeX required) or `none: <why> (approved by the user <date>)`.
+  `check_experiment.py` checks the form at every phase and refuses execution,
+  verification, reporting and closure while an entry does not resolve.
+  `citations.py attest` writes `CITATIONS.attest.json` (keys and hashes, no
+  text); `reproduction.py hide` requires it, and while the paper is hidden the
+  plan is checked against the attestation alone.
+  `finish_experiment.py reopen <name> --words` reopens a closed experiment in a
+  new worktree at `verifying`, with a `reopen` direction event, so it needs a
+  fresh checkpoint before it is reported again. Papers get `CITATIONS.md`:
+  approved exclusions, and the Introduction and Discussion search plans
+  (queries, then a search folder or approved existing notes). `paper.py start`
+  refuses experiments with unresolved Citations; `check` and `final` refuse
+  plan citations neither cited nor excluded and incomplete search plans of
+  ticked steps; `build` warns. A reviewer's request for a new experiment
+  becomes a limitation or future work. The design follows PaperOrchestra
+  (arXiv:2604.05018, CC BY 4.0); no code or text is vendored.
+- **Upgrade:** re-run setup. Active experiments need a Citations section,
+  added as a dated amendment. Closed experiments are reopened only when a
+  paper reports them.
+- Reading queue. New shared file `literature/later.md` (initialized by setup,
+  preserved on re-run) and harness `later.py` (`add|list|triage|route|drop|rank|check`):
+  papers (`doi:`, `arxiv:`, `pmid:`, `url:`) and `topic:<slug>` items captured
+  with `--by` and a phrase, triaged one at a time (a first-pass Why read / Why
+  skip pitch, the user's Priority, Why, Question and Next), routed to an
+  existing note, search, investigation or brainstorm, or dropped with the
+  user's approval and its date. Entries are never deleted. `add` refuses a key
+  already in the queue, in a literature note's BibTeX, in a search's records,
+  or decided `ingest`/`skip` in an investigation's Papers to read (a `pmid` is
+  matched only against the queue and the records).
+- `rank` writes Fit words (word overlap with each open roadmap question, files
+  backend) and `rank --agent --fit` a fresh agent's 0-1 estimates as Fit
+  agent, labelled uncalibrated; both only order `list`.
+- `investigate.py check` requires a paper decided `later` in Papers to read to
+  be in the reading queue. `status.py` warns how many entries wait and for how
+  long; `retro.py later` lists the entries an experiment captured. Nothing
+  refuses other work because of the queue. New `later` skill, which captures,
+  triages, routes and ranks the entries.
+- **Upgrade:** re-run setup to create `literature/later.md`; existing
+  projects need it too. The triage flow follows Readwise Reader (no licence to
+  copy from: the pattern only), Keshav's "How to Read a Paper" (first pass),
+  and Paper Radar (MIT) for per-interest fit.
+- `slides` skill: a talk of closed experiments in `slides/<slug>/` (a new
+  shared folder), a 16:9 Beamer deck for pdflatex from an English or a
+  Portuguese template, reproducible byte for byte. `slides.py`
+  `start|check|sync|titles|timing|build|round|final`: `script.md` is the
+  source of each main frame's `\note{}` (`sync`; `check` lists drift); the
+  number check covers the notes; backup frames after `\appendix` must name a
+  main frame; `titles` writes `talk.titles.md`, pinned to the titles' sha256,
+  for a fresh critic who sees only the titles and writes the three take-home
+  points; `timing` writes the Timing section of `STATE.md` (content frames at
+  the slides voice's pace, else 60 s; title 15 s, divider 8 s, backup 0 s;
+  checkpoints at each quarter of the slot), and `check` refuses a total over
+  the Duration; `final` needs a timed rehearsal within the slot in the user's
+  words and reports the pace it measured, for the user to write into the
+  voice. Harness `figcritic.py slides` measures every page against the
+  slides floors (title 24, body 18, smallest 12 pt; 300 ppi; margins; words
+  and bullets per frame, References and Backup frames exempt), which a
+  figures-slides profile can only raise: its optional `[type]` section
+  (`title_pt`, `body_pt`, `caption_pt`) and its first venue's `font_min_pt`
+  raise the type floors, `[raster] min_dpi` the resolution. `measure_figure.py --pages` measures
+  every page and counts the words of each line. The design follows Noi1r's
+  beamer skill (MIT), K-Dense's scientific-slides (MIT) and minorun365's marp
+  skill (Apache 2.0); nothing is vendored.
+- **Upgrade:** install the `slides` skill beside `paper` and `voice`, and
+  re-run setup: it recopies the harness, whose `worktrees.py` now lists
+  `slides/` among the folders every session shares. A slides voice should
+  write its pace as "N seconds per slide" or "N slides per minute".
+
+### Changed
+
+- The `report` skill is now `experiment-report` (`/experiment-report`,
+  `$experiment-report`), and its script `scripts/report.py` is
+  `scripts/experiment_report.py`. opencode ships a `report` skill of its own,
+  its bug reporter, which ours hid (checked with opencode 2.2.5). What the
+  skill writes keeps its names: an experiment's `report/report.tex`,
+  `report.claims.md` and `report.pdf`, the review kind `report` and the
+  direction route `report`, so existing projects stay valid. `setup_project.py`
+  warns, deleting nothing, when a folder named `report` still holds the old
+  skill in the project's `.agents/skills/` or in `~/.claude/skills/`. The
+  README gains a "With opencode" section.
+- **Upgrade:** delete the old `report` folder: the README's update `rm` line
+  removes `.agents/skills/report`; for an install for your user, delete
+  `~/.claude/skills/report` by hand. Call the skill by its new name, and
+  re-run setup.
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed

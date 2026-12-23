@@ -24,8 +24,9 @@ paper.
    literature notes and the searches in `literature/searches/` that bear on
    the idea, and the file in `directions/` that the idea belongs to, if there
    is one. List the active lessons with
-   `python3 .agents/skills/harness/retro.py lessons` and heed the ones that
-   apply; name them to the user. When the project knows nothing of the literature the idea rests on,
+   `python3 .agents/skills/harness/retro.py lessons` (the most confirmed
+   first) and heed the ones that apply; name them to the user, with how many
+   experiments confirmed each. When the project knows nothing of the literature the idea rests on,
    offer a search with the `literature` skill before the plan. Look for the project's ADR convention
    (a `docs/adr/`, `docs/decisions/` or `adr/` folder, or a rule in
    `AGENTS.md`). Finding facts is your job, never the user's.
@@ -75,6 +76,27 @@ paper.
 
 Only the user approves an ADR or a plan. If they cannot answer, stop: the
 status stays `planned`, and `STATE.md` says what waits for them.
+
+## Scope and discoveries
+
+Whenever a side idea appears, distinguish **does this clarify the current
+plan, or add a new capability?** For added scope, ask the user **“park or
+amend?” every time** through the question tool; never silently park it or
+start the extra work. If parked, append an open I<n> entry to the project's
+shared `.agents/parked-ideas.md`, with From, Origin and Evidence. If amending,
+record the dated plan/ADR change and obtain user approval before doing it.
+A clarification stays within the agreed question; do not disguise new work
+as a clarification.
+
+Capture a tentative reusable lesson as an open C<n> in the shared
+`.agents/candidate-lessons.md`, with origin/evidence and when it applies.
+It is a proposal, not an active lesson; only the user can approve promotion
+to `LESSONS.md`. Use `From: project` outside an experiment, otherwise the full
+experiment name. Read the `retro` skill's [capture format](../retro/references/capture.md).
+Write and commit both lists in the main checkout through `shared.py`, never
+in the worktree. Route this experiment's entries with `retro` before closing.
+No new STATE headings are needed. Creating an experiment initializes missing
+lists in main without committing: commit those shared files there first.
 
 ## Asking the user
 
@@ -140,6 +162,16 @@ These are always settled:
   of their own. Where a question does
   not apply (one deterministic run), say why in one line instead of skipping
   it.
+- **The citations**, once Inputs, Method and Measurements are settled: every
+  baseline, dataset, metric and software the experiment uses, one line each
+  under Citations in `PLAN.md` (the template gives the form). Each one names
+  the literature note that cites it, with its BibTeX entry; ingest the missing
+  papers with the `ingest` skill. An item that needs no citation (a tool
+  written for this experiment) gets
+  `none: <why> (approved by the user <date>)`, and only after the user agrees.
+  Check Inputs, Method and Measurements against the list for omissions: this
+  list is what the paper cites later. `check_experiment.py` refuses the phase
+  `executing` while an entry does not resolve to a note with BibTeX.
 - **The slug of the experiment**, before it is created.
 
 The other decisions cover what you could not settle yourself, such as the data,

@@ -3,8 +3,8 @@
 
 The review skill writes one file per review in the reviews/ folder beside what
 it reviewed: experiments/<name>/reviews/ for a plan or a report, and
-papers/<name>/reviews/ for a paper, posters/<name>/reviews/ for a poster. The
-file holds the roles that reviewed, each finding, and the user's decision on it:
+papers/<name>/reviews/ for a paper, posters/<name>/reviews/ for a poster,
+slides/<name>/reviews/ for a talk. The file holds the roles that reviewed, each finding, and the user's decision on it:
 
     # Review: plan
     **Date:** 2026-12-15
@@ -18,22 +18,33 @@ file holds the roles that reviewed, each finding, and the user's decision on it:
     - **Where:** <file and section>
     - **Finding:** <what is wrong, and why it matters>
     - **Decision:** accepted: <what was changed> | rejected: <why> | deferred: <where it is recorded>
+    - **Recurs:** <file in reviews/>#<n>: <what is new>      (optional)
 
     ## Summary
     <a few lines>
 
-A review is complete when every finding has a decision. A Covers line pins the
+A review is complete when every finding has a decision. A finding that raises
+again one the user declined (a finding decided rejected or deferred, or a patch
+log entry dropped, in the same reviews/ folder) says so with a Recurs line that
+names it and what is new since; check refuses a Recurs line that names nothing
+declined or gives nothing new. A Covers line pins the
 file the decisions were applied to: once that file changes, the review no longer
-covers it. The other scripts of the harness, and report.py, use this module.
+covers it. The other scripts of the harness, and experiment_report.py, use this module.
 Called alone:
 
-    python3 .agents/skills/harness/reviews.py new KIND [FOLDER]
+    python3 .agents/skills/harness/reviews.py new KIND [FOLDER] [--more "<the user's words>"]
+    python3 .agents/skills/harness/reviews.py ledger [FOLDER]
     python3 .agents/skills/harness/reviews.py check REVIEW.md [...]
     python3 .agents/skills/harness/reviews.py seal REVIEW.md PATH [PATH ...]
 
 new writes an empty review of that kind in FOLDER/reviews/ (FOLDER is the
-current folder by default) and prints its path. check lists the problems of
-review files. seal writes the Covers lines of a review for the files as they are
+current folder by default) and prints its path. FOLDER/reviews/ holds at most
+three reviews of a kind: new refuses a fourth unless --more gives the words in
+which the user asked for it, and writes them as the review's **More:** line.
+ledger prints what the user declined in FOLDER/reviews/: every finding decided
+rejected or deferred, in a review of any kind, and every patch log entry
+dropped, with the reason. Each fresh reviewer gets it. check lists the problems
+of review files. seal writes the Covers lines of a review for the files as they are
 now; PATH is relative to the folder that holds reviews/.
 
 seal refuses while the fixes are open. The fixes of a review are applied as
@@ -62,6 +73,9 @@ SEVERITIES = ["critical", "major", "minor"]
 DECISIONS = ["accepted", "rejected", "deferred"]
 SECTIONS = ["Findings", "Summary"]
 ITEMS = ["Severity", "Role", "Where", "Finding", "Decision"]
+DECLINED = ["rejected", "deferred"]
+RECURS = re.compile(r"^(?P<file>[^\s#/]+\.md)#(?P<number>\d+): *(?P<new>.*?)\s*$")
+MAX_REVIEWS = 3
 NONE = re.compile(r"^none\.?$", flags=re.IGNORECASE)
 
 SKELETON = """# Review: {kind}
@@ -79,6 +93,9 @@ SKELETON = """# Review: {kind}
 - **Where:** <file and section>
 - **Finding:** <what is wrong, and why it matters>
 - **Decision:** accepted: <what was changed> | rejected: <why> | deferred: <where it is recorded>
+
+A finding that raises again one in the ledger (reviews.py ledger) adds:
+- **Recurs:** <file>#<n>: <what is new since it was declined>
 -->
 
 ## Summary
@@ -110,8 +127,77 @@ def sections_of(text):
     return list(zip(pieces[1::2], (piece.strip() for piece in pieces[2::2])))
 
 
-def finding_problems(name, findings):
-    """The problems of the blocks under Findings."""
+def findings_of(text):
+    """Each finding block of a review's text as (number, title, items)."""
+    sections = dict(sections_of(COMMENT.sub("", text)))
+    blocks = FINDING.split(sections.get("Findings", ""))
+    return [(int(number), title, dict(ITEM.findall(body)))
+            for number, title, body in zip(blocks[1::3], blocks[2::3], blocks[3::3])]
+
+
+def patchlog_module():
+    sys.dont_write_bytecode = True  # no __pycache__ in the project's harness
+    sys.path.insert(0, HERE)
+    try:
+        return __import__("patchlog")
+    finally:
+        sys.path.pop(0)
+
+
+def declined_in(reviews):
+    """What the user declined in a reviews/ folder, keyed by (file name, number).
+
+    Each value is (where it came from, the title, the finding or the fix, the reason)."""
+    found = {}
+    if not os.path.isdir(reviews):
+        return found
+    for name in sorted(os.listdir(reviews)):
+        path = os.path.join(reviews, name)
+        if name.endswith(".patches.md"):
+            patchlog = patchlog_module()
+            try:
+                _header, entries, _problems = patchlog.parse(path)
+            except patchlog.Refusal:
+                continue
+            for entry in entries:
+                word, reason = patchlog.status_of(entry)
+                if word == "dropped" and reason:
+                    quote = ' "{}"'.format(entry["quote"]) if entry["quote"] else ""
+                    found[(name, entry["number"])] = ("dropped", entry["title"], quote.strip(), reason)
+        elif name.endswith(".md"):
+            try:
+                text = read(path)
+            except (OSError, UnicodeDecodeError):
+                continue
+            title = TITLE.match(text.split("\n", 1)[0])
+            kind = title.group(1) if title else "review"
+            for number, heading, items in findings_of(text):
+                word, _, reason = items.get("Decision", "").partition(":")
+                if word.strip() in DECLINED and reason.strip():
+                    where = "{} {}, {}".format(kind, word.strip(), items.get("Severity", "") or "no severity")
+                    found[(name, number)] = (where, heading, items.get("Finding", ""), reason.strip())
+    return found
+
+
+def recurs_problems(where, recurs, folder, name):
+    """Why a Recurs line does not name a declined finding of this reviews/ folder with what is new."""
+    found = RECURS.match(recurs)
+    if not found:
+        return ["{}: the Recurs line must read '<file>#<n>: <what is new>', with a file of this reviews/ "
+                "folder.".format(where)]
+    if found.group("file") == name:
+        return ["{}: Recurs names a finding of this same review.".format(where)]
+    if not found.group("new"):
+        return ["{}: Recurs must say what is new since {}#{} was declined.".format(
+            where, found.group("file"), found.group("number"))]
+    if folder is not None and (found.group("file"), int(found.group("number"))) not in declined_in(folder):
+        return ["{}: Recurs names {}#{}, which is not a finding the user rejected, deferred or dropped in "
+                "this reviews/ folder (reviews.py ledger).".format(where, found.group("file"), found.group("number"))]
+    return []
+
+
+def finding_problems(name, findings, folder=None):
+    """The problems of the blocks under Findings; folder is the reviews/ folder, for Recurs lines."""
     if NONE.match(findings):
         return []
     blocks = FINDING.split(findings)
@@ -124,6 +210,8 @@ def finding_problems(name, findings):
     for number, _title, body in zip(blocks[1::3], blocks[2::3], blocks[3::3]):
         where = "{}: finding {}".format(name, number)
         items = dict(ITEM.findall(body))
+        if "Recurs" in items:
+            problems += recurs_problems(where, items["Recurs"], folder, name)
         missing = [item for item in ITEMS if not items.get(item)]
         if missing:
             problems.append("{} lacks {}.".format(where, ", ".join(missing)))
@@ -159,13 +247,21 @@ def parse(path):
     if field(text, "Covers") is not None and len(covers) != len(re.findall(r"^\*\*Covers:\*\*", text, re.M)):
         problems.append("{}: a covers line must read **Covers:** `<path>` sha256:<hex>. Write it with seal.".format(name))
     found = sections_of(text)
-    if [heading for heading, _ in found] != SECTIONS:
-        problems.append("{}: the headings must be exactly {}.".format(name, " and ".join(SECTIONS)))
+    expected = SECTIONS
+    if kind == "direction":
+        sys.dont_write_bytecode = True
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import direction
+        expected = direction.SECTIONS
+        problems += [name + ": " + problem for problem in direction.assessment_problems(text)]
+    if [heading for heading, _ in found] != expected:
+        problems.append("{}: the headings must be exactly {}.".format(name, " and ".join(expected)))
     sections = dict(found)
     if not sections.get("Findings"):
         problems.append("{}: Findings is empty. Write the findings, or the word None.".format(name))
     else:
-        problems += finding_problems(name, sections["Findings"])
+        problems += finding_problems(name, sections["Findings"], os.path.dirname(os.path.abspath(path)))
     if "Summary" in sections and not sections["Summary"]:
         problems.append("{}: the section 'Summary' is empty.".format(name))
     return kind, covers, problems
@@ -190,14 +286,8 @@ def patch_logs(review):
 
 def accepted_critical(review):
     """The numbers of the accepted critical findings of a review file."""
-    sections = dict(sections_of(COMMENT.sub("", read(review))))
-    blocks = FINDING.split(sections.get("Findings", ""))
-    numbers = []
-    for number, _title, body in zip(blocks[1::3], blocks[2::3], blocks[3::3]):
-        items = dict(ITEM.findall(body))
-        if items.get("Severity") == "critical" and items.get("Decision", "").split(":")[0].strip() == "accepted":
-            numbers.append(int(number))
-    return numbers
+    return [number for number, _title, items in findings_of(read(review))
+            if items.get("Severity") == "critical" and items.get("Decision", "").split(":")[0].strip() == "accepted"]
 
 
 def patch_problems(review):
@@ -205,12 +295,7 @@ def patch_problems(review):
     logs, critical = patch_logs(review), accepted_critical(review)
     if not logs and not critical:
         return []
-    sys.dont_write_bytecode = True  # no __pycache__ in the project's harness
-    sys.path.insert(0, HERE)
-    try:
-        patchlog = __import__("patchlog")
-    finally:
-        sys.path.pop(0)
+    patchlog = patchlog_module()
     problems, settled = [], set()
     for log in logs:
         name = os.path.basename(log)
@@ -260,9 +345,27 @@ def covering(folder, kind, paths):
     return None
 
 
-def new(kind, folder):
+def kind_of(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            title = TITLE.match(handle.readline())
+    except (OSError, UnicodeDecodeError):
+        return None
+    return title.group(1) if title else None
+
+
+def new(kind, folder, more=None, direction_checkpoint=False):
+    if kind == "direction" and not direction_checkpoint:
+        raise ValueError("Use direction.py start to capture evidence before the panel reads it.")
     if not re.match(r"^[a-z0-9][a-z0-9-]*$", kind):
         raise ValueError("the kind must be lowercase letters, digits and hyphens, such as plan or report")
+    more = " ".join((more or "").split())
+    done = [path for path in review_files(folder) if kind_of(path) == kind]
+    if len(done) >= MAX_REVIEWS and not more:
+        raise ValueError("{} already holds {} reviews of the kind {}. Show the user the ledger "
+                         "(reviews.py ledger) and ask whether another review is worth it; pass --more with "
+                         "their words only when they ask for one.".format(
+                             os.path.join(folder, "reviews"), len(done), kind))
     reviews = os.path.join(folder, "reviews")
     if not os.path.isdir(reviews):
         os.makedirs(reviews)
@@ -272,13 +375,33 @@ def new(kind, folder):
     while os.path.exists(path):
         number += 1
         path = os.path.join(reviews, "{}-{}.md".format(stem, number))
+    text = SKELETON.format(kind=kind, date=date)
+    if more:
+        text = text.replace("**Date:** {}\n".format(date), "**Date:** {}\n**More:** {}\n".format(date, more), 1)
     with open(path, "w", encoding="utf-8") as handle:
-        handle.write(SKELETON.format(kind=kind, date=date))
+        handle.write(text)
     return path
+
+
+def ledger(folder):
+    """The ledger of a reviews/ folder as Markdown: what the user declined, and why."""
+    reviews = os.path.join(folder, "reviews")
+    found = declined_in(reviews)
+    lines = ["# Declined findings: {}".format(os.path.normpath(reviews)), ""]
+    if not found:
+        return "\n".join(lines + ["Nothing declined yet.", ""])
+    lines += ["The user declined these, for the reasons given. Do not raise one again unless you",
+              "have new evidence; then add to your finding `- **Recurs:** <file>#<n>: <what is new>`.", ""]
+    for (name, number), (where, title, finding, reason) in sorted(found.items()):
+        lines.append("- {}#{} ({}): {}{}. Reason: {}".format(
+            name, number, where, title.rstrip("."), " -- " + finding.rstrip(".") if finding else "", reason))
+    return "\n".join(lines + [""])
 
 
 def seal(review, paths):
     """Replace the Covers lines of a review with the files as they are now."""
+    if kind_of(review) == "direction":
+        raise ValueError("Use direction.py seal; a direction snapshot must never be refreshed by reviews.py seal.")
     base = os.path.dirname(os.path.dirname(os.path.abspath(review)))
     problems = patch_problems(review)
     if problems:
@@ -300,13 +423,23 @@ def seal(review, paths):
 
 def main(arguments):
     usage = (__doc__ or "").strip()
-    if not arguments or arguments[0] not in ("new", "check", "seal"):
+    if not arguments or arguments[0] not in ("new", "ledger", "check", "seal"):
         print(usage, file=sys.stderr)
         return 2
     action, rest = arguments[0], arguments[1:]
+    more = None
+    if action == "new" and "--more" in rest:
+        at = rest.index("--more")
+        if at + 1 >= len(rest) or not rest[at + 1].strip():
+            print("reviews: --more takes the user's words, in quotes.", file=sys.stderr)
+            return 2
+        more, rest = rest[at + 1], rest[:at] + rest[at + 2:]
     try:
         if action == "new" and 1 <= len(rest) <= 2:
-            print(new(rest[0], rest[1] if len(rest) == 2 else "."))
+            print(new(rest[0], rest[1] if len(rest) == 2 else ".", more))
+            return 0
+        if action == "ledger" and len(rest) <= 1:
+            print(ledger(rest[0] if rest else "."), end="")
             return 0
         if action == "seal" and len(rest) >= 2:
             seal(rest[0], rest[1:])

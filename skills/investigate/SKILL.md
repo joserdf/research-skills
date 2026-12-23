@@ -63,8 +63,11 @@ an answer the user did not give.
 8. **Check and decide.** Run `python3 <harness>/investigate.py check <folder>`
    and fix what it lists. Tell the user the answer in two sentences, how sure
    it is, and the Gaps. Ask, in one question that allows several answers,
-   which of the Papers to read go to the `ingest` skill, and write `ingest` or
-   `skip` in each row's decision. Then ask whether to start a literature
+   which of the Papers to read go to the `ingest` skill, which are kept to
+   read later and which are skipped, and write `ingest`, `later` or `skip` in
+   each row's decision; for each `later`, run
+   `python3 <harness>/later.py add <key> --by project --phrase "<why>"` (the
+   `later` skill), since the check needs it in the reading queue. Then ask whether to start a literature
    search on the same question: if yes, run
    `python3 <harness>/investigate.py seed <folder> <slug>`, which starts the
    search with the question and lists the investigation's queries in it, and

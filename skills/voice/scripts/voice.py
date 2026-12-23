@@ -23,7 +23,7 @@ worktree. `check` lists what is missing in a profile, and exits 1 when
 something is; for a figure profile it also checks the Settings block.
 
 `figures` writes OUT/profile.mplstyle (for matplotlib, stacked last by the
-report skill's figure.py), OUT/figstyle.sty (colours and TikZ styles for
+experiment-report skill's figure.py), OUT/figstyle.sty (colours and TikZ styles for
 diagrams) and, when the profile has [structure], OUT/structure.json (RDKit
 drawing options) from the Settings block of the figure profile in use, or of
 FILE; for a poster profile also OUT/beamercolorthemeprofile.sty, the
@@ -105,6 +105,12 @@ POSTER_REQUIRED = {"page": ["width_mm", "height_mm", "margin_mm"],
 # sizes in K-Dense's poster checklist (vendor/latex-posters of the poster
 # skill), for an A0 poster read from 1 to 2 m. The critic measures these three.
 MIN_TYPE = {"title_pt": 72.0, "body_pt": 24.0, "caption_pt": 18.0}
+# Type floors of a deck on the slides skill's 160 x 90 mm Beamer page: the
+# frame title, the most common size of the deck, and the smallest text. A
+# figures-slides profile may raise any of them in an optional [type] section
+# (the smallest also through its first venue's font_min_pt), never lower them.
+SLIDES_TYPE = {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0}
+SLIDES_KEYS = {"type": {key: "number" for key in SLIDES_TYPE}}
 # WCAG 2.1 AA contrast for normal text, which the same checklist asks of a poster's body text.
 MIN_CONTRAST = 4.5
 # The [colour] roles, and the foreground/background pairs the theme draws text with.
@@ -117,7 +123,7 @@ MIN_DPI = {("raster", "min_dpi"): 300, ("render", "dpi"): 300}
 RDKIT = {"bond_length_px": "fixedBondLength", "line_px": "bondLineWidth", "font_min_px": "minFontSize"}
 # What the critic measures against when no figure profile is applied: the
 # smallest sizes the journal guidelines allow (Nature: 5 pt text, 0.25 pt
-# lines) and the colour-blind-safe palettes of the report skill's
+# lines) and the colour-blind-safe palettes of the experiment-report skill's
 # figure.mplstyle (Paul Tol's bright) and Okabe and Ito's.
 BASELINE = {
     "venues": {},
@@ -266,6 +272,7 @@ def settings_problems(text):
         return [str(error)]
     found = []
     poster = target_of(text) == "poster"
+    slides = target_of(text) == "slides"
     venues = [name for name in parser.sections() if name.startswith("venue.")]
     if not venues:
         found.append("The Settings block needs at least one [venue.NAME].")
@@ -275,6 +282,9 @@ def settings_problems(text):
         if poster and section in POSTER_KEYS:
             keys = POSTER_KEYS[section]
             required = POSTER_REQUIRED[section]
+        elif slides and section in SLIDES_KEYS:
+            keys = SLIDES_KEYS[section]
+            required = []
         elif section in venues:
             keys = VENUE_KEYS
             required = VENUE_REQUIRED
@@ -313,6 +323,12 @@ def settings_problems(text):
             found.append("The Settings block needs [{}].".format(section))
     if poster:
         found += poster_problems(parser)
+    if slides and parser.has_section("type"):
+        for key, floor in sorted(SLIDES_TYPE.items()):
+            value = number(parser, "type", key)
+            if value is not None and value < floor:
+                found.append("[type] {} must be at least {:g}: a profile may raise the deck floors, never lower "
+                             "them.".format(key, floor))
     return found
 
 
@@ -462,6 +478,19 @@ def poster_limits(text=None):
     if text is None:
         return {"type": dict(MIN_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
     return limits(text)
+
+
+def slides_limits(text=None):
+    """What the deck critic measures against: the slides type floors, raised by a figures-slides profile."""
+    result = {"type": dict(SLIDES_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
+    if text is not None:
+        found = limits(text)
+        parser = settings(text)
+        for key in SLIDES_TYPE:
+            result["type"][key] = max(SLIDES_TYPE[key], number(parser, "type", key) or 0.0)
+        result["type"]["caption_pt"] = max(result["type"]["caption_pt"], found["font_min_pt"])
+        result["raster_min_dpi"] = found["raster_min_dpi"]
+    return result
 
 
 def venue_of(parser, venue=None):

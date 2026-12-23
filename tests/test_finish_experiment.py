@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from direction_fixture import checkpoint
+
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
 RETRO = (
     "# Retro: A toy\n\n**Date:** 2026-01-09\n\n## Outcome\n\nIt answered.\n\n## What worked\n\nThe pilot.\n\n"
@@ -44,6 +46,7 @@ def filled(name):
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
@@ -53,6 +56,11 @@ class FinishExperimentTest(unittest.TestCase):
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         write(os.path.join(self.project, ".gitignore"), IGNORED)
         write(os.path.join(self.project, "shared.txt"), "one\n")
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")
@@ -89,6 +97,8 @@ class FinishExperimentTest(unittest.TestCase):
         self.git("commit", "-q", "-m", message, folder=folder or self.project)
 
     def set_status(self, status):
+        if status == "finished":
+            checkpoint(self.experiment)
         readme = os.path.join(self.experiment, "README.md")
         with open(readme) as handle:
             text = handle.read()
@@ -154,10 +164,50 @@ class FinishExperimentTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(merged, "runs", run, "summary.json")))
         self.assertFalse(os.path.exists(os.path.join(merged, "report")))
 
+    def test_a_closed_experiment_is_reopened_back_at_verifying(self):
+        reopen = [sys.executable, SCRIPT, "reopen", self.name, "--words"]
+        self.set_status("finished")
+        self.assert_finished(self.finish(), "Finish experiment " + self.name)
+        self.assert_refused(self.run_in(self.project, reopen + ["  "]), "Record the user's words")
+        self.assert_refused(self.run_in(self.project, [sys.executable, SCRIPT, "reopen", "nothing", "--words", "x"]),
+                            "There is no experiment nothing")
+        reopened = self.run_in(self.project, reopen + ["Reopen it to add the paper's citations."])
+        self.assertEqual(reopened.returncode, 0, reopened.stderr)
+        self.assertEqual(reopened.stdout.strip(), self.worktree)
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", folder=self.worktree), self.name)
+        self.assertEqual(self.git("status", "--porcelain", folder=self.worktree), "")
+        self.assertEqual(self.git("log", "-1", "--format=%s", folder=self.worktree),
+                         "Reopen experiment {}: Reopen it to add the paper's citations.".format(self.name))
+        with open(os.path.join(self.experiment, "STATE.md")) as handle:
+            state = handle.read()
+        self.assertIn("**Phase:** `verifying`", state)
+        self.assertIn("Amend PLAN.md", state)
+        with open(os.path.join(self.experiment, "README.md")) as handle:
+            self.assertIn("**Status:** `active`", handle.read())
+        with open(os.path.join(self.experiment, "DIRECTION.json")) as handle:
+            event = json.load(handle)["events"][-1]
+        self.assertEqual((event["kind"], event["reason"]),
+                         ("reopen", "Reopened after closing: Reopen it to add the paper's citations."))
+        sys.path.insert(0, TOOLS)
+        import direction
+        self.assertIn("fresh direction checkpoint", " ".join(direction.problems(self.experiment, "reporting")))
+        self.assert_refused(self.run_in(self.project, reopen + ["again"]), "still has a worktree")
+
     def test_an_abandoned_experiment_is_merged_too(self):
         self.set_status("abandoned")
         self.assert_finished(self.finish(), "Abandon experiment " + self.name)
         self.assertTrue(os.path.isfile(os.path.join(self.project, "experiments", self.name, "PLAN.md")))
+
+    def test_finish_refuses_open_candidate_even_if_worktree_copy_is_empty(self):
+        path = os.path.join(self.project, ".agents", "candidate-lessons.md")
+        write(path, ("# Candidate lessons\n\n## C1: Pin inputs\n**Date:** 2026-12-19\n"
+                     "**From:** {}\n**Origin:** Pilot review\n**Evidence:** NOTES.md, changed input\n"
+                     "**Lesson:** Pin inputs.\n**Applies when:** Inputs can change.\n**Status:** open\n").format(self.name))
+        self.commit("Capture candidate in main")
+        for status in ("finished", "abandoned"):
+            self.set_status(status)
+            self.assert_refused(self.finish(), "C1 is open from " + self.name)
+        self.assertTrue(os.path.isdir(self.worktree))
 
     def test_the_claim_on_the_worktree_is_dropped(self):
         claimed = self.run_in(self.worktree, [sys.executable, os.path.join(TOOLS, "claim.py"), self.name, "--by", "one"])
@@ -221,9 +271,10 @@ class FinishExperimentTest(unittest.TestCase):
 
     def test_it_refuses_while_a_run_is_recorded_as_running(self):
         head = self.git("rev-parse", "HEAD")
+        self.set_status("finished")
         record = {"status": "running", "code": {"commit": head}}
         write(os.path.join(self.experiment, "runs", "2026-01-01T000000Z-long", "run.json"), json.dumps(record))
-        self.set_status("finished")
+        self.commit("Plant a running record after the synthetic closure", folder=self.worktree)
         refused = self.finish()
         self.assert_refused(refused, "still running: 2026-01-01T000000Z-long")
         self.assertIn("mark_dead.py", refused.stderr)

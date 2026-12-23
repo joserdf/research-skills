@@ -27,12 +27,20 @@ works, a recommended answer first, never an assumed answer.
    `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> execute <date>"`;
    if it warns that another session claimed it, tell the user and ask whether
    to go on. Then run `python3 ../../.agents/skills/harness/vault.py guard`.
-   Exit 2: this session wrote the validators; tell the user to execute in a new
-   session, and stop. Exit 3: the agent gives no session id; ask the user
+   Exit 2: stop and read the refusal. If this session wrote the validators,
+   tell the user to execute in a new session. If vault or hidden-paper deny
+   rules are missing or overridden, restore them with the command it names
+   and sync the worktree before trying again; never continue around the check.
+   A warning about skipped prompts (Claude `bypassPermissions`, also in the
+   user's settings, or opencode `"permission": "allow"`) does not fail the check: show it to the user
+   and let them decide whether to continue; denies in that mode are not verified.
+   Exit 3: the agent gives no session id; ask the user
    whether this is a new session, not the one that planned, and record the
    answer under History in `STATE.md`. Never read the vault. When the
    experiment folder holds `AMBIGUITY.md`, it reproduces a paper: follow
-   Reproductions as well.
+   Reproductions as well. If `check_experiment.py` lists Citations entries
+   that do not resolve, stop: the plan needs an amendment approved by the
+   user (the `experiment` skill), not an entry you fill in yourself.
 2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
    Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
    to approve the waves, once. Within the approved waves and the plan, go on
@@ -43,15 +51,46 @@ works, a recommended answer first, never an assumed answer.
    state in Waves from what `waves.py show` reads in its `run.json`, add a
    History line, and commit. Then have the wave accepted (see Acceptance)
    before a wave that depends on it starts.
-4. **Verify.** When every wave is accepted, set the phase to `verifying` and
-   check the experiment against the plan (see Verification).
-5. **Hand over.** When the verification passes and the plan declares
+4. **Direction and verification.** When every wave is accepted, set the phase
+   to `verifying`. Before any validator, invoke the `review` skill, kind
+   `direction`, following `../review/references/direction.md`: a fresh panel judges
+   the original criterion, visible baseline, results and classified gaps;
+   the user chooses proceed, change approach, or stop (report or abandon).
+   The snapshot precedes the panel. Do not show hidden paper or validator
+   material to the panel. A change of approach returns to planning and needs
+   a dated amendment, ADR and fresh sealed plan review before resuming;
+   one change by default, more only with the user's recorded words. Stop/report
+   still uses normal validators; stop/abandon uses the existing closure path.
+   When the decision allows reporting, check the experiment against the plan
+   (see Verification) and run `python3 <harness>/direction.py check`.
+5. **Hand over.** When the direction decision and verification allow it and the plan declares
    validators, keep the phase `verifying`, with the next step "run the
    validators in a new session with the `review` skill (Validators)". Without
    validators, set the phase to `reporting`, with the next step "write the
-   report with the `report` skill". Add a History line, commit, and tell the
+   report with the `experiment-report` skill". Add a History line, commit, and tell the
    user what ran, what it found in a sentence or two, and what was left open.
    Stop there.
+
+## Scope and discoveries
+
+Whenever a side idea appears, distinguish **does this clarify the current
+plan, or add a new capability?** For added scope, ask the user **“park or
+amend?” every time** through the question tool; never silently park it or
+start the extra work. If parked, append an open I<n> entry to the project's
+shared `.agents/parked-ideas.md`, with From, Origin and Evidence. If amending,
+record the dated plan/ADR change and obtain user approval before doing it.
+A clarification stays within the agreed question; do not disguise new work
+as a clarification.
+
+Capture a tentative reusable lesson as an open C<n> in the shared
+`.agents/candidate-lessons.md`, with origin/evidence and when it applies.
+It is a proposal, not an active lesson; only the user can approve promotion
+to `LESSONS.md`. Use `From: project` outside an experiment, otherwise the full
+experiment name. Read the `retro` skill's [capture format](../retro/references/capture.md).
+Write and commit both lists in the main checkout through `shared.py`, never
+in the worktree. Route this experiment's entries with `retro` before closing.
+No new STATE headings are needed. Creating an experiment initializes missing
+lists in main without committing: commit those shared files there first.
 
 ## Pre-flight
 

@@ -36,6 +36,8 @@ deny rules for literature/sources/<name>* and literature/notes/<name>.md into
 .claude/settings.json and opencode.json of the project folder and of the
 experiment's worktree, and records them under "hidden" in
 .agents/research.json; unhide, also run by vault.py reveal, removes them.
+hide refuses until citations.py attest has validated the plan's Citations
+(CITATIONS.attest.json), since the executor cannot open the notes later.
 Exit 2 on a refusal.
 """
 
@@ -288,6 +290,15 @@ def hide(name):
         raise Refusal("'{}' is not a note name, such as 2024-silva-docking.".format(name))
     if not os.path.isfile(os.path.join(project, "literature", "notes", name + ".md")):
         raise Refusal("The project has no note literature/notes/{}.md.".format(name))
+    import citations  # the Citations are validated while the notes can still be read
+    try:
+        attested = citations.read_attestation(experiment)
+    except ValueError as error:
+        raise Refusal(str(error))
+    plan = read(os.path.join(experiment, "PLAN.md"))
+    if attested is None or citations.attested_problems(plan, attested) or citations.plan_entities(plan)[1]:
+        raise Refusal("Validate the plan's Citations first, while the notes can be read: citations.py attest. "
+                      "Hide the paper after that.")
     roots = sorted(set([project, root]))
     paths = [path for folder in roots for path in paper_paths(folder, name)]
     claude_rules = ["{}({})".format(tool, vault.claude_pattern(path)) for path in paths for tool in ("Read", "Edit")]

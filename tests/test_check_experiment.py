@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 
+from direction_fixture import checkpoint
+
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
 SCRIPT = os.path.join(TOOLS, "check_experiment.py")
 
@@ -33,11 +35,17 @@ RETRO = (
 )
 
 
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
 def filled(name):
     """A template with a title and some text under every heading."""
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
@@ -45,6 +53,8 @@ class CheckExperimentTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         root = os.path.join(os.path.realpath(self.temporary.name), "my_project")
+        self.home = os.path.join(os.path.realpath(self.temporary.name), "home")  # the user's own settings stay out
+        os.makedirs(self.home)
         self.experiment = os.path.join(root, "experiments", "2026-01-01-toy")
         self.plan = os.path.join(self.experiment, "PLAN.md")
         self.readme = os.path.join(self.experiment, "README.md")
@@ -52,6 +62,9 @@ class CheckExperimentTest(unittest.TestCase):
         write(self.plan, filled("PLAN.md"))
         write(self.readme, filled("README.md"))
         write(self.state, filled("STATE.md"))
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                write(os.path.join(root, ".agents", filename), handle.read())
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -63,6 +76,7 @@ class CheckExperimentTest(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
+            env=dict(os.environ, HOME=self.home),
         )
 
     def change(self, path, old, new):
@@ -80,6 +94,32 @@ class CheckExperimentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn(message, result.stderr)
         return result
+
+    def test_citations_have_their_form_and_resolve_before_execution(self):
+        self.change(self.plan, "## Citations\n\nNone.", "## Citations\n\n- dataset PDBbind v2020: 2017-wang-pdbbind\n"
+                    "- metric RMSD: none: a plain distance (approved by the user 2026-12-22)")
+        self.assert_passes("--plan")  # entries resolve from the phase executing on
+        for bad, message in (
+                ("- dataset PDBbind v2020: 2017-wang-pdbbind\n- dataset pdbbind V2020: other",
+                 "dataset 'pdbbind V2020' is listed twice"),
+                ("- dataset PDBbind v2020: none: everyone knows it", "gives no citation"),
+                ("- figure PDBbind: 2017-wang-pdbbind", "with a type of: baseline, dataset, metric, software"),
+                ("PDBbind", "must read '- <type> <name>: <note key>'")):
+            text = read(self.plan)
+            write(self.plan, re.sub(r"(?s)## Citations\n\n.*?\n\n## Out of scope",
+                                    "## Citations\n\n" + bad + "\n\n## Out of scope", text))
+            self.assert_problem(message, "--plan")
+            write(self.plan, text)
+        self.change(self.state, "`planning`", "`executing`")
+        self.assert_problem("PLAN.md: Citations: dataset 'PDBbind v2020': there is no note "
+                            "literature/notes/2017-wang-pdbbind.md", "--plan")
+        root = os.path.dirname(os.path.dirname(self.experiment))
+        subprocess.run(["git", "init", "-q", root], check=True)
+        note = os.path.join(root, "literature", "notes", "2017-wang-pdbbind.md")
+        write(note, "# PDBbind\n")
+        self.assert_problem("has no ```bibtex block under Reference", "--plan")
+        write(note, "# PDBbind\n\n## Reference\n\n```bibtex\n@article{2017-wang-pdbbind,\n  doi = {10.1/x}\n}\n```\n")
+        self.assertNotIn("Citations", self.check("--plan").stderr)
 
     def test_an_experiment_in_the_agreed_form_passes(self):
         self.assert_passes()
@@ -116,7 +156,10 @@ class CheckExperimentTest(unittest.TestCase):
                 self.assert_problem(message, "--plan")
 
     def test_a_dated_amendment_under_a_smaller_heading_passes(self):
-        self.change(self.plan, "None.", "### 2026-01-02\n\nThe full run uses 400 repetitions, because 200 were too few.")
+        text = read(self.plan)
+        at = text.rindex("None.")  # the Amendments section, the last one
+        write(self.plan, text[:at] + "### 2026-01-02\n\nThe full run uses 400 repetitions, because 200 were too few." +
+              text[at + len("None."):])
         self.assert_passes()
 
     def test_each_kind_of_problem_in_the_readme_is_reported(self):
@@ -197,6 +240,7 @@ class CheckExperimentTest(unittest.TestCase):
         }
         phases = ["planning", "executing", "verifying", "reporting", "closed"]
         self.write_review()
+        checkpoint(self.experiment)
         write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         for status, fitting in allowed.items():
             for phase in phases:
@@ -227,6 +271,18 @@ class CheckExperimentTest(unittest.TestCase):
         self.write_review()
         self.assert_passes()
 
+    def test_reporting_needs_current_direction_but_verifying_can_await_it(self):
+        self.start_executing()
+        self.write_review()
+        self.change(self.state, "`executing`", "`verifying`")
+        self.assert_passes()
+        self.change(self.state, "`verifying`", "`reporting`")
+        self.assert_problem("fresh direction checkpoint")
+        checkpoint(self.experiment)
+        self.assert_passes()
+        write(self.plan, filled("PLAN.md") + "\nChanged evidence.\n")
+        self.assert_problem("Direction evidence changed")
+
     def test_planning_needs_no_review(self):
         self.assert_passes()
 
@@ -253,6 +309,32 @@ class CheckExperimentTest(unittest.TestCase):
         write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         self.assert_passes()
         self.assert_problem("PLAN.md: the section 'Question' is empty.", "--plan")
+
+    def test_closed_finished_and_abandoned_require_capture_files_and_resolved_own_items(self):
+        root = os.path.dirname(os.path.dirname(self.experiment))
+        parked = os.path.join(root, ".agents", "parked-ideas.md")
+        candidate = os.path.join(root, ".agents", "candidate-lessons.md")
+        checkpoint(self.experiment)
+        for status in ("finished", "abandoned"):
+            with self.subTest(status=status):
+                write(self.readme, filled("README.md").replace("`planned`", "`{}`".format(status)))
+                write(self.state, filled("STATE.md").replace("`planning`", "`closed`"))
+                self.write_review()
+                write(os.path.join(self.experiment, "RETRO.md"), RETRO)
+                for path, title in ((parked, "Parked ideas"), (candidate, "Candidate lessons")):
+                    write(path, "# " + title + "\n")
+                    os.unlink(path)
+                    self.assert_problem(os.path.basename(path) + " is missing")
+                    write(path, "# " + title + "\n")
+                text = ("# Parked ideas\n\n## I1: Add a format\n**Date:** 2026-12-19\n"
+                        "**From:** 2026-01-01-toy\n**Origin:** Pilot notes\n**Evidence:** NOTES.md, pilot\n"
+                        "**Idea:** Add a new input format.\n**Status:** open\n")
+                write(parked, text)
+                self.assert_problem("I1 is open from 2026-01-01-toy")
+                write(parked, text.replace("**From:** 2026-01-01-toy", "**From:** project"))
+                self.assert_passes()
+                write(parked, text.replace("**Status:** open", "**Status:** dropped\n**Reason:** Out of scope for this project."))
+                self.assert_passes()
 
     def test_it_refuses_outside_an_experiment_folder(self):
         result = self.check(cwd=os.path.dirname(self.experiment))
@@ -334,7 +416,7 @@ class CheckExperimentTest(unittest.TestCase):
         harness = os.path.join(self.temporary.name, "harness")
         shutil.copytree(TOOLS, harness, ignore=shutil.ignore_patterns("__pycache__"))
         subprocess.run([sys.executable, os.path.join(harness, "check_experiment.py")], cwd=self.experiment,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, HOME=self.home))
         self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):

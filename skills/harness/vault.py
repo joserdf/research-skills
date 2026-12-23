@@ -35,9 +35,20 @@ sha256 is not the one PLAN.md declares, runs each one on a copy, and keeps the
 whole output in the vault. reveal refuses before the phase reporting, and
 while a validator has no result or a failure has no decision `result`; in a
 reproduction it also lifts the hiding of the paper (reproduction.py unhide).
+
+Before guard or run proceeds, the project and the current worktree must still
+have the vault's deny rules and any recorded hidden-paper rules in their
+.claude/settings.json and opencode.json. A later effective opencode allow over
+any protected path is refused (whole-value * and ? wildcards, last match wins).
+Claude defaultMode bypassPermissions in settings.json or settings.local.json
+warns only: whether denies hold in that mode has not been verified. This is a
+local configuration check, not a sandbox or a runtime proof: command-line,
+global and agent-specific settings are not checked, and shell access still
+relies on the executor's instruction never to read the vault or hidden paper.
 """
 
 import argparse
+import collections
 import datetime
 import hashlib
 import json
@@ -208,15 +219,225 @@ def init(path=None):
     def opencode(found):
         found.setdefault("$schema", "https://opencode.ai/config.json")
         rules = found.setdefault("permissions", [])
-        for action in ("external_directory", "read", "edit"):
-            for resource in (stored, stored + "/*"):
-                rule = {"action": action, "resource": resource, "effect": "deny"}
-                if rule not in rules:
-                    rules.append(rule)
+        rules.extend(rule for rule in opencode_rules(stored) if rule not in rules)
 
     merged_json(os.path.join(project, ".claude", "settings.json"), claude)
     merged_json(os.path.join(project, "opencode.json"), opencode)
     return wanted
+
+
+# Are the deny rules still in place?
+
+def opencode_rules(stored):
+    return [{"action": action, "resource": resource, "effect": "deny"}
+            for action in ("external_directory", "read", "edit") for resource in (stored, stored + "/*")]
+
+
+def loaded(path):
+    """A settings file as a dict ({} when it is missing), or None when it is not a JSON object."""
+    if not os.path.isfile(path):
+        return {}
+    try:
+        found = json.loads(read(path))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def expanded(resource):
+    for prefix in ("$HOME/", "~/"):
+        if resource.startswith(prefix):
+            return os.path.join(os.path.expanduser("~"), resource[len(prefix):])
+    return os.path.expanduser("~") if resource in ("~", "$HOME") else resource
+
+
+def wildcard_start(pattern, positions):
+    """The epsilon closure: a star may consume no characters."""
+    found = set(positions)
+    for position in sorted(positions):
+        while position < len(pattern) and pattern[position] == "*":
+            position += 1
+            found.add(position)
+    return frozenset(found)
+
+
+def wildcard_step(pattern, positions, character):
+    following = set()
+    for position in positions:
+        if position == len(pattern):
+            continue
+        token = pattern[position]
+        if token == "*":
+            following.add(position)
+        elif token == "?" or token == character:
+            following.add(position + 1)
+    return wildcard_start(pattern, following)
+
+
+def wildcard_matches(pattern, value):
+    positions = wildcard_start(pattern, [0])
+    for character in value:
+        positions = wildcard_step(pattern, positions, character)
+    return len(pattern) in positions
+
+
+def overriding(rules, index, rule):
+    """A later effective allow overlapping a deny, or None. Only * and ? are wildcards.
+
+    Traverse the product of the glob automata, not a sample of file names. The
+    alphabet is each literal character plus one representative for all others.
+    At each accepting state the last matching rule decides. A state cap fails
+    closed on unusually elaborate settings rather than claiming they are safe.
+    """
+    later = [item for item in rules[index + 1:]
+             if isinstance(item, dict) and isinstance(item.get("action"), str)
+             and wildcard_matches(item["action"], rule["action"])
+             and isinstance(item.get("resource"), str)]
+    if not any(item.get("effect") == "allow" for item in later):
+        return None
+    patterns = [expanded(item["resource"]) for item in [rule] + later]
+    alphabet = [None] + sorted(set("".join(patterns)) - set("*?"))
+    start = tuple(wildcard_start(pattern, [0]) for pattern in patterns)
+    pending, seen = collections.deque([start]), {start}
+    while pending:
+        state = pending.popleft()
+        if len(patterns[0]) in state[0]:
+            matching = [item for item, pattern, positions in zip(later, patterns[1:], state[1:])
+                        if len(pattern) in positions]
+            if matching and matching[-1].get("effect") == "allow":
+                return matching[-1]
+        for character in alphabet:
+            next_state = tuple(wildcard_step(pattern, positions, character)
+                               for pattern, positions in zip(patterns, state))
+            if not next_state[0] or next_state in seen:
+                continue
+            seen.add(next_state)
+            if len(seen) > 10000:
+                return {"check": "too many wildcard states to verify the later rules"}
+            pending.append(next_state)
+    return None
+
+
+def rule_problems(root, claude_wanted, opencode_wanted, remedy):
+    """What the settings of one checkout lack of the deny rules a vault or a hidden paper needs."""
+    problems = []
+    claude_file = os.path.join(root, ".claude", "settings.json")
+    found = loaded(claude_file)
+    if found is None:
+        problems.append("{} is not a JSON object, so its deny rules do not hold. {}".format(claude_file, remedy))
+    else:
+        permissions = found.get("permissions", {})
+        deny = permissions.get("deny", []) if isinstance(permissions, dict) else None
+        if not isinstance(deny, list) or any(not isinstance(item, str) for item in deny):
+            problems.append("{} has malformed permissions.deny. {}".format(claude_file, remedy))
+            deny = []
+        missing = [rule for rule in claude_wanted if rule not in deny]
+        if missing:
+            problems.append("{} lacks the deny rules {}. {}".format(claude_file, ", ".join(missing), remedy))
+    opencode_file = os.path.join(root, "opencode.json")
+    found = loaded(opencode_file)
+    if found is None:
+        problems.append("{} is not a JSON object, so its deny rules do not hold. {}".format(opencode_file, remedy))
+        return problems
+    rules = found.get("permissions", [])
+    if not isinstance(rules, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get("action"), str)
+            or not isinstance(item.get("resource"), str) or item.get("effect") not in ("allow", "ask", "deny")
+            for item in rules):
+        problems.append("{} has malformed permissions. {}".format(opencode_file, remedy))
+        return problems
+    missing = [rule for rule in opencode_wanted if rule not in rules]
+    if missing:
+        problems.append("{} lacks the deny rules for {}. {}".format(
+            opencode_file, ", ".join(sorted(set("{} {}".format(r["action"], r["resource"]) for r in missing))), remedy))
+    for rule in opencode_wanted:
+        if rule in rules:
+            later = overriding(rules, len(rules) - 1 - rules[::-1].index(rule), rule)
+            if later:
+                problems.append("{}: later rules {} may allow access covered by the deny rule for {} {} "
+                                "(in opencode the last matching rule wins). Move or remove the allow rule, "
+                                "or restore a final deny; simplify rules if the check cannot verify them.".format(
+                                    opencode_file, json.dumps(later, sort_keys=True), rule["action"], rule["resource"]))
+                break
+    return problems
+
+
+SKIP_UNVERIFIED = "This check does not know whether the deny rules still hold in that mode; the user decides."
+
+
+def skip_warnings(roots):
+    """Settings that let Claude Code or opencode skip their permission prompts: the project's and worktree's
+    Claude settings and opencode.json, and the user's own Claude settings."""
+    claude = [os.path.join(root, ".claude", name) for root in roots
+              for name in ("settings.json", "settings.local.json")]
+    claude.append(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"))
+    warnings = []
+    for path in claude:
+        found = loaded(path) or {}
+        mode = (found.get("permissions") or {}).get("defaultMode") if isinstance(found.get("permissions"), dict) else None
+        if mode == "bypassPermissions":
+            warnings.append("{} sets defaultMode {}, so agents skip permission prompts. {}".format(
+                path, mode, SKIP_UNVERIFIED))
+    for root in roots:
+        path = os.path.join(root, "opencode.json")
+        if (loaded(path) or {}).get("permission") == "allow":
+            warnings.append('{} sets "permission": "allow", so agents skip permission prompts. {}'.format(
+                path, SKIP_UNVERIFIED))
+    return warnings
+
+
+def permission_problems(experiment):
+    """(problems, warnings) about the deny rules that keep an experiment's vault and hidden paper from its agents."""
+    experiment = os.path.realpath(experiment)
+    checkout = os.path.dirname(os.path.dirname(experiment))
+    try:
+        project = worktrees.project_folder(experiment)
+    except Refusal:
+        project = checkout
+    roots = sorted(set([project, checkout]))
+    problems = []
+    project_vault, checkout_vault = vault_of(project), vault_of(checkout)
+    if project_vault and checkout_vault and project_vault != checkout_vault:
+        problems.append("The project and worktree configure different vaults in .agents/research.json; "
+                        "sync the worktree before executing or running validators.")
+    folder = project_vault or checkout_vault
+    if folder:
+        stored = home_relative(folder)
+        remedy = "Put them back with vault.py init in the project folder{}.".format(
+            "" if checkout == project else ", then merge main into the worktree (sync_worktree.py)")
+        for root in roots:
+            problems += rule_problems(root, deny_rules(claude_pattern(folder)), opencode_rules(stored), remedy)
+    record = settings(project).get("hidden", {}).get(os.path.basename(experiment))
+    if record:
+        remedy = "Put them back with reproduction.py hide {}.".format(record.get("paper", "<note name>"))
+        hidden_roots = sorted(set(roots + [os.path.realpath(os.path.expanduser(root))
+                                          for root in record.get("roots", [])]))
+        claude_wanted = list(record.get("claude", []))
+        opencode_wanted = list(record.get("opencode", []))
+        # A worktree created after hide must not escape the paper's rules.
+        for root in hidden_roots:
+            for path in (os.path.join(root, "literature", "sources", record["paper"]) + "*",
+                         os.path.join(root, "literature", "notes", record["paper"] + ".md")):
+                for tool, action in (("Read", "read"), ("Edit", "edit")):
+                    claude_rule = "{}({})".format(tool, claude_pattern(path))
+                    opencode_rule = {"action": action, "resource": home_relative(path), "effect": "deny"}
+                    if claude_rule not in claude_wanted:
+                        claude_wanted.append(claude_rule)
+                    if opencode_rule not in opencode_wanted:
+                        opencode_wanted.append(opencode_rule)
+        for root in hidden_roots:
+            if os.path.isdir(root):
+                problems += rule_problems(root, claude_wanted, opencode_wanted, remedy)
+        roots = hidden_roots
+    return problems, skip_warnings(roots)
+
+
+def require_permissions(experiment):
+    problems, warnings = permission_problems(experiment)
+    for warning in warnings:
+        print("vault: warning: " + warning, file=sys.stderr)
+    if problems:
+        raise Refusal("\n".join(problems))
 
 
 # An experiment and its validators.
@@ -329,6 +550,7 @@ def add(name, source, replace=False):
 
 
 def guard():
+    require_permissions(os.path.realpath(os.getcwd()))
     if os.path.isfile("PLAN.md") and not declared(read("PLAN.md"))[0]:
         return 0, "The plan declares no validators."
     experiment, vault, folder = locate()
@@ -387,10 +609,22 @@ def save_result(vault, folder, name, text):
     commit(vault, "Result of {}/{}".format(os.path.basename(folder), name))
 
 
+def require_direction(experiment, before=True):
+    import direction
+    try:
+        if before and direction.status_phase(experiment) != ("active", "verifying"):
+            raise direction.Refusal("Run validators at verifying, after the direction checkpoint.")
+        direction.require(experiment)
+    except (OSError, ValueError, worktrees.Refusal) as error:
+        raise Refusal("direction: " + str(error))
+
+
 def run(names):
     experiment, vault, folder = locate()
+    require_permissions(experiment)
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, names)
+    require_direction(experiment)
     lines = []
     for name in wanted:
         kind, digest = known[name][1], known[name][2]
@@ -416,6 +650,7 @@ def checklist(name):
     experiment, vault, folder = locate()
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, [name])
+    require_direction(experiment)
     if known[name][1] != "checklist":
         raise Refusal("{} is not a checklist; run it with vault.py run {}.".format(name, name))
     return read(os.path.join(folder, name, "CHECKLIST.md"))
@@ -425,6 +660,7 @@ def record(name, passed, note):
     experiment, vault, folder = locate()
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, [name])
+    require_direction(experiment)
     if known[name][1] != "checklist":
         raise Refusal("Only a checklist is recorded by hand; run {} with vault.py run.".format(name))
     status = "passed" if passed else "failed"
@@ -440,6 +676,12 @@ def decide(name, decision):
     text = read(path)
     if field("Status", text) != "failed":
         raise Refusal("{} passed; only a failure takes a decision.".format(name))
+    if decision in ("reopen-same", "reopen-new"):
+        import direction
+        try:
+            direction.reopen(experiment, name)
+        except (OSError, ValueError, worktrees.Refusal) as error:
+            raise Refusal("Cannot record direction reopening: " + str(error))
     line = "**Decision:** {}, {}".format(decision, datetime.date.today().isoformat())
     save_result(vault, folder, name, re.sub(r"(?m)^\*\*Decision:\*\*.*$", lambda found: line, text, count=1))
     return "{}: {} ({})".format(name, decision, DECISIONS[decision])
@@ -451,6 +693,7 @@ def reveal():
     phase = re.search(r"(?m)^\*\*Phase:\*\* *`(\w+)`", state)
     if not phase or phase.group(1) not in REVEALED:
         raise Refusal("The results are revealed at the phase reporting, not before.")
+    require_direction(experiment, before=False)
     wanted, known = checked_names(experiment, folder, [])
     parts = ["# Validation", "",
              "The external validators of this experiment, written before it ran and kept from its executor. "

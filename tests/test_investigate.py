@@ -209,6 +209,21 @@ class InvestigateTest(unittest.TestCase):
         self.assertIn("- **Cites:** s002\n- **Where:** line 12", claims)
         self.assertNotIn("2010", claims)  # the passages' year and the header's date are not claims
 
+    def test_a_paper_decided_later_must_be_in_the_reading_queue(self):
+        self.plan_it()
+        write(os.path.join(self.folder, "report.md"), REPORT.replace("| ingest |", "| later |"))
+        found = self.call("check", self.folder).stderr
+        self.assertIn("the paper doi:10.1002/jcc.21334 is decided later but is not in the reading queue",
+                      found)
+        self.assertIn("run later.py add doi:10.1002/jcc.21334", found)
+        # A queue entry with the same key, in any case, satisfies the check.
+        queue = os.path.join(self.project, "literature", "later.md")
+        write(queue, "# Reading queue\n\n## doi:10.1002/JCC.21334\n**Captured:** {} by project: the method\n"
+              "**Status:** new\n".format(TODAY))
+        found = self.call("check", self.folder).stderr
+        self.assertNotIn("is decided later", found)
+        self.assertNotIn("awaits the user's decision", found)
+
     def test_seed_starts_a_search_with_the_question_and_the_queries(self):
         self.plan_it()
         write(os.path.join(self.folder, "notes", "tools.md"), NOTE)

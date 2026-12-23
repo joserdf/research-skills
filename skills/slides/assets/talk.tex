@@ -1,0 +1,110 @@
+% A talk of the research-skills slides skill: 16:9 Beamer, pdflatex, the
+% default theme, 20 pt base size. Build it with slides.py build (latexmk).
+% Every frame before \appendix is a main frame; the frames after \appendix
+% are backup frames, each titled "Backup: <the main frame's title it
+% answers>". Each main frame carries a \note{} with its spoken text;
+% slides.py sync writes it from script.md.
+\documentclass[aspectratio=169,20pt]{beamer}
+% The same source gives the same PDF, byte for byte: a critic round's sha256
+% stays valid across rebuilds.
+\ifdefined\pdfinfoomitdate \pdfinfoomitdate=1 \fi
+\ifdefined\pdftrailerid \pdftrailerid{research-skills} \fi
+\ifdefined\pdfsuppressptexinfo \pdfsuppressptexinfo=-1 \fi
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+% 8 mm text margins keep the frame title and the body clear of the edge.
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+% The frame title is a claim, read first: 28 pt on the 160 x 90 mm page.
+\setbeamertemplate{frametitle}{%
+  \vskip5mm
+  \usebeamerfont{frametitle}\insertframetitle\par
+  \vskip1mm
+}
+% Sizes in pt on the 160 x 90 mm page: title 32, frame title 28, body 20,
+% captions and nested items 19. Every line clears the floors (title 24, body
+% 18, smallest 12); keep anything on a frame at \small (17 pt) or above.
+\setbeamerfont{frametitle}{size=\fontsize{28}{32}\selectfont}
+\setbeamerfont{title}{size=\fontsize{32}{36}\selectfont}
+\setbeamerfont{author}{size=\fontsize{20}{24}\selectfont}
+\setbeamerfont{institute}{size=\fontsize{20}{24}\selectfont}
+\setbeamerfont{date}{size=\fontsize{20}{24}\selectfont}
+\setbeamerfont{caption}{size=\fontsize{19}{24}\selectfont}
+\setbeamerfont{itemize/enumerate subbody}{size=\fontsize{19}{24}\selectfont}
+\setbeamerfont{itemize/enumerate subsubbody}{size=\fontsize{19}{24}\selectfont}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{\textendash}
+\setbeamertemplate{bibliography item}{}
+\setbeamertemplate{title page}{%
+  \vskip4mm
+  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \vskip4mm
+  {\usebeamerfont{author}\insertauthor\par}
+  \vskip1mm
+  {\usebeamerfont{institute}\insertinstitute\par}
+  \vskip1mm
+  {\usebeamerfont{date}\insertdate\par}
+}
+\graphicspath{{figures/}}
+
+\title{TITLE}
+\author{AUTHORS}
+\institute{INSTITUTE}
+\date{DATE}
+
+\begin{document}
+
+% The main frames. Their titles are claims, not topics: a listener who reads
+% only the titles of the main frames should take the talk's three points from
+% them (slides.py titles). A frame with only a \frametitle is a divider (8 s
+% in the timing budget); a frame with \titlepage is the title frame (15 s).
+
+\begin{frame}[t]
+  \titlepage
+  \note{TITLE}
+\end{frame}
+
+\begin{frame}[t]
+  \frametitle{QUESTION}
+  QUESTION
+\end{frame}
+
+\begin{frame}[t]
+  \frametitle{METHODS}
+  \begin{itemize}
+    \item METHODS
+  \end{itemize}
+\end{frame}
+
+\begin{frame}[t]
+  \frametitle{RESULTS}
+  RESULTS
+  % \begin{figure}
+  %   \centering
+  %   \includegraphics{<name>.pdf}
+  %   \caption{What the figure shows.}
+  % \end{figure}
+\end{frame}
+
+\begin{frame}[t]
+  \frametitle{MESSAGE}
+  MESSAGE
+\end{frame}
+
+% References, when the talk cites notes: uncomment this frame; build writes
+% references.bib from the notes.
+% \begin{frame}[t,allowframebreaks]
+%   \frametitle{References}
+%   \bibliographystyle{plain}\bibliography{references}
+% \end{frame}
+
+\appendix
+% Backup frames answer one of the main frames before them, and their title
+% names it:
+% \begin{frame}[t]
+%   \frametitle{Backup: <the main frame's title>}
+%   ...
+% \end{frame}
+
+\end{document}

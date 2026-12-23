@@ -1,4 +1,4 @@
-"""Tests for skills/report/scripts/report.py. Standard library only."""
+"""Tests for skills/experiment-report/scripts/experiment_report.py. Standard library only."""
 
 import json
 import os
@@ -9,8 +9,10 @@ import sys
 import tempfile
 import unittest
 
+from direction_fixture import checkpoint, direction
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "skills", "report", "scripts", "report.py")
+SCRIPT = os.path.join(HERE, "..", "skills", "experiment-report", "scripts", "experiment_report.py")
 REVIEWS = os.path.join(HERE, "..", "skills", "harness", "reviews.py")
 RUN = "2026-01-01T000000Z-full"
 SECTIONS = [
@@ -38,7 +40,12 @@ class ReportTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         root = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         self.experiment = os.path.join(root, "experiments", "2026-01-01-toy")
-        write(os.path.join(self.experiment, "runs", RUN, "run.json"), "{}\n")
+        write(os.path.join(self.experiment, "runs", RUN, "run.json"), '{"status":"completed","outputs":{}}\n')
+        write(os.path.join(self.experiment, "PLAN.md"), "## Expected result\n\nSynthetic criterion.\n")
+        write(os.path.join(self.experiment, "README.md"), "**Status:** `active`\n")
+        write(os.path.join(self.experiment, "STATE.md"), "**Phase:** `reporting`\n\n## Waves\n\n"
+              "### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-20 by user: synthetic fixture.\n")
+        checkpoint(self.experiment)
         for extension in ("py", "pdf", "csv"):
             write(os.path.join(self.experiment, "figures", "curve." + extension), "x\n")
         self.tex = os.path.join(self.experiment, "report", "report.tex")
@@ -261,6 +268,19 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn(message, result.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.experiment, "report", "report.pdf")))
+
+    def test_final_requires_direction_even_with_a_current_report_review(self):
+        self.write_complete_report()
+        self.seal(self.write_review())
+        os.unlink(os.path.join(self.experiment, direction.JOURNAL))
+        self.assert_not_final("fresh direction checkpoint")
+
+    def test_final_refuses_changed_run_evidence_without_rebuilding(self):
+        self.write_complete_report()
+        self.seal(self.write_review())
+        write(os.path.join(self.experiment, "runs", RUN, "new-result.csv"), "new evidence\n")
+        self.assert_not_final("Direction evidence changed")
+        self.assertFalse(os.path.exists(os.path.join(self.experiment, "report", "build")))
 
     def test_final_needs_a_report_review(self):
         self.write_complete_report()

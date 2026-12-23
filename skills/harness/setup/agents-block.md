@@ -17,7 +17,10 @@ An experiment answers one question. It lives in
 `experiments/<YYYY-MM-DD>-<slug>/`, and its folder holds:
 
 - `PLAN.md`: the design the user approved. After approval, change it only by
-  adding a dated entry under Amendments.
+  adding a dated entry under Amendments. Its Citations section names, for
+  every baseline, dataset, metric and software used, the literature note that
+  cites it (or `none: <why>` that the user approved); every entry resolves to
+  a note with BibTeX before execution.
 - `README.md`: the current state of the experiment. It gives the status
   (`planned`, `active`, `finished` or `abandoned`), the question copied from
   the plan, the result so far and the list of runs. Rewrite it when the state
@@ -44,7 +47,7 @@ An experiment answers one question. It lives in
   with the same name, drawn from the results of runs; any other figure has
   its plan, `<name>.plan.md`. Each has its critique, `<name>.critique.md`
   (the `figures` skill).
-- `report/`: the report for human readers, written with the `report` skill.
+- `report/`: the report for human readers, written with the `experiment-report` skill.
 - The code and configuration that only this experiment uses.
 
 Do not add other Markdown files at the top level of an experiment.
@@ -64,19 +67,40 @@ plan, set the status to `active` and the phase to `executing`. Runs are refused
 until then, and the phase is refused without a complete review of the plan.
 
 Run an approved plan with the `execute` skill, which runs it in waves and
-verifies it against the plan, and then write the report with the `report`
+verifies it against the plan, and then write the report with the `experiment-report`
 skill. The report's PDF for the reader, `report/report.pdf`, is written only
 after a review of the report. `python3 ../../.agents/skills/harness/check_experiment.py`,
 from inside the experiment folder, checks the files of an experiment, its
 reviews, and that the phase fits the status.
 
+After every wave is accepted, at the start of verifying and before any
+validator, run the review skill's direction checkpoint. A fresh panel compares
+the original success criterion, visible baseline and run evidence, separates
+contrary evidence from protocol/implementation/budget gaps, and recommends
+proceed, change approach or stop. The user decides explicitly. The checkpoint
+pins a closed, locally readable inventory before review; changed/new results
+need another checkpoint. DIRECTION.json records decisions and content-free
+validator reopening events. Reporting/finished closure and validator
+run/checklist/record need a fresh proceed or stop/report decision. An approach
+change returns to planning and requires a dated amendment, ADR and new sealed
+plan review before resuming; a second needs the user's recorded --more words.
+Keep hidden-paper and validator material out of the direction panel. See the
+review skill's direction reference for commands and explicit legacy migration.
+
 When the user agrees that an experiment is over, write its retro with the
-`retro` skill. Then set the status in its
+`retro` skill. Both `.agents/parked-ideas.md` and
+`.agents/candidate-lessons.md` must exist, and every entry sourced from this
+experiment must be routed/promoted or dropped with a reason. Valid open items
+from `project` or another experiment do not block it. Then set the status in its
 `README.md` to `finished` or `abandoned` and the phase in its `STATE.md` to
 `closed`, with a last History line, commit, and run
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
 the project folder. It merges the branch and removes the worktree. Then
-update the experiment's question in the roadmap (see Roadmap).
+update the experiment's question in the roadmap (see Roadmap). A closed
+experiment that must change (a paper needs its Citations resolved) is reopened
+with `finish_experiment.py reopen <name> --words "<the user's words>"`: a new
+worktree at `verifying`, with a fresh direction checkpoint needed before it is
+reported and finished again.
 
 ## Parallel work
 
@@ -90,7 +114,8 @@ Several sessions may work at once, each in the worktree of its experiment.
   A claim is a warning, not a lock: when another session claimed it in the
   last 12 hours, tell the user and let them decide.
 - Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/`,
-  `brainstorms/`, `.agents/proposals.md`, `papers/`, `posters/` and
+  `brainstorms/`, `.agents/proposals.md`, `.agents/parked-ideas.md`,
+  `.agents/candidate-lessons.md`, `papers/`, `posters/`, `slides/` and
   `.gitmodules`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
@@ -237,6 +262,11 @@ skill from a reading of the whole paper. The papers themselves are in
   `python3 .agents/skills/harness/claimcheck.py pairs|check <text>`, judged by
   a fresh agent (the `review` skill, Claim check). An unsupported or
   wrong-source sentence stops the final PDF and the search.
+- A paper or a topic that comes up and that the user wants to read later goes
+  to the reading queue, `literature/later.md`, with the `later` skill: ask
+  whether to queue it, then `python3 .agents/skills/harness/later.py add <key>
+  --by <project|experiment> --phrase "<why>"`, and commit it with `shared.py`.
+  Never write a reading-queue entry by hand.
 - Literature is kept in the project folder. Read and write it there, also while
   you work in the worktree of an experiment, and commit it with `shared.py`
   (see Parallel work).
@@ -261,9 +291,32 @@ not done; tell the user about it when it matters.
 per lesson, each with when it applies; `.agents/proposals.md` holds the
 changes to the skills or the harness that retros proposed. The `retro` skill
 writes both. Before you plan an experiment or brainstorm, read the active
-lessons, `python3 .agents/skills/harness/retro.py lessons`, and say which bear
-on the work. A lesson that no longer holds is retired with its reason, never
-deleted. Both files are shared (see Parallel work).
+lessons, `python3 .agents/skills/harness/retro.py lessons` (the most confirmed
+first), and say which bear on the work. Each lesson records its Evidence (a
+file and a quote, or `unconfirmed: <why>`) and one Confirmed line per later
+confirmation; never invent evidence. A lesson that no longer holds is retired
+with its reason, a verifying reference and the user's approval, never deleted;
+a retirement that does not verify is not applied. `retro.py consolidate` prints
+a draft of duplicates and evidence gaps and changes nothing. Both files are
+shared (see Parallel work).
+
+## Scope and tentative lessons
+
+When a side idea appears, ask whether it clarifies the current plan or adds a
+new capability. For new scope, ask the user “park or amend?” every time; never
+silently park or execute it. A plan amendment requires user approval first.
+Keep parked ideas in `.agents/parked-ideas.md` and candidate lessons in
+`.agents/candidate-lessons.md`, in main through `shared.py`. Each entry records
+From (the full experiment name or `project`), Origin and Evidence. Candidates
+are not policy: promote to `LESSONS.md` only after user approval. Preserve
+entries; route or drop with a reason at retro. The templates in the harness's
+`retro-template/` document the fields. `retro.py parked` and `retro.py candidates`
+list open entries; `--all` includes resolved ones; `retro.py check` validates.
+Both lists are required before closing even in older projects. Setup and new
+experiment initialize missing lists without overwriting; `retro.py init` can
+upgrade an existing project. Commit initialized lists in main before continuing.
+There are no new STATE headings. Structure errors fail closed; valid unresolved
+entries block only their source experiment, finished or abandoned.
 
 ## Gates
 
@@ -319,7 +372,11 @@ it only through `.agents/skills/harness/vault.py`. A fresh agent writes the
 validators while the plan is made (the `experiment` skill); the plan is
 executed in another session (the `execute` skill refuses the planning one);
 a third session runs them (the `review` skill), and their results are revealed
-in `VALIDATION.md` at the phase reporting.
+in `VALIDATION.md` at the phase reporting. `vault.py guard` and `run` refuse
+missing or overridden vault and hidden-paper deny rules in the project or
+worktree; restore them before continuing. A prompt-bypass warning is for the
+user to decide: deny behavior in that mode is not verified. This local settings
+check is not a sandbox and does not check global or agent-specific overrides.
 
 An experiment whose folder holds `AMBIGUITY.md` reproduces a paper (the
 `reproduce` skill). Until its phase is reporting, never open that paper, its
@@ -334,7 +391,14 @@ A paper reports closed experiments only. The `paper` skill writes it in
 `STATE.md`. Every decimal number and percentage of its Abstract and Results
 must be in the report of one of its experiments. A paper kept on Overleaf is
 a git submodule; ask before every push to it. A poster is made the same way
-by the `poster` skill, in `posters/<slug>/`, under the same number rule.
+by the `poster` skill, in `posters/<slug>/`, and a talk by the `slides`
+skill, in `slides/<slug>/`, under the same number rule, its speaker notes
+included.
+A paper cites every Citations entry of its experiments' plans, or excludes it
+in its `CITATIONS.md` with the user's approval; that file also holds the
+search plans of its Introduction and Discussion, written before those
+sections. A reviewer's request for a new experiment becomes a limitation or
+future work in the paper, not a new run.
 
 ## Writing
 

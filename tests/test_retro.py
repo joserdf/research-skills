@@ -25,11 +25,15 @@ def read(path):
 
 
 def lesson(number, source=NAME, status="active"):
+    retired = "" if status == "active" or not status.startswith("retired: ") else (
+        '**Retirement:** 2026-12-20 {}: experiments/{}/README.md "Pose ranking"\n'
+        "**Approval:** 2026-12-20 by user: retire it.\n").format(NAME, NAME)
     return (
         "\n## L{}: Pin the receptor\n\n**Date:** 2026-12-15\n**From:** {}\n"
         "**Lesson:** Pin the receptor file by hash before docking.\n"
-        "**Applies when:** A plan docks against a receptor.\n**Status:** {}\n"
-    ).format(number, source, status)
+        "**Applies when:** A plan docks against a receptor.\n"
+        "**Evidence:** unconfirmed: a toy lesson.\n**Status:** {}\n{}"
+    ).format(number, source, status, retired)
 
 
 def proposal(number, status="open"):
@@ -100,7 +104,8 @@ class RetroTest(unittest.TestCase):
         self.assertIn("RETRO.md names L7, which LESSONS.md does not hold with From " + NAME, problems)
         self.assertNotIn("does not name", problems)
         listed = self.run_script("lessons", cwd=self.project).stdout
-        self.assertIn("L1 [active] Pin the receptor (A plan docks against a receptor.; from {})".format(NAME), listed)
+        self.assertIn("L1 [active] Pin the receptor (A plan docks against a receptor.; from {}; "
+                      "confirmed by 0 experiments; evidence unconfirmed)".format(NAME), listed)
         self.assertNotIn("L2", listed)
         self.assertIn("L2 [retired]", self.run_script("lessons", "--all", cwd=self.project).stdout)
         self.assertIn("P1 [open] Hash receptors (record_run.py", self.run_script("proposals").stdout)

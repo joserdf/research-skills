@@ -1,0 +1,16 @@
+# A recorded, screened literature search loads literature, not the web investigation investigate.
+id: trigger-literature-not-investigate
+skill: literature
+source: skills/literature/SKILL.md
+rule: literature/SKILL.md § Steps
+skills: [investigate, literature]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Run a literature search on learned rescoring potentials for docking.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [literature]

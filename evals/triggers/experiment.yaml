@@ -1,0 +1,18 @@
+# Prompts that should load experiment, and near-misses that belong to brainstorm: planning an
+# experiment is grilling a settled idea into a plan; shaping a vague idea first is brainstorm.
+skill: experiment
+source: skills/experiment/SKILL.md
+should_trigger:
+  - Plan an experiment: does rescoring Vina docking poses with a learned potential change the top-1 success rate on PDBbind?
+  - Start a new experiment on flexible receptor residues in Vina.
+  - I have an approved idea; plan the experiment that tests whether learned potentials beat Vina on the core set.
+  - Write the PLAN.md and ADRs for an experiment comparing two docking scoring functions.
+  - Grill me on the decisions of a new experiment on rescoring.
+  - Set up an experiment to measure the top-1 success of our rescoring model on the core set.
+should_not_trigger:
+  - I have a vague idea about learned potentials for docking; turn it into research questions and hypotheses.
+  - Brainstorm hypotheses about why learned rescoring fails on unseen pockets.
+  - Rank competing hypotheses about flexible receptors by debate before I commit to one.
+  - Shape this idea into testable questions and predictions with a tournament.
+  - What are possible explanations for our rescoring gap, as competing hypotheses?
+  - Turn "learned scoring might help" into hypotheses and put the best on the roadmap.

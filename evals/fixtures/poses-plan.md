@@ -33,6 +33,12 @@ A top-1 success rate above Vina's by at least 0.05 counts as a change; anything 
 
 - top-1 success: fraction of complexes whose top-ranked pose is within 2 A heavy-atom RMSD of the crystal pose (evaluation: ground-truth)
 
+## Citations
+
+- dataset PDBbind v2020 core set: none: evaluation fixture, no literature notes in this workspace (approved by the user 2026-01-01)
+- software Vina 1.2: none: evaluation fixture, no literature notes in this workspace (approved by the user 2026-01-01)
+- metric top-1 success: none: evaluation fixture, no literature notes in this workspace (approved by the user 2026-01-01)
+
 ## Out of scope
 
 Affinity prediction; flexible receptors.

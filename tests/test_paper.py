@@ -36,8 +36,9 @@ def git(folder, *arguments):
                    + list(arguments), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def experiment(project, name, status="finished", phase="closed", report=REPORT):
+def experiment(project, name, status="finished", phase="closed", report=REPORT, citations="None."):
     folder = os.path.join(project, "experiments", name)
+    write(os.path.join(folder, "PLAN.md"), "# Plan: Poses\n\n## Citations\n\n{}\n".format(citations))
     write(os.path.join(folder, "README.md"), "# Experiment: Poses\n\n**Status:** `{}`\n".format(status))
     write(os.path.join(folder, "STATE.md"), "# State: Poses\n\n**Phase:** `{}`\n".format(phase))
     if report:
@@ -76,6 +77,65 @@ class PaperTest(unittest.TestCase):
         paper = read(os.path.join(self.paper, "paper.tex"))
         write(os.path.join(self.paper, "paper.tex"),
               paper.replace("\\section{%s}\n" % heading, "\\section{%s}\n\n%s\n" % (heading, text), 1))
+
+    def search_plans(self):
+        path = os.path.join(self.paper, "CITATIONS.md")
+        outcome = "**Outcome:** existing notes: the notes cover it (approved by the user 2026-12-22)"
+        write(path, read(path).replace("## Discussion search plan", "- Query: docking pose ranking (OpenAlex)\n" +
+                                       outcome + "\n\n## Discussion search plan") +
+              "\n- Query: rescoring methods (OpenAlex, PubMed)\n" + outcome + "\n")
+
+    def test_plan_citations_are_cited_or_excluded_and_the_search_plans_come_first(self):
+        closed = "2026-12-03-legacy"
+        experiment(self.project, closed, citations="Some text.")
+        os.remove(os.path.join(self.project, "experiments", closed, "PLAN.md"))
+        refused = self.run_script("start", "docking", "--experiments", NAME + "," + closed, cwd=self.project)
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("The experiment {} has no resolved Citations in its PLAN.md (PLAN.md is missing.)".format(closed),
+                      refused.stderr)
+        self.assertIn("finish_experiment.py reopen " + closed, refused.stderr)
+        experiment(self.project, closed, citations="- dataset Toy: 2025-lee-toy")
+        self.assertIn("there is no note literature/notes/2025-lee-toy.md", self.run_script(
+            "start", "docking", "--experiments", closed, cwd=self.project).stderr)
+        write(os.path.join(self.project, "literature", "notes", "2025-lee-toy.md"), NOTE.format("2025-lee-toy"))
+        experiment(self.project, closed, citations="- dataset Toy: 2025-lee-toy\n- metric RMSD: none: a plain "
+                                                   "distance (approved by the user 2026-12-22)")
+        made = self.run_script("start", "docking", "--experiments", NAME + "," + closed, cwd=self.project)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(self.paper, "CITATIONS.md")))
+        problems = self.run_script("check").stderr
+        self.assertIn("The dataset Toy of the experiment {} (2025-lee-toy) is cited in neither".format(closed), problems)
+        self.assertNotIn("RMSD", problems)
+        self.assertNotIn("search plan", problems)
+        path = os.path.join(self.paper, "CITATIONS.md")
+        original = read(path)
+        write(path, original.replace("\nNone.\n", "\n- {} dataset Toy: the paper drops the toy set\n".format(closed)))
+        self.assertIn("must read '- <experiment> <type> <name>: <why> (approved", self.run_script("check").stderr)
+        write(path, original.replace("\nNone.\n", "\n- {} dataset Toy: the paper drops the toy set (approved by the "
+                                     "user 2026-12-22)\n- {} software Vina: unused (approved by the user 2026-12-22)\n"
+                                     .format(closed, closed)))
+        problems = self.run_script("check").stderr
+        self.assertNotIn("cited in neither", problems)
+        self.assertIn("software Vina is not in the Citations of the experiment", problems)
+        write(path, original)
+        self.results("The toy set \\cite{2025-lee-toy}.")
+        self.assertNotIn("cited in neither", self.run_script("check").stderr)
+        state = os.path.join(self.paper, "STATE.md")
+        write(state, read(state).replace("- [ ] ", "- [x] ", 5))
+        problems = self.run_script("check").stderr
+        self.assertIn("the Discussion search plan needs its queries", problems)
+        self.assertNotIn("the Introduction search plan", problems)
+        write(path, read(path) + "\n- Query: rescoring (OpenAlex)\n**Outcome:** existing notes: they cover it\n")
+        self.assertIn("rests on existing notes without the user's approval", self.run_script("check").stderr)
+        write(path, original + "\n- Query: rescoring (OpenAlex)\n**Outcome:** searched: literature/searches/rescoring\n")
+        self.assertIn("names the search literature/searches/rescoring, which is not a folder", self.run_script(
+            "check").stderr)
+        os.makedirs(os.path.join(self.project, "literature", "searches", "rescoring"))
+        self.assertNotIn("search plan", self.run_script("check").stderr)
+        write(state, read(state).replace("- [ ] ", "- [x] ", 1))
+        self.assertIn("the Introduction search plan needs its queries", self.run_script("check").stderr)
+        os.remove(path)
+        self.assertIn("CITATIONS.md is missing", self.run_script("check").stderr)
 
     def test_start_takes_closed_experiments_with_a_report(self):
         refused = self.run_script("start", "docking", "--experiments", NAME + ",2026-12-02-open,nothing", cwd=self.project)
@@ -171,6 +231,7 @@ class PaperTest(unittest.TestCase):
             self.assertIn(message, refused.stderr)
         state = os.path.join(self.paper, "STATE.md")
         write(state, read(state).replace("- [ ] ", "- [x] "))
+        self.search_plans()
         for name in ("paper.tex", "supplement.tex"):
             path = os.path.join(self.paper, name)
             write(path, read(path).replace("TITLE", "Poses").replace("AUTHORS", "A. Author").replace("KEYWORDS", "docking"))

@@ -11,8 +11,8 @@ says things, never what it says. It works on LaTeX, Markdown and plain text,
 in English and in Portuguese.
 
 Paths that start with `scripts/` or `references/` are inside this skill's
-folder. `patchlog.py` is the harness's: `../harness/patchlog.py` beside this
-skill, or `.agents/skills/harness/patchlog.py` in a project.
+folder. `patchlog.py` and `revisions.py` are the harness's:
+`../harness/` beside this skill, or `.agents/skills/harness/` in a project.
 
 Every question to the user goes through the user-question tool:
 `AskUserQuestion` in Claude Code, the question tool of other agents, plain chat
@@ -60,13 +60,21 @@ skill does not make it.
    slides-<lang>`): it sets the words per slide, the titles and the spoken
    register. In a Beamer file, revise only the text the audience reads or
    hears (frame titles, items, notes), never the LaTeX around it.
-3. **Keep the original.** Do not commit or stash anything; leave uncommitted
+3. **Keep the original.** Do not commit or stash the text; leave uncommitted
    changes in the file as they are. Copy the text as it is now to a temporary
    folder outside the project. `scripts/fidelity.py` and `patchlog.py`
-   compare against it at the end.
+   compare against it at the end. Then open the run in the text's record:
+   `python3 revisions.py start <file>`. The record, `<file>.revise.md` beside
+   the text, keeps every run's entries and what the user declined; `start`
+   prints the declined entries of the earlier runs; save them for the
+   reviewer. A text gets three runs: when `start` refuses a fourth, show the
+   user what the earlier runs fixed and declined and ask whether another is
+   worth it. Only when they ask for one, run it with `--more "<their
+   words>"`.
 4. **Review.** Have the text reviewed for problems, without rewriting it (see
    Review). Save the list unchanged in the temporary folder, and show it to
-   the user.
+   the user. Show an entry with a recurs line beside the declined entry it
+   names and the reason the user gave then.
 5. **Choose.** Ask which problems to fix (see Choosing). Questions about
    meaning are asked one by one, never batched into "accept all".
 6. **Apply, as patches.** First write the patch log of the accepted fixes:
@@ -83,8 +91,18 @@ skill does not make it.
    needs more than a patch, and ask: rewrite that passage (then
    `rewritten: <their words>`), they rewrite it themselves (`rewritten: by
    the author`), or leave it (`dropped: <their words>`). Run it again until
-   it passes. For a report, rebuild it with `report.py build`.
-8. **Show the result.** Show the diff (`git diff --word-diff` for a tracked
+   it passes. For a report, rebuild it with `experiment_report.py build`.
+8. **Record the run.** Run `python3 revisions.py record <file> <saved list>
+   <log>` (without a log when no fix was chosen). It writes each entry as
+   fixed, declined with the user's words when the log dropped it, or open.
+   For each open entry (not chosen in step 5, or skipped in the log), write
+   `declined: <the user's reason>`, from their answer in step 5 where it
+   gives one (for a group left out, `declined: <group> left out by the
+   user`); ask them about the rest. Run `python3 revisions.py check <file>`
+   until it passes. When the text is in git, commit the record alone:
+   `git add <record>` and `git commit -m "Record revision <n> of <file>" --
+   <record>`, leaving the text's own changes uncommitted.
+9. **Show the result.** Show the diff (`git diff --word-diff` for a tracked
    file, otherwise `diff -u` against the copy), the patch log's counts
    (applied, rewritten, skipped and why, dropped), the problems left as they
    were, and the fidelity result. Delete the temporary folder.
@@ -101,6 +119,8 @@ this conversation. Give it:
 - the Fidelity section of this file;
 - the voice profile, when the user chose to apply it, as a list of choices not
   to flag;
+- the declined entries that `revisions.py start` printed: what the user
+  already declined in earlier runs, and why;
 - the format below for its answer.
 
 Where no subagent can be started, do the review yourself as a separate pass,
@@ -114,7 +134,13 @@ N. [pattern id] location (line or section)
    "quoted passage"
    problem: what is wrong, in one sentence
    fix: the proposed wording, or "question" when a fix would touch fidelity
+   recurs: run <r> #<n>: what is new   (only to list again a declined entry)
 ```
+
+The reviewer lists a declined entry again only with new evidence: the
+passage changed, or the problem now costs the reader more than when it was
+declined. `revisions.py check` refuses a recurs line that names nothing
+declined or says nothing new.
 
 A pattern that recurs is one entry with every location. A pattern seen once is
 listed only when it costs the reader something. Nothing goes in the list
@@ -164,14 +190,16 @@ words than the log's cap (40 by default) fails, unless an entry the user
 approved as `rewritten` quotes a passage inside it. An entry marked applied
 whose quoted passage is still in the file fails too.
 
-## Used by the report skill
+## Used by the experiment-report skill
 
-The `report` skill runs this review as part of its Check, with a reviewer that
+The `experiment-report` skill runs this review as part of its Check, with a reviewer that
 also checks the writing rules and the numbers, and then applies the chosen
-fixes through steps 5 to 8 above, with the patch log at
+fixes through steps 5 to 7 and 9 above, with the patch log at
 `report/review.patches.md`. The `review` skill applies the accepted findings
-of a report, paper or poster review the same way, with its log beside the
-review. The rules here hold there as well.
+of a report, paper, poster or talk review the same way, with its log beside the
+review, and keeps what the user declined in its own ledger. The rules here
+hold there as well. The record of steps 3 and 8 (`revisions.py`) is for a
+revision the user asks for.
 
 ## Credits
 

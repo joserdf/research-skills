@@ -1,0 +1,16 @@
+# Triage of the reading queue loads later, not a literature search on the same subject.
+id: trigger-later-not-literature
+skill: later
+source: skills/later/SKILL.md
+rule: later/SKILL.md § Capture
+skills: [ingest, later, literature]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Triage my reading queue, starting with the oldest entry.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [later]

@@ -53,6 +53,7 @@ def filled(name):
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text).replace("`planned`", "`active`")
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
@@ -64,6 +65,11 @@ class RemoteTest(unittest.TestCase):
         self.machine = os.path.join(top, "machine", "my_project")
         write(os.path.join(self.project, ".gitignore"), IGNORED)
         shutil.copytree(TOOLS, os.path.join(self.project, PLACE), ignore=shutil.ignore_patterns("__pycache__"))
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")

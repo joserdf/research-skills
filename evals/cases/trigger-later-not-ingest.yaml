@@ -1,0 +1,16 @@
+# A paper kept to read later loads later, not ingest: the user does not want it read now.
+id: trigger-later-not-ingest
+skill: later
+source: skills/later/SKILL.md
+rule: later/SKILL.md § Capture
+skills: [ingest, later, literature]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Queue this paper to read later: doi:10.1021/acs.jcim.0c00532.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [later]

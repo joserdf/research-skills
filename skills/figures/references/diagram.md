@@ -38,5 +38,5 @@ switches off the PDF's date and trailer id, so a rebuild gives the same file.
   so that a change of one label does not break the layout.
 - Colour carries a role named in the plan, never decoration; a reader must
   be able to tell groups apart without it (shape, label or position).
-- A chart with data is a plot (the `report` skill's Figures section), not a
+- A chart with data is a plot (the `experiment-report` skill's Figures section), not a
   TikZ diagram; pgfplots with hand-typed numbers breaks the record.

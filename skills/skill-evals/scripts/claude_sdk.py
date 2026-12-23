@@ -67,7 +67,8 @@ def record(message):
     elif isinstance(message, ResultMessage):
         emit({"type": "result", "subtype": message.subtype, "is_error": message.is_error,
               "num_turns": message.num_turns, "session_id": message.session_id,
-              "total_cost_usd": getattr(message, "total_cost_usd", None), "result": getattr(message, "result", None)})
+              "total_cost_usd": getattr(message, "total_cost_usd", None),
+              "usage": getattr(message, "usage", None), "result": getattr(message, "result", None)})
     elif isinstance(message, SystemMessage):
         data = message.data if isinstance(message.data, dict) else {}
         emit({"type": "system", "subtype": message.subtype, "tools": data.get("tools"),

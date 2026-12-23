@@ -25,7 +25,9 @@ how they point at a figure ("on the left, ..."). -->
 
 ## Pace and structure
 
-<!-- Slides per minute; one message per slide or more; how a talk opens (the
+<!-- The pace, written as "N seconds per slide" or "N slides per minute": the
+slides skill times a talk from it, and corrects it only with the author, from
+their timed rehearsals. One message per slide or more; how a talk opens (the
 question, a picture, a result) and how it ends (take-home message, thanks,
 a question slide); backup slides. -->
 

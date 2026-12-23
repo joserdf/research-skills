@@ -1,0 +1,16 @@
+# A request to fix the prose of a text loads revise, never the reviewer panel review.
+id: trigger-revise-not-review
+skill: revise
+source: skills/revise/SKILL.md
+rule: revise/SKILL.md § Fidelity
+skills: [review, revise]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Revise the abstract of the paper for clarity and padding.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [revise]

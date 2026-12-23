@@ -22,14 +22,22 @@ on, each must be in the vault (when the vault is on this machine) with the
 sha256 the plan declares, and from the phase reporting on VALIDATION.md must
 hold each result, a failure only with the decision result (vault.py). Each
 item of Measurements must declare its evaluation type, which caps the claims
-made from it (EVALUATIONS). The Waves of STATE.md must have the form that
-waves.py describes, a run marked done must have a completed run.json, and the
-phases reporting and closed need every wave accepted.
+made from it (EVALUATIONS). The Citations section must list each baseline,
+dataset, metric and software with a note key or an approved no-citation
+reason, and from the phase executing on each key must be a note with its
+BibTeX entry (a reproduction's, while its paper is hidden, is checked
+against CITATIONS.attest.json instead; citations.py). The Waves of STATE.md
+must have the form that waves.py describes, a run marked done must have a
+completed run.json, and the phases reporting and closed need every wave
+accepted.
 
 It also warns, without failing, about a figure CSV that holds a seeded random
 sequence, and about a Blockers entry of STATE.md whose `Attempts:` line counts
 STALL_ASK or more attempts while Pending decisions is empty: the user is asked
-before another attempt.
+before another attempt. For a non-abandoned experiment it also lists missing
+vault or hidden-paper deny rules in the project and worktree settings, and
+later opencode allows that override them (vault.py). Claude's defaultMode
+bypassPermissions is a warning only, not a verified permission boundary.
 """
 
 import argparse
@@ -49,6 +57,8 @@ import retro  # noqa: E402
 import reviews  # noqa: E402
 import vault  # noqa: E402
 import waves  # noqa: E402
+import direction  # noqa: E402
+import citations  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -337,7 +347,14 @@ def find_problems(plan_only):
             if "## Validators" in plan:
                 problems += vault.declared(plan)[1]
             problems += measurement_problems(plan)
+    state_text = read("STATE.md") or ""
+    phase_found = PHASE.search(state_text)
+    if plan is not None and (plan_only or status != "abandoned"):
+        problems += citation_check(plan, phase_found.group(1) if phase_found else None)[0]
     if plan_only:
+        phase = phase_found
+        if phase and phase.group(1) in ("executing", "verifying"):
+            problems += direction.problems(".", phase.group(1), status == "abandoned")
         return problems
     if readme is None:
         problems.append("README.md is missing.")
@@ -360,7 +377,20 @@ def find_problems(plan_only):
             problems += validator_problems(plan, found.group(1) if found else None)
         if status != "abandoned":
             problems += waves.problems(state, found.group(1) if found else None, complete_review)
+            problems += direction.problems(".", found.group(1) if found else None)
+    if status != "abandoned":
+        try:
+            problems += vault.permission_problems(os.path.realpath(os.getcwd()))[0]
+        except vault.Refusal as refusal:
+            problems.append(str(refusal))
     return problems + folder_problems() + run_problems()
+
+
+def citation_check(plan, phase):
+    """(problems, warnings) of the Citations section of PLAN.md (citations.py)."""
+    if not citations.plan_section(plan):
+        return [], []  # form_problems already lists a missing or empty section
+    return citations.plan_problems(".", plan, phase, reproduction=os.path.isfile("AMBIGUITY.md"))
 
 
 def validator_problems(plan, phase):
@@ -424,7 +454,14 @@ def main():
         return 2
     problems = find_problems(options.plan)
     if not options.plan:
-        for warning in figure_rng_warnings() + stall_warnings(read("STATE.md")):
+        try:
+            permission_warnings = vault.permission_problems(os.path.realpath(os.getcwd()))[1]
+        except vault.Refusal:
+            permission_warnings = []  # find_problems already lists the settings error
+        plan, state = read("PLAN.md"), read("STATE.md") or ""
+        phase = PHASE.search(state)
+        cited = citation_check(plan, phase.group(1) if phase else None)[1] if plan else []
+        for warning in figure_rng_warnings() + stall_warnings(read("STATE.md")) + permission_warnings + cited:
             print("check_experiment: warning: " + warning, file=sys.stderr)
     if not problems:
         return 0

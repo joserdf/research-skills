@@ -1,0 +1,19 @@
+# Prompts that should load literature, and near-misses that belong to investigate, ingest and
+# later: a search with recorded queries and screening is literature; an open question answered
+# from the web, reading one paper now, or queueing one for later is not.
+skill: literature
+source: skills/literature/SKILL.md
+should_trigger:
+  - Run a literature search on learned rescoring potentials for docking.
+  - Search the literature on whether learned potentials beat Vina scoring.
+  - Survey what has been published on flexible receptors in docking, with recorded queries.
+  - Do a systematic search of the literature on rescoring benchmarks before the experiment.
+  - Screen the literature on PDBbind splits against fixed criteria.
+  - Write a literature review of learned scoring functions that cites our notes.
+should_not_trigger:
+  - Look up which docking rescoring tools are free for academic use and what they cost.
+  - Research in depth whether Vina 1.2.5 handles flexible receptor residues.
+  - Investigate which PDBbind splits recent papers use and how they differ.
+  - Check the web for the current licence of the PDBbind core set.
+  - Read this paper in full and write its literature note: literature/notes inbox/2025-costa.pdf.
+  - Queue this paper to read later: doi:10.1021/acs.jcim.0c00532.

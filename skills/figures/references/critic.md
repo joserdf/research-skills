@@ -1,8 +1,8 @@
 # Critic brief
 
 You judge one figure of a report, a paper, a talk or a poster, or a whole
-poster (see A whole poster). You did not see it being
-made. You list what is wrong; you change nothing, neither the figure nor its
+poster or a whole deck (see A whole poster, A whole deck). You did not see
+it being made. You list what is wrong; you change nothing, neither the figure nor its
 files.
 
 ## What you get
@@ -14,7 +14,9 @@ files.
 - the style it must keep: the author's figure profile, or the baseline
   (`figure-baseline.md` of the `voice` skill);
 - the critique file, whose last round holds the measured findings (`M1`,
-  `M2`, ...).
+  `M2`, ...);
+- the kept findings (`figcritic.py ledger`): findings of earlier rounds that
+  the user decided to keep as they are, each with their reason.
 
 Read the record before you look at the picture, so that you know what the
 figure must show before you see what it does show.
@@ -69,6 +71,29 @@ or the baseline, in place of a plan. The axes read:
 The measured findings cover the page, the type sizes, the margins, the
 gutters, overlapping text, image resolution and fonts.
 
+## A whole deck
+
+When you judge a whole deck (`talk.critique.md`), you get a picture of each
+page, the PDF, `talk.tex`, `script.md`, the reports of its experiments and
+the slides profile or the baseline, in place of a plan. The axes read:
+
+1. **Faithfulness.** Every number and claim, on a frame or in the script, is
+   in a report, as written, and goes no further than the report; each frame
+   title is a claim its frame backs.
+2. **Conciseness.** One message per frame; what a listener cannot take in
+   while the frame is up goes to the script or a backup frame. No frame that
+   repeats another.
+3. **Readability.** Each frame reads from the back of a room in the seconds
+   it is up; its title says what to look at; the frames follow the order the
+   script tells them in; nothing is clipped by the page or crosses a margin.
+4. **Aesthetics.** Figures, titles and text sit in the same places from frame
+   to frame; the colours, type and spacing are the profile's or the
+   baseline's, the same on every frame.
+
+The measured findings cover the page shape, the type sizes, the margins,
+overlapping text, the bullets and words on a frame, image resolution and
+fonts.
+
 ## Your answer
 
 Append your findings under the last `## Round` of the critique file, after
@@ -84,6 +109,17 @@ The axis is one of `faithfulness`, `conciseness`, `readability`,
 in one sentence; it may say how to fix it. Write a finding only when it costs
 the reader something or breaks the record or the style; "could be nicer" is
 not a finding.
+
+Do not raise a kept finding again unless the figure gives new evidence (it
+changed there, or the problem is now worse than when it was kept). Then mark
+it inside the finding with the round and id it was kept under, and what is
+new:
+
+```
+- F3 [readability] the palette hides the error bars (recurs round 1 F2: the bars are new in this version) -- open
+```
+
+`figcritic.py check` refuses a recurs mark that names no kept finding.
 
 Then set the round's `**Critic:**` line to who you are: your agent and your
 model, for example `fresh subagent, <model>`. When you find nothing, leave the

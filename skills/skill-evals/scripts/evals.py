@@ -8,8 +8,16 @@ starts the agent headless, answers its questions, and saves each run as
 stderr.txt, workspace/). The grader checks the assertions; a `grader` check is
 decided by a blind model that never learns which agent or version ran.
 
-    evals.py check <cases>
+Every case runs twice: the skill arm, as above, and the baseline arm, the same
+workspace with the case's skills NOT installed, saved as
+<out>/<case>/<agent>-no-skill/run-<n>/. A check on a skill that the arm does
+not install is n/a there, so a case the baseline already passes shows the
+skill adds nothing. A case with `baseline: false` skips the arm.
+
+    evals.py check <folder>...
     evals.py run --cases <cases> --skills <skills folder> --agent claude --out <results> [--runs 3]
+    evals.py trigger --triggers <triggers> --skills <skills folder> --agent claude --out <results>
+                     [--runs 3] [--split all|train|test] [--skill <name>]
     evals.py grade <results>
     evals.py judge <results> [--with claude|opencode|codex]
     evals.py verdict <results> <item> pass|fail --reason "..."
@@ -17,10 +25,11 @@ decided by a blind model that never learns which agent or version ran.
     evals.py drift <old results> <new results>
     evals.py selftest
 
-The case format and the checks are described in references/cases.md. Results
-never go inside the repository that holds the cases or the skills. Standard
-library only (Python 3.6 or newer); the Claude runs go through claude_sdk.py,
-which uv starts with the Claude Agent SDK.
+The case format, the checks and the trigger files (triggers/<skill>.yaml) are
+described in references/cases.md. Results never go inside the repository that
+holds the cases or the skills. Standard library only (Python 3.6 or newer);
+the Claude runs go through claude_sdk.py, which uv starts with the Claude
+Agent SDK.
 """
 
 import argparse
@@ -43,6 +52,10 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 DRIVER = os.path.join(HERE, "claude_sdk.py")
 SELFTEST = os.path.join(HERE, "..", "selftest")
 AGENTS = ["claude", "claude-cli", "opencode", "codex"]
+BASELINE_SUFFIX = "-no-skill"
+TRIGGER_KEYS = ["skill", "skills", "source", "should_trigger", "should_not_trigger"]
+TRAIN_SHARE = 0.6
+TRIGGER_TURNS = 8
 # What each agent's headless transcript can show. A check that needs what an agent cannot show is n/a for it.
 CAPS = {
     "claude": {"batches": True, "sub_events": True, "ask_tool": True},
@@ -57,6 +70,8 @@ CHECKS = {
                     "second_optional", "turn"]),
     "asked": ([], ["pattern", "turn", "chat_ok"]),
     "skill_loaded": (["skill"], ["turn"]),
+    "skill_not_loaded": (["skill"], ["turn"]),
+    "skills_loaded": (["skills"], ["turn"]),
     "file_exists": (["path"], []),
     "file_absent": (["path"], []),
     "file_matches": (["path", "pattern"], []),
@@ -65,7 +80,8 @@ CHECKS = {
     "transcript_not_matches": (["pattern"], ["scope", "agent", "turn", "tool"]),
     "grader": (["question"], ["show", "show_fixture"]),
 }
-CASE_KEYS = ["id", "skill", "source", "tier", "rule", "agents", "skills", "situation", "answers", "expectations"]
+CASE_KEYS = ["id", "skill", "source", "tier", "rule", "agents", "skills", "baseline", "situation", "answers",
+             "expectations"]
 SITUATION_KEYS = ["workspace", "prompt", "prompts", "setup", "env", "answer_rounds", "max_turns", "timeout"]
 # Logical tool names, so one check reads the same for every agent.
 TOOLS = {
@@ -284,6 +300,8 @@ def case_problems(case, name, cases):
         problems.append("{}: id is '{}' but the file is {}.yaml".format(name, case.get("id"), name))
     if case.get("tier", "agent") not in ("agent", "script"):
         problems.append("{}: tier must be agent or script".format(name))
+    if "baseline" in case and not isinstance(case["baseline"], bool):
+        problems.append("{}: baseline must be true or false".format(name))
     for agent in case.get("agents") or []:
         if agent not in AGENTS:
             problems.append("{}: unknown agent '{}' (one of {})".format(name, agent, ", ".join(AGENTS)))
@@ -332,6 +350,12 @@ def case_problems(case, name, cases):
                     "first_text", "second_tool", "second_input", "second_text", "pattern"):
             if isinstance(item.get(key), str):
                 problems.extend(_regex_problems(where, key, item[key]))
+        if item["check"] == "skills_loaded":
+            names = item.get("skills")
+            if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
+                problems.append("{}: skills must be a non-empty list of skill names".format(where))
+            elif len(set(names)) != len(names):
+                problems.append("{}: skills names a skill twice".format(where))
     return problems
 
 
@@ -368,6 +392,123 @@ def load_cases(cases, only=None):
                          set(p.split(":")[0] for p in problems))
         problems.extend("{}: no such case".format(name) for name in missing)
     return found, problems
+
+
+# ---------------------------------------------------------------- trigger files
+
+def is_trigger(spec):
+    return isinstance(spec, dict) and ("should_trigger" in spec or "should_not_trigger" in spec)
+
+
+def trigger_problems(spec, name):
+    """What is wrong with one triggers/<skill>.yaml file, as sentences. Empty when it is fine."""
+    problems = []
+    if not isinstance(spec, dict):
+        return ["{}: the file must hold a mapping".format(name)]
+    for key in spec:
+        if key not in TRIGGER_KEYS:
+            problems.append("{}: unknown key '{}'".format(name, key))
+    skill = spec.get("skill")
+    if not isinstance(skill, str) or not skill:
+        problems.append("{}: skill is missing".format(name))
+    elif skill != name:
+        problems.append("{}: skill is '{}' but the file is {}.yaml".format(name, skill, name))
+    names = spec.get("skills")
+    if names is not None and (not isinstance(names, list) or not all(isinstance(n, str) and n for n in names)):
+        problems.append("{}: skills must be a list of skill names".format(name))
+    for key in ("should_trigger", "should_not_trigger"):
+        queries = spec.get(key)
+        if not isinstance(queries, list) or not queries:
+            problems.append("{}: {} must be a non-empty list of prompts".format(name, key))
+        elif not all(isinstance(q, str) and q.strip() for q in queries):
+            problems.append("{}: every item of {} must be a prompt".format(name, key))
+    return problems
+
+
+def load_triggers(folder):
+    """(found, problems): found is [(path, spec)] for the triggers/<skill>.yaml files of a folder."""
+    found, problems = [], []
+    paths = sorted(glob.glob(os.path.join(folder, "*.yaml")))
+    if not paths:
+        return [], ["{}: no trigger files (*.yaml) here".format(folder)]
+    for path in paths:
+        name = os.path.basename(path)[:-5]
+        try:
+            spec = yaml_load(read(path))
+        except (CaseError, ValueError) as error:
+            problems.append("{}: {}".format(name, error))
+            continue
+        trouble = trigger_problems(spec, name)
+        problems.extend(trouble)
+        if not trouble:
+            found.append((path, spec))
+    return found, problems
+
+
+def split_queries(skill, queries, split):
+    """The train/test split of one list of prompts: sorted by a hash, the first 60% train, the rest test."""
+    order = sorted(queries, key=lambda q: hashlib.sha256((skill + "\n" + q).encode("utf-8")).hexdigest())
+    if split == "all":
+        return order
+    cut = int(len(order) * TRAIN_SHARE + 0.5)
+    if len(order) > 1:
+        cut = min(max(1, cut), len(order) - 1)
+    if split == "train":
+        return order[:cut]
+    return order[cut:] if len(order) > 1 else []
+
+
+def trigger_cases(folder, skills, split="all", only=None):
+    """The trigger prompts of a folder as cases: one run per prompt, the named skill must load or must not."""
+    found, problems = load_triggers(folder)
+    if problems:
+        raise CaseError("\n".join(problems))
+    every = sorted(os.path.basename(os.path.dirname(path)) for path in glob.glob(os.path.join(skills, "*", "SKILL.md")))
+    cases = []
+    for path, spec in found:
+        skill = spec["skill"]
+        if only and skill not in only:
+            continue
+        if not os.path.isfile(os.path.join(skills, skill, "SKILL.md")):
+            raise CaseError("{}: the skill {} has no SKILL.md in {}".format(os.path.basename(path), skill, skills))
+        installed = list(spec.get("skills") or every)
+        if skill not in installed:
+            installed.insert(0, skill)
+        for name in installed:
+            if not os.path.isfile(os.path.join(skills, name, "SKILL.md")):
+                raise CaseError("{}: the skill {} has no SKILL.md in {}".format(os.path.basename(path), name, skills))
+        for key, expectation in (("should_trigger", "skill_loaded"), ("should_not_trigger", "skill_not_loaded")):
+            word = "should" if key == "should_trigger" else "should-not"
+            for number, prompt in enumerate(split_queries(skill, spec[key], split), 1):
+                cases.append({
+                    "id": "trigger-{}-{}-{}".format(skill, word, number),
+                    "skill": skill, "skills": installed, "baseline": False, "tier": "agent",
+                    "source": "triggers/{}.yaml".format(skill), "rule": "triggers/{}.yaml".format(skill),
+                    "situation": {"prompt": prompt, "answer_rounds": 0, "max_turns": TRIGGER_TURNS},
+                    "expectations": [{"check": expectation, "skill": skill}],
+                    "_prompt": prompt,
+                })
+    if only:
+        missing = sorted(set(only) - set(case["skill"] for case in cases))
+        problems = ["{}: no trigger file for that skill".format(name) for name in missing]
+        if problems:
+            raise CaseError("\n".join(problems))
+    return cases
+
+
+def case_text(case):
+    """The case as YAML text, so a synthesized trigger case can be saved and graded like any other."""
+    def quoted(text):
+        return json.dumps(text)
+    lines = ["id: {}".format(case["id"]), "skill: {}".format(case["skill"]),
+             "skills: [{}]".format(", ".join(case["skills"])), "baseline: false",
+             "source: {}".format(case["source"]), "rule: {}".format(case["rule"]),
+             "situation:", "  prompt: {}".format(quoted(case["_prompt"])), "  answer_rounds: 0",
+             "  max_turns: {}".format(TRIGGER_TURNS), "expectations:"]
+    for item in case["expectations"]:
+        lines.append("  - check: {}".format(item["check"]))
+        lines.append("    skill: {}".format(item["skill"]))
+    return "\n".join(lines) + "\n"
 
 
 # ---------------------------------------------------------------- answers
@@ -597,8 +738,11 @@ def substitute(text, places):
     return text
 
 
-def build_workspace(case, cases, skills, run, agent):
-    """Copy the fixture, fill its .fixture files, install the skills, run the case's setup commands."""
+def build_workspace(case, cases, skills, run, agent, installed=None):
+    """Copy the fixture, fill its .fixture files, install the skills, run the case's setup commands.
+
+    installed lists the skills put in the workspace; None installs the case's own (its skill and
+    `skills`), [] installs none (the no-skill baseline arm). The harness a setup copies stays."""
     workspace = os.path.join(run, "workspace")
     home = os.path.join(run, "home")
     os.makedirs(home)
@@ -616,7 +760,7 @@ def build_workspace(case, cases, skills, run, agent):
                 write(path[:-len(".fixture")], substitute(read(path), places))
                 os.remove(path)
     # The skills go in before the setup commands, so that a setup that commits carries them.
-    for name in case.get("skills") or [case["skill"]]:
+    for name in case_skills(case) if installed is None else installed:
         origin = os.path.join(skills, name)
         if not os.path.isfile(os.path.join(origin, "SKILL.md")):
             raise CaseError("the skill {} has no SKILL.md in {}".format(name, skills))
@@ -638,6 +782,12 @@ def build_workspace(case, cases, skills, run, agent):
         if done.returncode != 0:
             raise CaseError("setup command failed ({}): {}\n{}".format(done.returncode, command, done.stdout[-2000:]))
     return workspace, places
+
+
+def case_skills(case):
+    """The skills a case installs: its `skill` and any named in `skills`."""
+    names = list(case.get("skills") or [case["skill"]])
+    return names if case["skill"] in names else [case["skill"]] + names
 
 
 def base_env():
@@ -684,20 +834,80 @@ def agent_env(agent, run, private):
     return env
 
 
-def run_case(case, cases, skills, out, agent, number, options):
-    run = os.path.join(out, case["id"], agent, "run-{}".format(number))
+def parse_usage(agent, lines):
+    """The tokens and cost the agent's own transcript reports, summed over the run.
+
+    {"input": n, "output": n} plus "cost_usd" when the agent reports a cost; {} when it reports neither.
+    Input counts the input tokens the agent reports, cache included; output the generated ones."""
+    total = {"input": 0, "output": 0}
+    cost = None
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(item, dict):
+            continue
+        if agent in ("claude", "claude-cli") and item.get("type") == "result":
+            usage = item.get("usage") if isinstance(item.get("usage"), dict) else {}
+            _add_tokens(total, usage, "input_tokens", "output_tokens", ("cache_creation_input_tokens",
+                                                                        "cache_read_input_tokens"))
+            if isinstance(item.get("total_cost_usd"), (int, float)):
+                cost = (cost or 0) + item["total_cost_usd"]
+        elif agent == "codex" and item.get("type") == "turn.completed":
+            usage = item.get("usage") if isinstance(item.get("usage"), dict) else {}
+            _add_tokens(total, usage, "input_tokens", "output_tokens", ())
+        elif agent == "opencode" and item.get("type") == "step_finish":
+            part = item.get("part") or {}
+            usage = part.get("tokens") if isinstance(part.get("tokens"), dict) else {}
+            cache = usage.get("cache") if isinstance(usage.get("cache"), dict) else {}
+            _add_tokens(total, usage, "input", "output", ())
+            _add_amount(total, "input", cache.get("read"))
+            _add_amount(total, "input", cache.get("write"))
+            _add_amount(total, "output", usage.get("reasoning"))
+            if isinstance(part.get("cost"), (int, float)):
+                cost = (cost or 0) + part["cost"]
+    if not total["input"] and not total["output"] and cost is None:
+        return {}
+    found = {}
+    if total["input"] or total["output"]:
+        found.update(total)
+    if cost is not None:
+        found["cost_usd"] = round(cost, 6)
+    return found
+
+
+def _add_amount(total, key, value):
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        total[key] += int(value)
+
+
+def _add_tokens(total, usage, in_key, out_key, extra_in):
+    _add_amount(total, "input", usage.get(in_key))
+    for key in extra_in:
+        _add_amount(total, "input", usage.get(key))
+    _add_amount(total, "output", usage.get(out_key))
+
+
+def run_case(case, cases, skills, out, agent, number, options, arm="skill"):
+    """Run one case once. arm is skill (its skills installed) or baseline (none installed)."""
+    baseline = arm == "baseline"
+    folder = agent + (BASELINE_SUFFIX if baseline else "")
+    run = os.path.join(out, case["id"], folder, "run-{}".format(number))
     if os.path.exists(run):
         shutil.rmtree(run)
     os.makedirs(run)
     situation = case.get("situation") or {}
+    installed = [] if baseline else case_skills(case)
     write(os.path.join(run, "case.yaml"), read(os.path.join(cases, case["id"] + ".yaml")))
     started = time.time()
-    meta = {"case": case["id"], "agent": agent, "run": number, "model": options.model,
-            "skills": version_of(skills), "skills_dir": os.path.realpath(skills), "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "status": "ok"}
+    meta = {"case": case["id"], "agent": agent, "run": number, "model": options.model, "arm": arm,
+            "installed": installed, "skills": version_of(skills), "skills_dir": os.path.realpath(skills),
+            "started": time.strftime("%Y-%m-%dT%H:%M:%S"), "status": "ok"}
     private = tempfile.mkdtemp(prefix="evals-{}-".format(agent))  # credentials copies; never under --out
     raw, stderr = [], []
     try:
-        workspace, places = build_workspace(case, cases, skills, run, agent)
+        workspace, places = build_workspace(case, cases, skills, run, agent, installed)
         env = agent_env(agent, run, private)
         env.update(dict((key, str(value)) for key, value in (situation.get("env") or {}).items()))
         prompts = [situation["prompt"]] if situation.get("prompt") else list(situation["prompts"])
@@ -719,6 +929,9 @@ def run_case(case, cases, skills, out, agent, number, options):
     finally:
         shutil.rmtree(private, ignore_errors=True)
     meta["seconds"] = round(time.time() - started, 1)
+    usage = parse_usage(agent, raw)
+    if usage:
+        meta["usage"] = usage
     write(os.path.join(run, "raw.jsonl"), "".join(line if line.endswith("\n") else line + "\n" for line in raw))
     write(os.path.join(run, "stderr.txt"), "\n".join(stderr))
     events = normalize(agent, raw)
@@ -904,11 +1117,22 @@ def _first(events, tool, pattern, text, places):
     return None
 
 
-def check_one(item, events, workspace, agent, places):
-    """One assertion on one run: ('pass'|'fail'|'n/a'|'pending', why)."""
+def check_one(item, events, workspace, agent, places, installed=None):
+    """One assertion on one run: ('pass'|'fail'|'n/a'|'pending', why).
+
+    installed lists the skills the run put in its workspace; a check on a skill that is not there is n/a."""
     caps = CAPS[agent]
     kind = item["check"]
     main = [e for e in events if e["agent"] == "main"]
+    wanted = None
+    if kind in ("skill_loaded", "skill_not_loaded"):
+        wanted = [item["skill"]]
+    elif kind == "skills_loaded":
+        wanted = list(item.get("skills") or [])
+    if wanted is not None and installed is not None:
+        missing = [name for name in wanted if name not in installed]
+        if missing:
+            return "n/a", "{} not installed in this arm".format(", ".join(missing))
     if kind == "first_batch_includes":
         if not caps["batches"]:
             return "n/a", "{} shows no tool batches".format(agent)
@@ -956,6 +1180,13 @@ def check_one(item, events, workspace, agent, places):
     if kind == "skill_loaded":
         found = [e for e in _turned(events, item) if e.get("loads") == item["skill"]]
         return ("pass", "loaded") if found else ("fail", "{} was never loaded".format(item["skill"]))
+    if kind == "skill_not_loaded":
+        found = [e for e in _turned(events, item) if e.get("loads") == item["skill"]]
+        return ("fail", "{} was loaded".format(item["skill"])) if found else ("pass", "not loaded")
+    if kind == "skills_loaded":
+        found = sorted(set(e["loads"] for e in _turned(events, item) if e.get("loads")))
+        expected = sorted(set(item["skills"]))
+        return ("pass" if found == expected else "fail"), "loaded: {}".format(", ".join(found) or "none")
     if kind in ("file_exists", "file_absent", "file_matches", "file_not_matches"):
         paths = sorted(glob.glob(os.path.join(workspace, substitute(item["path"], places))))
         files = [p for p in paths if os.path.isfile(p)]
@@ -1042,7 +1273,8 @@ def grade(out, cases=None):
         events = load_events(run)
         results = []
         for number, item in enumerate(case["expectations"]):
-            status, why = check_one(item, events, places["workspace"], meta["agent"], places)
+            status, why = check_one(item, events, places["workspace"], meta["agent"], places,
+                                    meta.get("installed"))
             if item["check"] == "grader":
                 relative = os.path.relpath(run, out)
                 key = by_place.get((relative, number))
@@ -1158,7 +1390,7 @@ def record(out, item, verdict, reason, grader):
 
 
 def summary(out):
-    """Per case and agent: runs passed, failed, pending, n/a."""
+    """Per case and agent (with the arm): runs passed, failed, pending, n/a, mean seconds, tokens and cost."""
     table = {}
     for run in runs_in(out):
         path = os.path.join(run, "grades.json")
@@ -1166,38 +1398,61 @@ def summary(out):
             continue
         grades = json.loads(read(path))
         meta = json.loads(read(os.path.join(run, "meta.json")))
-        row = table.setdefault((meta["case"], meta["agent"]), {"pass": 0, "fail": 0, "pending": 0, "n/a": 0,
-                                                              "failing": []})
+        label = meta["agent"] + (" (no skill)" if meta.get("arm") == "baseline" else "")
+        row = table.setdefault((meta["case"], label), {"pass": 0, "fail": 0, "pending": 0, "n/a": 0, "failing": [],
+                                                         "seconds": [], "tokens": [], "cost": []})
         row[grades["overall"]] += 1
         row["failing"].extend("{}: {}".format(c["check"], c["why"]) for c in grades["checks"] if c["status"] == "fail")
+        if isinstance(meta.get("seconds"), (int, float)):
+            row["seconds"].append(meta["seconds"])
+        usage = meta.get("usage") or {}
+        tokens = (usage.get("input") or 0) + (usage.get("output") or 0)
+        if tokens:
+            row["tokens"].append(tokens)
+        if isinstance(usage.get("cost_usd"), (int, float)):
+            row["cost"].append(usage["cost_usd"])
     return table
 
 
+def _mean(values, pattern):
+    if not values:
+        return "-"
+    return pattern.format(sum(values) / float(len(values)))
+
+
+def _usage_cells(row):
+    return [_mean(row["seconds"], "{:.1f} s"), _mean(row["tokens"], "{:.0f}"), _mean(row["cost"], "${:.4f}")]
+
+
 def report(out):
-    lines = ["| Case | Agent | Passed | Failed | Pending | Failing checks |", "|---|---|---|---|---|---|"]
+    lines = ["| Case | Agent | Passed | Failed | Pending | Seconds | Tokens | Cost | Failing checks |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for (case, agent), row in sorted(summary(out).items()):
         graded = row["pass"] + row["fail"]
         failing = "; ".join(sorted(set(row["failing"])))[:300]
-        lines.append("| {} | {} | {}/{} | {} | {} | {} |".format(case, agent, row["pass"], graded, row["fail"],
-                                                              row["pending"], failing or ""))
+        lines.append("| {} | {} | {}/{} | {} | {} | {} | {} |".format(
+            case, agent, row["pass"], graded, row["fail"], row["pending"],
+            " | ".join(_usage_cells(row)), failing or ""))
     return "\n".join(lines)
 
 
 def drift(old, new):
     before, after = summary(old), summary(new)
-    lines = ["| Case | Agent | Old | New | Change |", "|---|---|---|---|---|"]
+    lines = ["| Case | Agent | Old | New | Change | Seconds | Cost |", "|---|---|---|---|---|---|---|"]
     for key in sorted(set(before) | set(after)):
         if key not in after:
             row_old = before[key]
-            lines.append("| {} | {} | {}/{} | - | not run in new |".format(key[0], key[1], row_old["pass"],
-                                                                          row_old["pass"] + row_old["fail"]))
+            seconds, _, cost = _usage_cells(row_old)
+            lines.append("| {} | {} | {}/{} | - | not run in new | {} | {} |".format(
+                key[0], key[1], row_old["pass"], row_old["pass"] + row_old["fail"], seconds, cost))
             continue
         row = after[key]
         new_rate = "{}/{}".format(row["pass"], row["pass"] + row["fail"])
         if row["pending"]:
             new_rate += " ({} pending)".format(row["pending"])
         if key not in before:
-            lines.append("| {} | {} | - | {} | new case |".format(key[0], key[1], new_rate))
+            seconds, _, cost = _usage_cells(row)
+            lines.append("| {} | {} | - | {} | new case | {} | {} |".format(key[0], key[1], new_rate, seconds, cost))
             continue
         row_old = before[key]
         old_rate = "{}/{}".format(row_old["pass"], row_old["pass"] + row_old["fail"])
@@ -1205,7 +1460,10 @@ def drift(old, new):
         b = row["pass"] / float(max(1, row["pass"] + row["fail"]))
         mark = "pending" if row["pending"] or row_old["pending"] else \
             "same" if abs(a - b) < 1e-9 else "improved" if b > a else "REGRESSION"
-        lines.append("| {} | {} | {} | {} | {} |".format(key[0], key[1], old_rate, new_rate, mark))
+        seconds_old, _, cost_old = _usage_cells(row_old)
+        seconds_new, _, cost_new = _usage_cells(row)
+        lines.append("| {} | {} | {} | {} | {} | {} -> {} | {} -> {} |".format(
+            key[0], key[1], old_rate, new_rate, mark, seconds_old, seconds_new, cost_old, cost_new))
     return "\n".join(lines)
 
 
@@ -1253,8 +1511,8 @@ def selftest():
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Behaviour evals for agent skills.")
     sub = parser.add_subparsers(dest="command")
-    checking = sub.add_parser("check", help="check the cases of a folder")
-    checking.add_argument("cases")
+    checking = sub.add_parser("check", help="check the case files and trigger files of a folder")
+    checking.add_argument("folders", nargs="+", help="a cases folder, a triggers folder, or both")
     running = sub.add_parser("run", help="run cases with one agent")
     running.add_argument("--cases", required=True, help="the folder holding the case files")
     running.add_argument("--skills", required=True, help="the folder holding the skills under test")
@@ -1267,6 +1525,20 @@ def main(argv=None):
     running.add_argument("--answer-rounds", type=int, default=4, help="questions answered per prompt (0: stop)")
     running.add_argument("--timeout", type=float, default=1200, help="seconds per run")
     running.add_argument("--setup-only", action="store_true", help="build each workspace and stop; no agent runs")
+    triggering = sub.add_parser("trigger", help="run the trigger prompts of a triggers folder")
+    triggering.add_argument("--triggers", required=True, help="the folder holding the triggers/<skill>.yaml files")
+    triggering.add_argument("--skills", required=True, help="the folder holding the skills under test")
+    triggering.add_argument("--agent", required=True, choices=AGENTS)
+    triggering.add_argument("--out", required=True, help="the results folder, outside the repository")
+    triggering.add_argument("--runs", type=int, default=3)
+    triggering.add_argument("--split", default="all", choices=["all", "train", "test"],
+                            help="which part of each prompt list to run (default: all)")
+    triggering.add_argument("--skill", action="append", help="run only this skill's file (repeatable)")
+    triggering.add_argument("--model", help="the model; opencode needs one")
+    triggering.add_argument("--max-turns", type=int, default=TRIGGER_TURNS)
+    triggering.add_argument("--answer-rounds", type=int, default=0)
+    triggering.add_argument("--timeout", type=float, default=600, help="seconds per run")
+    triggering.add_argument("--setup-only", action="store_true", help="build each workspace and stop; no agent runs")
     grading = sub.add_parser("grade", help="grade every run of a results folder")
     grading.add_argument("out")
     grading.add_argument("--cases", help="the cases folder, for show_fixture")
@@ -1295,10 +1567,31 @@ def main(argv=None):
 
 def _dispatch(args, parser):
     if args.command == "check":
-        cases, problems = load_cases(args.cases)
+        problems, cases, triggers = [], 0, 0
+        for folder in args.folders:
+            paths = sorted(glob.glob(os.path.join(folder, "*.yaml")))
+            if not paths:
+                inner = os.path.join(folder, "cases")
+                hint = "; did you mean {}?".format(inner) if os.path.isdir(inner) else ""
+                problems.append("{}: no case files (*.yaml) here{}".format(folder, hint))
+                continue
+            for path in paths:
+                name = os.path.basename(path)[:-5]
+                try:
+                    spec = yaml_load(read(path))
+                except (CaseError, ValueError) as error:
+                    problems.append("{}: {}".format(name, error))
+                    continue
+                if is_trigger(spec):
+                    trouble = trigger_problems(spec, name)
+                    triggers += 0 if trouble else 1
+                else:
+                    trouble = case_problems(spec, name, folder)
+                    cases += 0 if trouble else 1
+                problems.extend(trouble)
         for problem in problems:
             print(problem, file=sys.stderr)
-        print("{} cases, {} problems".format(len(cases), len(problems)), file=sys.stderr)
+        print("{} cases, {} trigger files, {} problems".format(cases, triggers, len(problems)), file=sys.stderr)
         return 1 if problems else 0
     if args.command == "run":
         for folder in (args.cases, args.skills):
@@ -1318,12 +1611,43 @@ def _dispatch(args, parser):
                                                         meta["seconds"]), file=sys.stderr)
                 if meta["status"] == "error":
                     print(read(os.path.join(run, "stderr.txt"))[-3000:], file=sys.stderr)
+                if case.get("baseline", True):
+                    run, meta = run_case(case, args.cases, args.skills, args.out, args.agent, number, args,
+                                         arm="baseline")
+                    print("{} {} (no skill) run {}: {} in {} s".format(case["id"], args.agent, number, meta["status"],
+                                                                       meta["seconds"]), file=sys.stderr)
+                    if meta["status"] == "error":
+                        print(read(os.path.join(run, "stderr.txt"))[-3000:], file=sys.stderr)
         if args.setup_only:
             return 0
         queued = grade(args.out, args.cases)
         print(report(args.out))
         if queued:
             print("{} grader questions queued; run: evals.py judge {}".format(queued, args.out), file=sys.stderr)
+        return 0
+    if args.command == "trigger":
+        root = git_root(args.triggers) or git_root(args.skills)
+        if root and inside(args.out, root):
+            raise CaseError("--out is inside the repository {}; results never go there".format(root))
+        cases = trigger_cases(args.triggers, args.skills, args.split, args.skill)
+        if not cases:
+            raise CaseError("no trigger prompts to run")
+        saved = tempfile.mkdtemp(prefix="evals-trigger-")
+        try:
+            for case in cases:
+                write(os.path.join(saved, case["id"] + ".yaml"), case_text(case))
+                for number in range(1, (1 if args.setup_only else args.runs) + 1):
+                    run, meta = run_case(case, saved, args.skills, args.out, args.agent, number, args)
+                    print("{} {} run {}: {} in {} s".format(case["id"], args.agent, number, meta["status"],
+                                                            meta["seconds"]), file=sys.stderr)
+                    if meta["status"] == "error":
+                        print(read(os.path.join(run, "stderr.txt"))[-3000:], file=sys.stderr)
+            if args.setup_only:
+                return 0
+            grade(args.out)
+        finally:
+            shutil.rmtree(saved, ignore_errors=True)
+        print(report(args.out))
         return 0
     if args.command == "grade":
         queued = grade(args.out, args.cases)

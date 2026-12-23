@@ -80,7 +80,7 @@ class ReproductionTest(unittest.TestCase):
         os.makedirs(self.home)
         subprocess.run(["git", "init", "-q", self.project], check=True)
         self.experiment = os.path.join(self.project, "experiments", NAME)
-        write(os.path.join(self.experiment, "PLAN.md"), "# Plan: GNN\n")
+        write(os.path.join(self.experiment, "PLAN.md"), "# Plan: GNN\n\n## Citations\n\nNone.\n")
         self.phase("planning")
         write(os.path.join(self.experiment, "AMBIGUITY.md"), AUDIT)
         write(os.path.join(self.experiment, "code", "model.py"), CODE)
@@ -173,6 +173,50 @@ class ReproductionTest(unittest.TestCase):
         self.assertIn("'## Expected results' still waits for the reporting", result.stderr)
         self.assertIn("'## Verified against' still waits", result.stderr)
 
+    def attest(self):
+        attested = subprocess.run([sys.executable, os.path.join(TOOLS, "citations.py"), "attest"], cwd=self.experiment,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+                                  env=dict(os.environ, HOME=self.home, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(attested.returncode, 0, attested.stderr)
+        return attested
+
+    def test_citations_are_attested_before_hiding_and_checked_without_the_notes(self):
+        sys.path.insert(0, TOOLS)
+        import citations
+        plan = "# Plan: GNN\n\n## Citations\n\n- baseline Silva GNN: {}\n".format(PAPER)
+        write(os.path.join(self.experiment, "PLAN.md"), plan)
+        environment = dict(os.environ, HOME=self.home, PYTHONDONTWRITEBYTECODE="1")
+        refused = subprocess.run([sys.executable, os.path.join(TOOLS, "citations.py"), "attest"], cwd=self.experiment,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+                                 env=environment)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("no ```bibtex block", refused.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.experiment, "CITATIONS.attest.json")))
+        note = os.path.join(self.project, "literature", "notes", PAPER + ".md")
+        write(note, "# Note\n\nSecret method text.\n\n## Reference\n\n```bibtex\n@article{" + PAPER +
+              ",\n  doi = {10.1/x}\n}\n```\n")
+        self.attest()
+        attestation = read(os.path.join(self.experiment, "CITATIONS.attest.json"))
+        self.assertIn(PAPER, attestation)
+        self.assertNotIn("Secret", attestation)
+        write(os.path.join(self.experiment, "PLAN.md"), plan + "- dataset Toy: none: made here (approved by the user "
+              "2026-12-22)\n")
+        self.assertIn("citations.py attest", self.run_script("hide", PAPER).stderr)
+        write(os.path.join(self.experiment, "PLAN.md"), plan)
+        self.assertEqual(self.run_script("hide", PAPER).returncode, 0)
+        self.assertIn("hidden", subprocess.run(
+            [sys.executable, os.path.join(TOOLS, "citations.py"), "attest"], cwd=self.experiment,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=environment).stderr)
+        os.remove(note)  # while hidden, the check must not need the note
+        self.assertEqual(citations.plan_problems(self.experiment, plan, "executing", reproduction=True), ([], []))
+        changed = plan.replace("Silva GNN", "Silva graph network")
+        self.assertIn("differs from the one", citations.plan_problems(
+            self.experiment, changed, "executing", reproduction=True)[0][0])
+        self.assertIn("there is no note", citations.plan_problems(self.experiment, plan, "reporting")[0][0])
+        os.remove(os.path.join(self.experiment, "CITATIONS.attest.json"))
+        self.assertIn("has no CITATIONS.attest.json", citations.plan_problems(
+            self.experiment, plan, "executing", reproduction=True)[0][0])
+
     def test_check_notes_wants_the_file(self):
         self.assertIn("REPRODUCTION_NOTES.md is missing", self.check("--notes").stderr)
 
@@ -180,6 +224,8 @@ class ReproductionTest(unittest.TestCase):
         self.phase("executing")
         self.assertIn("the paper is not hidden", self.check().stderr)
         self.assertIn("no note", self.run_script("hide", "2023-other-paper").stderr)
+        self.assertIn("citations.py attest", self.run_script("hide", PAPER).stderr)
+        self.attest()
         hidden = self.run_script("hide", PAPER)
         self.assertEqual(hidden.returncode, 0, hidden.stderr)
         deny = json.loads(read(os.path.join(self.project, ".claude", "settings.json")))["permissions"]["deny"]
@@ -209,10 +255,11 @@ class ReproductionTest(unittest.TestCase):
         tree = os.path.join(self.project, ".worktrees", NAME)
         subprocess.run(["git", "-C", self.project, "worktree", "add", "-q", tree], check=True)
         self.experiment = os.path.join(tree, "experiments", NAME)
-        write(os.path.join(self.experiment, "PLAN.md"), "# Plan: GNN\n")
+        write(os.path.join(self.experiment, "PLAN.md"), "# Plan: GNN\n\n## Citations\n\nNone.\n")
         self.phase("executing")
         write(os.path.join(self.experiment, "AMBIGUITY.md"), AUDIT)
         write(os.path.join(self.experiment, "model.py"), CODE)
+        self.attest()
         self.assertEqual(self.run_script("hide", PAPER).returncode, 0)
         deny = json.loads(read(os.path.join(tree, ".claude", "settings.json")))["permissions"]["deny"]
         self.assertIn("Read(/{}/literature/notes/{}.md)".format(tree, PAPER), deny)

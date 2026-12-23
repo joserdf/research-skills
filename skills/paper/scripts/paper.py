@@ -12,17 +12,23 @@ with shared.py.
     python3 <skill folder>/scripts/paper.py build     (draft PDFs in build/)
     python3 <skill folder>/scripts/paper.py final     (paper.pdf and supplement.pdf)
 
-start refuses an experiment that is not closed or has no report/report.tex. It
-writes paper.tex and supplement.tex from the template of the language (given,
-else the project's), STATE.md with the steps in their fixed order, and the
-folders figures/ and venue/.
+start refuses an experiment that is not closed, has no report/report.tex, or
+has no resolved Citations section in its PLAN.md (reopen it with
+finish_experiment.py reopen, amend the plan, and finish it again). It writes
+paper.tex and supplement.tex from the template of the language (given, else
+the project's), STATE.md with the steps in their fixed order, CITATIONS.md,
+and the folders figures/ and venue/.
 
 check lists the problems: STATE.md (its experiments, the steps unchanged and
 ticked in order), figures without their script and data, citations that no
 literature note holds, and the number check. Every decimal number and every
 percentage in the Abstract and the Results of paper.tex, after \\ref, \\cite,
 \\label and the like are removed, must appear in the report.tex of one of the
-paper's experiments. Integers are not checked.
+paper's experiments. Integers are not checked. It also checks CITATIONS.md:
+each plan entry with a note key is cited in paper.tex or supplement.tex or
+excluded there with the user's approval, and once the Discussion or the
+Introduction step is ticked, its search plan has its queries and an outcome
+(a search folder, or existing notes with a rationale the user approved).
 
 build writes references.bib from the notes and makes build/paper.pdf and
 build/supplement.pdf with latexmk. It stops only on a citation without a
@@ -52,6 +58,14 @@ ASSETS = os.path.join(HERE, "..", "assets")
 LANGUAGES = ["en", "pt"]
 SOURCES = ["paper.tex", "supplement.tex"]
 PLACEHOLDERS = ["TITLE", "AUTHORS", "KEYWORDS"]
+CITATIONS = "CITATIONS.md"
+EXCLUSION = re.compile(r"^- +(\S+) +(baseline|dataset|metric|software) +(.+?): +(\S.*?) +"
+                       r"\(approved by the user (\d{4}-\d{2}-\d{2})\)\s*$")
+QUERY = re.compile(r"(?m)^- +Query: +\S.*\(\S[^()]*\)\s*$")
+OUTCOME = re.compile(r"(?m)^\*\*Outcome:\*\* +(searched|existing notes): +(\S.*?)\s*$")
+APPROVED = re.compile(r"\(approved by the user \d{4}-\d{2}-\d{2}\)$")
+# The step a search plan must precede, by the plan's heading.
+SEARCH_PLANS = (("Introduction search plan", "6. "), ("Discussion search plan", "5. "))
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*$")
 FIELD = re.compile(r"^\*\*([A-Za-z ]+):\*\* *(.*?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -140,7 +154,85 @@ def experiment_problems(project, names):
         if not (status and status.group(1) in ("finished", "abandoned") and phase and phase.group(1) == "closed"):
             problems.append("The experiment {} is not closed.".format(name))
         if not os.path.isfile(os.path.join(folder, "report", "report.tex")):
-            problems.append("The experiment {} has no report/report.tex. Write it with the report skill first.".format(name))
+            problems.append("The experiment {} has no report/report.tex. Write it with the experiment-report skill first.".format(name))
+    return problems
+
+
+def plan_citation_problems(project, names):
+    """Why the Citations of each experiment's PLAN.md cannot feed a paper (citations.py of the harness)."""
+    citations = harness_module("citations")
+    problems = []
+    for name in names:
+        folder = os.path.join(project, "experiments", name)
+        plan = os.path.join(folder, "PLAN.md")
+        found = (citations.plan_problems(folder, read(plan), "closed")[0] if os.path.isfile(plan)
+                 else ["PLAN.md is missing."])
+        if found:
+            problems.append("The experiment {} has no resolved Citations in its PLAN.md ({}). Reopen it "
+                            "(finish_experiment.py reopen {} --words ...), amend the plan, obtain a fresh direction "
+                            "checkpoint, and finish it again.".format(name, " ".join(found), name))
+    return problems
+
+
+def sections(text):
+    pieces = re.split(r"(?m)^## +(.+?)\s*$", text)
+    return dict(zip(pieces[1::2], (COMMENT.sub("", piece).strip() for piece in pieces[2::2])))
+
+
+def citation_problems(project, names, state):
+    """CITATIONS.md: plan entries cited or excluded, and the search plans of the ticked steps."""
+    if not os.path.isfile(CITATIONS):
+        return ["{} is missing. Copy it from the paper skill's assets/ and fill it in.".format(CITATIONS)]
+    citations = harness_module("citations")
+    found = sections(read(CITATIONS))
+    problems = []
+    entities = {}
+    for name in names:
+        plan = os.path.join(project, "experiments", name, "PLAN.md")
+        if os.path.isfile(plan):
+            entities[name] = citations.plan_entities(read(plan))[0]
+    excluded = set()
+    lines = [line.strip() for line in found.get("Exclusions", "").splitlines() if line.strip()]
+    if lines and lines != ["None."]:
+        for line in lines:
+            match = EXCLUSION.match(line)
+            if not match:
+                problems.append("{}: Exclusions: '{}' must read '- <experiment> <type> <name>: <why> (approved by "
+                                "the user YYYY-MM-DD)'.".format(CITATIONS, line[:70]))
+                continue
+            experiment, kind, entity = match.group(1), match.group(2), match.group(3)
+            if not any(item["type"] == kind and item["name"].lower() == entity.lower()
+                       for item in entities.get(experiment, [])):
+                problems.append("{}: Exclusions: {} {} is not in the Citations of the experiment {}.".format(
+                    CITATIONS, kind, entity, experiment))
+            excluded.add((experiment, kind, entity.lower()))
+    cited = set()
+    for source in SOURCES:
+        if os.path.isfile(source):
+            cited.update(citations.cited_keys(uncommented(read(source))))
+    for name, items in entities.items():
+        for item in items:
+            if item["key"] and item["key"] not in cited and (name, item["type"], item["name"].lower()) not in excluded:
+                problems.append("The {} {} of the experiment {} ({}) is cited in neither paper.tex nor supplement.tex. "
+                                "Cite it, or exclude it in {} with the user's approval.".format(
+                                    item["type"], item["name"], name, item["key"], CITATIONS))
+    ticked = [step[1] for step in steps_of(state) if step[0] != " "]
+    for heading, step in SEARCH_PLANS:
+        if not any(name.startswith(step) for name in ticked):
+            continue
+        text = found.get(heading, "")
+        outcomes = OUTCOME.findall(text)
+        if not QUERY.search(text) or len(outcomes) != 1:
+            problems.append("{}: the {} needs its queries ('- Query: <query> (<databases>)') and one outcome line "
+                            "before step {} is ticked.".format(CITATIONS, heading, step.strip(". ")))
+            continue
+        kind, value = outcomes[0]
+        if kind == "searched" and not os.path.isdir(os.path.join(project, value.strip("`/"))):
+            problems.append("{}: the {} names the search {}, which is not a folder of the project.".format(
+                CITATIONS, heading, value))
+        elif kind == "existing notes" and not APPROVED.search(value):
+            problems.append("{}: the {} rests on existing notes without the user's approval: '(approved by the user "
+                            "YYYY-MM-DD)'.".format(CITATIONS, heading))
     return problems
 
 
@@ -158,6 +250,8 @@ def start(slug, experiments, language=None, overleaf=None):
     if not names:
         raise Refusal("Name at least one experiment with --experiments.")
     problems = experiment_problems(project, names)
+    problems += plan_citation_problems(project, [name for name in names
+                                                 if os.path.isdir(os.path.join(project, "experiments", name))])
     if problems:
         raise Refusal(" ".join(problems))
     folder = os.path.join(project, "papers", slug)
@@ -172,6 +266,7 @@ def start(slug, experiments, language=None, overleaf=None):
         os.makedirs(os.path.join(folder, name), exist_ok=True)
     for name in SOURCES:
         write(os.path.join(folder, name), template(name, language))
+    write(os.path.join(folder, CITATIONS), read(os.path.join(ASSETS, CITATIONS)))
     state = read(os.path.join(ASSETS, "STATE.md")).replace("EXPERIMENTS", ", ".join(names), 1)
     write(os.path.join(folder, "STATE.md"), state.replace("LANGUAGE", language, 1))
     if overleaf:
@@ -328,6 +423,8 @@ def check():
     project = locate()
     state = read("STATE.md")
     problems, names = state_problems(state, project)
+    problems += ["STATE.md: " + problem for problem in plan_citation_problems(project, names)]
+    problems += citation_problems(project, names, state)
     problems += figure_problems()
     problems += bibliography(project)[1]
     if os.path.isfile("paper.tex"):

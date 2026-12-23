@@ -40,6 +40,8 @@ class SetupProjectTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         self.copy_skills(self.project)
+        self.home = os.path.join(os.path.realpath(self.temporary.name), "home")  # not the real ~/.claude/skills
+        os.makedirs(self.home)
         self.agents = os.path.join(self.project, "AGENTS.md")
         self.ignore = os.path.join(self.project, ".gitignore")
         self.link = os.path.join(self.project, ".claude", "skills")
@@ -55,7 +57,7 @@ class SetupProjectTest(unittest.TestCase):
         return subprocess.run(
             command,
             cwd=folder,
-            env=dict(os.environ, **IDENTITY),
+            env=dict(os.environ, HOME=self.home, **IDENTITY),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
@@ -103,6 +105,8 @@ class SetupProjectTest(unittest.TestCase):
             ".agents/research.json: the language was set to en",
             ".agents/research.json: the roadmap backend was set to files",
             ".claude/settings.json: the stop gate was added",
+            "capture lists: initialized in .agents/; existing entries preserved",
+            "reading queue: literature/later.md; existing entries preserved",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -120,8 +124,36 @@ class SetupProjectTest(unittest.TestCase):
             ".agents/research.json: the language is en",
             ".agents/research.json: the roadmap backend is files",
             ".claude/settings.json: the stop gate is in place",
+            "capture lists: initialized in .agents/; existing entries preserved",
+            "reading queue: literature/later.md; existing entries preserved",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_setup_preserves_capture_entries_and_refuses_invalid_capture_paths_before_writes(self):
+        self.assert_set_up(self.setup_project())
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            path = os.path.join(self.project, ".agents", filename)
+            self.assertTrue(os.path.isfile(path))
+            write(path, "Keep this existing file unchanged.\n")
+        self.assert_set_up(self.setup_project())
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            self.assertEqual(read(os.path.join(self.project, ".agents", filename)), "Keep this existing file unchanged.\n")
+        queue = os.path.join(self.project, "literature", "later.md")
+        write(queue, "# Reading queue\n\nKeep me.\n")
+        self.assert_set_up(self.setup_project())
+        self.assertEqual(read(queue), "# Reading queue\n\nKeep me.\n")
+        os.unlink(queue)
+        os.mkdir(queue)
+        write(self.agents, "Do not change before validation.\n")
+        self.assert_refused(self.setup_project(), "literature/later.md must be a regular file")
+        self.assertEqual(read(self.agents), "Do not change before validation.\n")
+        os.rmdir(queue)
+        path = os.path.join(self.project, ".agents", "parked-ideas.md")
+        os.unlink(path)
+        os.mkdir(path)
+        write(self.agents, "Do not change before validation.\n")
+        self.assert_refused(self.setup_project(), "must be a regular file")
+        self.assertEqual(read(self.agents), "Do not change before validation.\n")
 
     def test_it_can_be_called_from_any_folder_and_through_the_link(self):
         self.setup_project()
@@ -180,7 +212,7 @@ class SetupProjectTest(unittest.TestCase):
         worktree = os.path.join(self.project, ".worktrees", datetime.date.today().isoformat() + "-toy")
         self.assertEqual(created.stdout.strip(), worktree)
         self.assertTrue(os.path.isfile(os.path.join(worktree, PLACE, "record_run.py")))
-        self.assertTrue(os.path.isfile(os.path.join(worktree, ".claude", "skills", "report", "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(worktree, ".claude", "skills", "experiment-report", "SKILL.md")))
         self.assertEqual(read(os.path.join(worktree, "AGENTS.md")), read(self.agents))
 
     def test_it_says_when_a_claude_file_does_not_bring_the_rules_in(self):
@@ -188,7 +220,8 @@ class SetupProjectTest(unittest.TestCase):
         write(claude, "# Notes for Claude\n\nPrefer short answers.\n")
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(len(result.stdout.splitlines()), 8)
+        self.assertEqual(len(result.stdout.splitlines()), 10)
+        self.assertTrue(os.path.isfile(os.path.join(self.project, "literature", "later.md")))
         self.assertIn("CLAUDE.md: it does not bring AGENTS.md in", result.stdout)
         self.assertIn("Add the line '@AGENTS.md' to it.", result.stdout)
         self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n")
@@ -204,6 +237,29 @@ class SetupProjectTest(unittest.TestCase):
         result = self.setup_project()
         self.assertIn("CLAUDE.md: it brings AGENTS.md in", result.stdout)
         self.assertNotIn("@AGENTS.md", read(self.agents))
+
+    def test_it_warns_about_the_old_report_skill_and_deletes_nothing(self):
+        old = "---\nname: report\ndescription: Write the PDF report of one experiment in a research project that " \
+              "follows the research-skills conventions. Use when the user asks for a report of an experiment.\n---\n"
+        other = "---\nname: report\ndescription: File a bug report. Use when something breaks.\n---\n"
+        project_old = os.path.join(self.project, ".agents", "skills", "report")
+        user_old = os.path.join(self.home, ".claude", "skills", "report")
+        self.assertNotIn("warning:", self.setup_project().stdout)
+        os.makedirs(user_old)  # someone else's skill named report: no warning
+        write(os.path.join(user_old, "SKILL.md"), other)
+        self.assertNotIn("warning:", self.setup_project().stdout)
+        os.makedirs(project_old)
+        write(os.path.join(project_old, "SKILL.md"), old)
+        write(os.path.join(user_old, "SKILL.md"), old)
+        result = self.setup_project()
+        self.assert_set_up(result)
+        warnings = [line for line in result.stdout.splitlines() if line.startswith("warning:")]
+        self.assertEqual(len(warnings), 2)
+        self.assertIn(project_old, warnings[0])
+        self.assertIn(user_old, warnings[1])
+        self.assertIn("experiment-report", warnings[0])
+        self.assertTrue(os.path.isfile(os.path.join(project_old, "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(user_old, "SKILL.md")))
 
     def test_it_refuses_marker_lines_that_do_not_pair_and_writes_nothing(self):
         for text in (START + "\nOld text.\n", END + "\n" + START + "\n", START + "\n" + END + "\n" + START + "\n"):

@@ -1,5 +1,5 @@
 ---
-name: report
+name: experiment-report
 description: Write the PDF report of one experiment in a research project that follows the research-skills conventions. Use when the user asks for a report of an experiment.
 ---
 
@@ -21,10 +21,14 @@ an answer the user did not give.
 1. Read the experiment's `STATE.md`, `PLAN.md`, `README.md`, `NOTES.md` if it
    exists, and the result files of its runs. The phase in `STATE.md` should be
    `reporting`, or `closed` when the report of a finished experiment is being
-   redone. If it is earlier, tell the user what is left (the `execute` skill
-   runs and verifies the plan) and ask whether to write the report anyway.
-   Check `extra.checks.rng` in each `run.json` where present, and any figure
-   CSV warnings printed by `report.py build`. Claim the worktree with
+   redone. Run `python3 ../../.agents/skills/harness/direction.py check`
+   before reporting: a fresh proceed or stop/report decision is required,
+   including for reproductions. If it is missing/stale or the phase is
+   earlier, return to the `execute` and `review` skills; do not bypass the
+   direction gate by writing the report anyway. Existing closed legacy
+   experiments need an explicit user-approved exemption as described in the
+   review skill's `references/direction.md`. Check `extra.checks.rng` in each `run.json` where present, and any figure
+   CSV warnings printed by `experiment_report.py build`. Claim the worktree with
    `python3 ../../.agents/skills/harness/claim.py <name> --by "<agent> report <date>"`
    (tell the user if it warns), and bring in what other sessions committed
    with `python3 ../../.agents/skills/harness/sync_worktree.py`, so that
@@ -46,14 +50,14 @@ an answer the user did not give.
    look for the figure profile (`voice.py find figures`) and ask whether this
    report's figures follow it.
 3. Make the figures the report needs (see Figures).
-4. Run `python3 scripts/report.py start`. It creates `report/report.tex` in
+4. Run `python3 scripts/experiment_report.py start`. It creates `report/report.tex` in
    the project's language (`"language"` in `.agents/research.json`, English
    when unset; `--language en|pt` overrides it), with the project, the
    experiment and the date filled in. Fill in the title, and yourself and
    your model as the author.
 5. Write the sections (see Sections), in the report's language. Leave the lines
    above `\title` as they are.
-6. Run `python3 scripts/report.py build` and fix what it lists, until it writes
+6. Run `python3 scripts/experiment_report.py build` and fix what it lists, until it writes
    the draft `report/build/report.pdf`. After LaTeX it prints what the log
    says (`latexlog.py` of the harness); the `latex` skill, beside this one,
    says how to fix each item. Lines marked "final refuses it" must be gone
@@ -65,7 +69,7 @@ an answer the user did not give.
 9. Run the `review` skill on the report (kind `report`). It records every
    finding with the user's decision in `reviews/`, applies the accepted ones,
    and seals the review on `report/report.tex` as it then is.
-10. Run `python3 scripts/report.py final`. It writes `report/report.pdf` only
+10. Run `python3 scripts/experiment_report.py final`. It writes `report/report.pdf` only
    when a complete, sealed review of kind `report` covers `report/report.tex`
    as it is, the claims file backs every citing sentence, and every figure
    passes the `figures` skill's check (an approved plan with its inputs as
@@ -107,7 +111,7 @@ without scaling, so that its text matches the page. Leave the layout to the
 template: do not add spacing or page-break commands.
 
 Cite a paper only when it has a literature note, by the note's name:
-`\cite{2024-silva-docking}`. `report.py build` writes `report/references.bib`
+`\cite{2024-silva-docking}`. `experiment_report.py build` writes `report/references.bib`
 from the notes' BibTeX entries and refuses a key with no note or no entry; the
 `ingest` skill writes a missing note or adds a missing entry. Never write
 `references.bib` by hand. Keep the template's `\IfFileExists{references.bib}`
@@ -133,7 +137,7 @@ a composite, one from an outside tool or one made by hand) has a plan,
 `figures/<name>.plan.md`, that the user approves before it is drawn. Every
 figure, plots included, then goes through the critic rounds of the `figures`
 skill, in the `figures` folder beside this skill's folder; follow its steps.
-`report.py build` refuses a figure with neither its script and CSV nor a plan,
+`experiment_report.py build` refuses a figure with neither its script and CSV nor a plan,
 a scaled `\includegraphics`, and TikZ drawn inline.
 
 ## Check

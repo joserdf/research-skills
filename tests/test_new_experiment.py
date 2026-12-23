@@ -2,6 +2,7 @@
 
 import ast
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -29,6 +30,7 @@ def filled(name):
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", text)
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
@@ -38,6 +40,11 @@ class NewExperimentTest(unittest.TestCase):
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         os.makedirs(self.project)
         write(os.path.join(self.project, ".gitignore"), ".worktrees/\nexperiments/*/runs/*/outputs/\n")
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            with open(os.path.join(TOOLS, "retro-template", filename)) as handle:
+                path = os.path.join(self.project, ".agents", filename)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                write(path, handle.read())
         self.git("init", "-q")
         self.git("config", "commit.gpgsign", "false")
         self.commit("Start")
@@ -67,7 +74,7 @@ class NewExperimentTest(unittest.TestCase):
         self.git("commit", "-q", "-m", message)
 
     def new_experiment(self, slug="toy", folder=None):
-        return self.run_in(folder or self.project, [sys.executable, SCRIPT, slug])
+        return self.run_in(folder or self.project, [sys.executable, "-I", "-B", SCRIPT, slug])
 
     def assert_refused(self, result, message):
         self.assertEqual(result.returncode, 2, result.stderr)
@@ -83,10 +90,26 @@ class NewExperimentTest(unittest.TestCase):
         self.assertEqual(self.git("log", "-1", "--format=%s", folder=self.worktree), "Start experiment " + self.name)
         committed = self.git("show", "--name-only", "--format=", "HEAD", folder=self.worktree).splitlines()
         folder = "experiments/" + self.name
-        self.assertEqual(sorted(committed), [folder + "/PLAN.md", folder + "/README.md", folder + "/STATE.md"])
+        self.assertEqual(sorted(committed), [folder + "/DIRECTION.json", folder + "/PLAN.md",
+                                            folder + "/README.md", folder + "/STATE.md"])
+        with open(os.path.join(self.worktree, folder, "DIRECTION.json")) as handle:
+            self.assertEqual(json.load(handle), {"version": 1, "required": True, "events": []})
         self.assertEqual(self.git("status", "--porcelain", folder=self.worktree), "")
         self.assertEqual(self.git("status", "--porcelain"), "")
         self.assertEqual(self.git("rev-parse", "HEAD"), start)
+
+    def test_missing_capture_lists_are_initialized_only_in_main_without_a_main_commit(self):
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            os.unlink(os.path.join(self.project, ".agents", filename))
+        self.commit("Simulate an older project")
+        start = self.git("rev-parse", "HEAD")
+        result = self.new_experiment()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for filename in ("parked-ideas.md", "candidate-lessons.md"):
+            self.assertTrue(os.path.isfile(os.path.join(self.project, ".agents", filename)))
+            self.assertFalse(os.path.exists(os.path.join(self.worktree, ".agents", filename)))
+        self.assertEqual(self.git("rev-parse", "HEAD"), start)
+        self.assertIn("?? .agents/", self.git("status", "--porcelain"))
 
     def test_from_inside_a_worktree_it_still_starts_from_the_project_folder(self):
         self.new_experiment()

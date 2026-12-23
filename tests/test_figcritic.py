@@ -168,8 +168,34 @@ class FigcriticTest(unittest.TestCase):
         with self.assertRaises(figcritic.Refusal) as refused:
             figcritic.critique_round(output, None)
         self.assertIn("already has 3 rounds", str(refused.exception))
-        figcritic.critique_round(output, None, more=True)
-        self.assertIn("## Round 4\n", read("figures/curve.critique.md"))
+        with self.assertRaises(figcritic.Refusal) as refused:
+            figcritic.critique_round(output, None, more=True)
+        self.assertIn("--more takes the words", str(refused.exception))
+        figcritic.critique_round(output, None, more="user:  one more round,  please")
+        text = read("figures/curve.critique.md")
+        self.assertIn("## Round 4\n", text)
+        self.assertIn("**More:** user: one more round, please\n", text)
+
+    def test_the_ledger_lists_kept_findings_and_a_recurs_mark_must_name_one(self):
+        output = self.plot()
+        figcritic.critique_round(output, None)
+        path = figcritic.stem_of(output) + ".critique.md"
+        self.assertIn("Nothing kept yet.", figcritic.ledger(path))
+        self.judge(output, "- F1 [aesthetics] the palette is loud -- kept: house style")
+        ledger = figcritic.ledger(path)
+        self.assertIn("- round 1 F1 [aesthetics] the palette is loud -- kept: house style", ledger)
+        figcritic.critique_round(output, None)
+        self.judge(output, "- F1 [aesthetics] loud palette (recurs round 1 F1: it now hides the error bars) -- kept: still house style")
+        self.assertEqual(figcritic.problems([output]), [])
+        figcritic.critique_round(output, None, more="user: go on")
+        self.judge(output, "- F1 [readability] small ticks (recurs round 1 F2: they shrank) -- addressed")
+        self.assertTrue(any("round 1 F2 is not a finding the user kept" in problem
+                            for problem in figcritic.problems([output])))
+        text = read(path).replace("(recurs round 1 F2: they shrank)", "(recurs round 2 F1:)")
+        write(path, text)
+        self.assertTrue(any("must say what is new" in problem for problem in figcritic.problems([output])))
+        write(path, text.replace("(recurs round 2 F1:)", "(recurs F1)"))
+        self.assertTrue(any("a recurs mark reads" in problem for problem in figcritic.problems([output])))
 
     def test_a_failed_measurement_is_an_open_finding(self):
         output = self.plot()
@@ -322,6 +348,105 @@ class PosterFindingsTest(unittest.TestCase):
         write(critique, text.replace("**Critic:** not yet", "**Critic:** fresh subagent")
               .replace("-- open", "-- kept: the title is an image of the logo"))
         self.assertEqual(figcritic.critique_problems(pdf, critique), [])
+
+
+SLIDES_LIMITS = {"type": {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0}, "raster_min_dpi": 300}
+
+
+def slide(text, size, x0, y0, x1, y1):
+    return {"text": text, "size": size, "bbox_mm": [x0, y0, x1, y1], "words": len(text.split())}
+
+
+def page(lines, images=(), width=160.0, height=90.0, embedded=True):
+    return {"width_mm": width, "height_mm": height,
+            "fonts": [{"name": "LMSans10-Regular", "type": "Type 1", "embedded": embedded}],
+            "layout": {"lines": list(lines), "images": list(images)}}
+
+
+def deck(*pages):
+    return {"kind": "vector", "width_mm": 160.0, "height_mm": 90.0, "pages": len(pages), "each_page": list(pages)}
+
+
+FRAME = [slide("Docking finds the pose", 28.0, 8, 6, 120, 16), slide("• We docked every ligand", 20.0, 8, 20, 100, 27),
+         slide("• The pose is found", 20.0, 8, 30, 90, 37)]
+
+
+class SlidesFindingsTest(unittest.TestCase):
+    def test_a_deck_within_every_limit_has_no_finding(self):
+        images = [{"bbox_mm": [20, 40, 120, 85], "pixels": [1400, 630]}]
+        self.assertEqual(figcritic.slides_findings(deck(page(FRAME), page(FRAME, images)), SLIDES_LIMITS), [])
+
+    def test_type_below_the_floors(self):
+        small = FRAME + [slide("n = 12", 10.0, 8, 60, 30, 64)]
+        untitled = [slide("A topic", 20.0, 8, 6, 60, 13), slide("Some text", 20.0, 8, 20, 60, 27)]
+        found = " | ".join(figcritic.slides_findings(deck(page(small), page(untitled)), SLIDES_LIMITS))
+        self.assertIn("text of 10 pt, below 12 pt: 'page 1: n = 12'", found)
+        self.assertIn("1 pages whose largest text is below the title's 24 pt: 'page 2: 20 pt'", found)
+        self.assertNotIn("most text lines", found)
+        crammed = [slide("Title", 28.0, 8, 6, 60, 16)] + [slide("Line {}".format(n), 14.0, 8, 20 + 5 * n, 60, 24 + 5 * n)
+                                                        for n in range(5)]
+        found = " | ".join(figcritic.slides_findings(deck(page(crammed)), SLIDES_LIMITS))
+        self.assertIn("most text lines of the deck are 14 pt, below the body's 18 pt", found)
+
+    def test_margins_overlap_images_fonts_and_page_shape(self):
+        lines = FRAME + [slide("At the edge", 20.0, 2, 50, 40, 57), slide("Over it", 20.0, 8, 21, 100, 28),
+                         slide("Off the page", 20.0, 8, 85, 60, 92)]
+        images = [{"bbox_mm": [20, 40, 120, 85], "pixels": [400, 180]}]
+        found = " | ".join(figcritic.slides_findings(deck(page(lines, images, embedded=False)), SLIDES_LIMITS))
+        self.assertIn("2 text lines past the slides' margins: 'page 1: At the edge'; 'page 1: Off the page'", found)
+        self.assertIn("pairs of text lines overlap: 'page 1: • We docked every ligand' over 'Over it'", found)
+        self.assertIn("1 placed images below 300 ppi: 'page 1: 400 x 180 px at 102 ppi'", found)
+        self.assertIn("fonts not embedded: LMSans10-Regular", found)
+        found = " | ".join(figcritic.slides_findings(deck(page(FRAME, width=128.0, height=96.0)), SLIDES_LIMITS))
+        self.assertIn("1 pages are not the 160 x 90 mm of the slides template: page 1 is 128 x 96 mm", found)
+        self.assertEqual(figcritic.slides_findings(deck(), SLIDES_LIMITS), ["no page was measured"])
+
+    def test_a_frame_over_the_budget_and_the_frames_exempt_from_it(self):
+        bullets = [slide("• Point {}".format(n), 20.0, 8, 20 + 6 * n, 60, 25 + 6 * n) for n in range(8)]
+        wordy = [slide(" ".join(["word"] * 12), 20.0, 8, 20 + 6 * n, 150, 25 + 6 * n) for n in range(4)]
+        found = " | ".join(figcritic.slides_findings(deck(
+            page([slide("Eight points", 28.0, 8, 6, 60, 16)] + bullets),
+            page([slide("Many words", 28.0, 8, 6, 60, 16)] + wordy)), SLIDES_LIMITS))
+        self.assertIn("2 frames hold more than 7 bullets or 45 words of body text: "
+                      "'page 1 (Eight points): 8 bullets, 16 words'; 'page 2 (Many words): 0 bullets, 48 words'", found)
+        exempt = deck(page([slide("Backup: Docking finds the pose", 28.0, 8, 6, 120, 16)] + bullets),
+                      page([slide("References", 28.0, 8, 6, 60, 16)] + wordy))
+        self.assertEqual(figcritic.slides_findings(exempt, SLIDES_LIMITS), [])
+
+    def test_a_slides_round_writes_its_critique_and_the_gate_reads_it(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = os.path.realpath(temporary.name)
+        pdf, critique = os.path.join(folder, "talk.pdf"), os.path.join(folder, "talk.critique.md")
+        write(pdf, "x\n")
+        saved, streams = figcritic.measure, (sys.stdout, sys.stderr)
+        figcritic.measure = lambda output, picture, width_mm=None, layout=False, pages=False: (
+            deck(page(FRAME + [slide("n = 12", 10.0, 8, 60, 30, 64)])), None)
+        sys.stdout, sys.stderr = io.StringIO(), io.StringIO()
+        try:
+            figcritic.slides_round(pdf, critique)
+        finally:
+            figcritic.measure = saved
+            sys.stdout, sys.stderr = streams
+        text = read(critique)
+        self.assertIn("- M1 [measured] text of 10 pt, below 12 pt: 'page 1: n = 12' -- open", text)
+        found = " ".join(figcritic.critique_problems(pdf, critique))
+        self.assertIn("no critic has judged round 1", found)
+        self.assertIn("open findings: M1", found)
+        write(critique, text.replace("**Critic:** not yet", "**Critic:** fresh subagent")
+              .replace("-- open", "-- kept: the sample size is read aloud"))
+        self.assertEqual(figcritic.critique_problems(pdf, critique), [])
+
+    def test_a_slides_round_refuses_a_profile_that_is_not_for_slides(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        folder = os.path.realpath(temporary.name)
+        pdf, profile = os.path.join(folder, "talk.pdf"), os.path.join(folder, "figures-poster.md")
+        write(pdf, "x\n")
+        shutil.copyfile(os.path.join(HERE, "..", "skills", "voice", "assets", "figures-poster.md"), profile)
+        with self.assertRaises(figcritic.Refusal) as refused:
+            figcritic.slides_round(pdf, os.path.join(folder, "talk.critique.md"), profile)
+        self.assertIn("is not a slides profile", str(refused.exception))
 
 
 if __name__ == "__main__":

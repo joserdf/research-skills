@@ -1,26 +1,26 @@
 ---
 name: voice
-description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), the poster voice, and the figure style for documents, slides or posters (plots, diagrams, structures, images; for a poster also its page, type, grid and colours) - so that the revise, report, paper and poster skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides or poster voice, or figure, plot or poster style.
+description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), the poster voice, and the figure style for documents, slides or posters (plots, diagrams, structures, images; for a poster also its page, type, grid and colours) - so that the revise, experiment-report, paper, poster and slides skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides or poster voice, or figure, plot or poster style.
 ---
 
 # The author's voice
 
 A voice profile records how the author writes in one language: register,
 sentences, words, how they hedge, punctuation, and what a revision must not
-change. The `revise` and `report` skills ask, each time, whether to apply it.
+change. The `revise` and `experiment-report` skills ask, each time, whether to apply it.
 
 The same skill builds two other kinds of profile, each from its own samples
 and interview:
 
 - the **slides voice** (`slides-en.md`, `slides-pt.md`): how the author writes
-  slides and talks, applied by `revise` to a Beamer deck or a talk script
-  (see Slides voice);
+  slides and talks, applied by the `slides` skill and by `revise` to a
+  Beamer deck or a talk script (see Slides voice);
 - the **poster voice** (`poster-en.md`, `poster-pt.md`): how the author
   writes posters, applied by the `poster` skill (see Poster voice);
 - the **figure style** (`figures.md` for reports and papers,
   `figures-slides.md` for slides, `figures-poster.md` for posters): how the
-  author's figures look, applied by the `report`, `paper` and `poster` skills
-  and judged by their figure critic (see Figure style).
+  author's figures look, applied by the `experiment-report`, `paper`, `poster` and
+  `slides` skills and judged by their figure critic (see Figure style).
 
 Paths that start with `scripts/`, `assets/` or `references/` are inside this
 skill's folder.
@@ -84,7 +84,7 @@ lacks.
    approved, set `**Approved:**` to today's date and run `voice.py check` on
    the file until it passes.
 7. **Tell the user** where the profile is, that the project one overrides the
-   global one, and that `revise` and `report` will ask before using it.
+   global one, and that `revise` and `experiment-report` will ask before using it.
 
 ## Applying a profile
 
@@ -108,10 +108,14 @@ The steps above, with these differences:
 - read each deck slide by slide: count the words per slide, note whether the
   titles are claims or topics, and how text and figures share a slide;
 - the interview also asks how many slides a minute, whether a talk opens with
-  the question, a picture or a result, and how it ends.
+  the question, a picture or a result, and how it ends;
+- write the pace in Pace and structure as "N seconds per slide" or "N
+  slides per minute": `slides.py timing` of the `slides` skill times a talk
+  from it, and its `final` reports the pace of the last timed rehearsal, to
+  correct it here only with the author.
 
-The `revise` skill applies it to a Beamer deck or a talk script in place of
-the prose profile, following Applying a profile; a deck's numbers and
+The `slides` skill writes a talk in it, and the `revise` skill applies it to
+a Beamer deck or a talk script in place of the prose profile, following Applying a profile; a deck's numbers and
 citations stay as the evidence sets them.
 
 ## Poster voice
@@ -172,8 +176,11 @@ profile below).
    or without a profile; the profile adds to them and never relaxes them.
 5. **Write the profile.** Copy `assets/figures.md` to the chosen place (for
    slides, name it `figures-slides.md` and make its first line
-   `# Figures: slides`), and fill every section and the Settings block from
-   the samples and the answers. Leave `**Approved:** never`.
+   `# Figures: slides`; its Settings block may add a `[type]` section with
+   `title_pt`, `body_pt` and `caption_pt`, which raise the deck floors of 24,
+   18 and 12 pt and never lower them), and fill every section and the
+   Settings block from the samples and the answers. Leave
+   `**Approved:** never`.
 6. **Approve** section by section, as for a voice profile, then run
    `voice.py check` until it passes.
 7. **Try it.** Run `python3 scripts/voice.py figures <folder> --profile
@@ -185,13 +192,20 @@ profile below).
    Then show the author both figures, and adjust the profile until they
    accept it.
 
-The `report` and `paper` skills ask once per text whether to apply it. When
+The `experiment-report` and `paper` skills ask once per text whether to apply it. When
 they do, `voice.py figures <figures folder>` writes `profile.mplstyle`
 (stacked last by the figure scripts), `figstyle.sty` (colours and TikZ
 styles for diagrams) and, when the profile has `[structure]`,
 `structure.json` (RDKit drawing options for 2D structures). `[panels]`,
 `[render]` and `[raster]` write nothing; the figure critic judges against
 them and against the rest of the profile.
+
+The `slides` skill asks the same about `figures-slides.md`. Besides the
+figures, `figcritic.py slides` measures each page of the built deck (measure a
+deck with `measure_figure.py <file> --layout --pages`) against fixed floors,
+title 24, body 18 and the smallest text 12 pt: the profile's first venue's
+`font_min_pt` can raise the smallest, and its `[raster]` `min_dpi` the image
+floor of 300 ppi; neither can lower them.
 
 **The poster profile** starts from `assets/figures-poster.md` (first line
 `# Figures: poster`), not from `assets/figures.md`. Its samples are whole

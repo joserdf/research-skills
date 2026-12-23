@@ -54,7 +54,9 @@ You are the one who will run this plan, with nothing but the files. For each
 step, ask whether you would know exactly what to run, on which data, with which
 settings, and when to stop, without deciding anything yourself. List every
 place where you would have to guess, every input that is not where the plan
-says it is, and every result whose acceptance is not stated. Plans only.
+says it is, and every result whose acceptance is not stated. Check the
+Citations section too: every baseline, dataset, metric and software that
+Inputs, Method or Measurements names has its entry there. Plans only.
 
 ## cold reader
 
