@@ -7,6 +7,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
 ### Added
 
 - `skill-evals`: every case also runs a baseline arm, the same workspace with
@@ -464,7 +466,8 @@ Execution, revision and voice:
 - `report` turns experiment results into a PDF with figures and tables.
 - `ingest` reads a paper in full and saves a structured literature note.
 
-[Unreleased]: https://github.com/joserdf/research-skills/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/joserdf/research-skills/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/joserdf/research-skills/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/joserdf/research-skills/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/joserdf/research-skills/releases/tag/v0.3.0
 [0.2.0]: https://github.com/mpds/research-skills/releases/tag/v0.2.0
