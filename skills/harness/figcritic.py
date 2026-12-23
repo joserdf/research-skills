@@ -6,6 +6,7 @@
     python3 figcritic.py round figures/<name>.<ext> (--profile FILE | --baseline) [--width-mm MM] [--more WORDS]
     python3 figcritic.py check figures/<name>.<ext> [...]
     python3 figcritic.py poster POSTER.pdf --critique FILE (--profile FILE | --baseline) [--more WORDS]
+    python3 figcritic.py slides TALK.pdf --critique FILE (--profile FILE | --baseline) [--more WORDS]
     python3 figcritic.py ledger CRITIQUE
 
 A plot is figures/<name>.py with its data figures/<name>.csv. Every other
@@ -25,7 +26,8 @@ fourth unless --more gives the words in which the user asked for it; they are
 written as the round's **More:** line.
 
 ledger prints the findings the user kept, from every round of a critique (a
-figure's, or a poster's poster.critique.md), with their reasons. Each fresh
+figure's, a poster's poster.critique.md or a deck's talk.critique.md), with
+their reasons. Each fresh
 critic gets it, and raises a kept finding again only with new evidence, marked
 inside the finding: `(recurs round <r> <id>: <what is new>)`.
 
@@ -46,6 +48,17 @@ placed images below the resolution floor, and fonts not embedded. K-Dense's
 review_poster.sh (MIT, the poster skill's vendor/latex-posters) checks the
 page, the fonts and the image resolution with poppler; these are its checks,
 measured with PyMuPDF.
+
+slides adds a round to a whole deck's critique (the slides skill's
+talk.critique.md): it measures every page of the PDF with its layout and
+opens a finding for a page that is not the 160 x 90 mm of the slides
+template, text below the smallest type floor, a page whose largest text is
+below the title's floor, a deck whose most common text size is below the
+body's, text past the template's margins (8 mm at the sides, 5 mm at the top,
+the page's bottom edge, each less 1 mm of tolerance), text lines that overlap, placed images below the
+resolution floor, fonts not embedded, and a frame with more than 7 bullets or
+45 words of body text (backup and reference frames are exempt from these
+two).
 """
 
 import argparse
@@ -73,6 +86,17 @@ BASELINE_WIDTH_MM = 190.0
 # how much of the smaller of two text lines may lie under the other.
 POSTER_TOLERANCE_MM = 1.0
 POSTER_OVERLAP = 0.3
+# The slides template's page and its text margins (mm): text past them is cut
+# by a projector or runs off the frame. The bottom margin is the page's edge,
+# where an overfull frame spills.
+SLIDES_PAGE_MM = (160.0, 90.0)
+SLIDES_MARGIN_MM = {"left": 8.0, "right": 8.0, "top": 5.0, "bottom": 1.0}
+# The most a main frame holds: bullets and words of body text (lines at body
+# size or larger, below the title's size).
+SLIDES_BULLETS = 7
+SLIDES_WORDS = 45
+SLIDES_EXEMPT = re.compile(r"^(?:Backup:|References|Referências)")
+BULLET = re.compile(r"^[\u2022\u2013\u2014\u25B8\u25B6\u25AA\u25CF-]")
 FIELD = re.compile(r"^\*\*([A-Za-z0-9 ]+):\*\* *(.*?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
@@ -444,12 +468,14 @@ def uv_json(script, arguments):
     return None, error
 
 
-def measure(output, picture, width_mm=None, layout=False):
+def measure(output, picture, width_mm=None, layout=False, pages=False):
     arguments = [os.path.abspath(output), "--png", picture]
     if width_mm:
         arguments += ["--width-mm", str(width_mm)]
     if layout:
         arguments.append("--layout")
+    if pages:
+        arguments.append("--pages")
     return uv_json(os.path.join(VOICE, "measure_figure.py"), arguments)
 
 
@@ -595,17 +621,98 @@ def poster_findings(measured, limits):
     return findings
 
 
-def profile_limits(voice, profile, poster=False):
+def slides_findings(measured, limits):
+    """The failed measurements of a whole deck (measure_figure.py --layout --pages) against voice.slides_limits."""
+    findings = []
+    pages = measured.get("each_page") or []
+    kinds = limits["type"]
+    width, height = SLIDES_PAGE_MM
+    shapes, small, untitled, outside, crowded, coarse, full, loose = [], [], [], [], [], [], [], set()
+    counts = {}
+    for number, page in enumerate(pages, 1):
+        lines = (page.get("layout") or {}).get("lines", [])
+        images = (page.get("layout") or {}).get("images", [])
+        if abs(page.get("width_mm", 0) - width) > 0.5 or abs(page.get("height_mm", 0) - height) > 0.5:
+            shapes.append("page {} is {:g} x {:g} mm".format(number, page.get("width_mm", 0), page.get("height_mm", 0)))
+        for line in lines:
+            counts[line["size"]] = counts.get(line["size"], 0) + 1
+            if line["size"] < kinds["caption_pt"] - 0.05:
+                small.append(dict(line, text="page {}: {}".format(number, line["text"])))
+            box = line["bbox_mm"]
+            if (box[0] < SLIDES_MARGIN_MM["left"] - POSTER_TOLERANCE_MM or box[1] < SLIDES_MARGIN_MM["top"] - POSTER_TOLERANCE_MM
+                    or box[2] > width - SLIDES_MARGIN_MM["right"] + POSTER_TOLERANCE_MM
+                    or box[3] > height - SLIDES_MARGIN_MM["bottom"] + POSTER_TOLERANCE_MM):
+                outside.append(dict(line, text="page {}: {}".format(number, line["text"])))
+        for index, line in enumerate(lines):
+            for other in lines[index + 1:]:
+                if overlap(line["bbox_mm"], other["bbox_mm"]) > POSTER_OVERLAP:
+                    crowded.append({"text": "page {}: {}' over '{}".format(number, line["text"], other["text"])})
+        for image in images:
+            printed = (image["bbox_mm"][2] - image["bbox_mm"][0]) / 25.4
+            if printed > 0 and image["pixels"][0] / printed < limits["raster_min_dpi"]:
+                coarse.append({"text": "page {}: {} x {} px at {:.0f} ppi".format(
+                    number, image["pixels"][0], image["pixels"][1], image["pixels"][0] / printed)})
+        loose.update(font["name"] for font in page.get("fonts", []) if not font["embedded"])
+        if not lines:
+            continue
+        largest = max(line["size"] for line in lines)
+        title = [line for line in lines if line["size"] == largest][0]
+        if largest < kinds["title_pt"] - 0.05:
+            untitled.append({"text": "page {}: {:g} pt".format(number, largest)})
+        if SLIDES_EXEMPT.match(title["text"]):
+            continue
+        body = [line for line in lines if kinds["body_pt"] - 0.05 <= line["size"] < kinds["title_pt"] - 0.05]
+        bullets = sum(1 for line in body if BULLET.match(line["text"]))
+        # A bullet glyph set apart by a space is measured as a word; it is not one.
+        words = sum(line.get("words", len(line["text"].split())) - (1 if BULLET.match(line["text"]) and
+                    line["text"][1:2].isspace() else 0) for line in body)
+        if bullets > SLIDES_BULLETS or words > SLIDES_WORDS:
+            full.append({"text": "page {} ({}): {} bullets, {} words".format(number, title["text"], bullets, words)})
+    if not pages:
+        findings.append("no page was measured")
+    if shapes:
+        findings.append("{} pages are not the {:g} x {:g} mm of the slides template: {}".format(
+            len(shapes), width, height, "; ".join(shapes[:3]) + ("; and {} more".format(len(shapes) - 3)
+                                                                if len(shapes) > 3 else "")))
+    if small:
+        small.sort(key=lambda line: line["size"])
+        findings.append("text of {:g} pt, below {:g} pt: {}".format(small[0]["size"], kinds["caption_pt"], quoted(small)))
+    if untitled:
+        findings.append("{} pages whose largest text is below the title's {:g} pt: {}".format(
+            len(untitled), kinds["title_pt"], quoted(untitled)))
+    if counts:
+        body = sorted(counts, key=lambda size: (-counts[size], size))[0]
+        if body < kinds["body_pt"] - 0.05:
+            findings.append("most text lines of the deck are {:g} pt, below the body's {:g} pt".format(
+                body, kinds["body_pt"]))
+    if outside:
+        findings.append("{} text lines past the slides' margins: {}".format(len(outside), quoted(outside)))
+    if crowded:
+        findings.append("{} pairs of text lines overlap: {}".format(len(crowded), quoted(crowded)))
+    if coarse:
+        findings.append("{} placed images below {:g} ppi: {}".format(len(coarse), limits["raster_min_dpi"],
+                                                                     quoted(coarse)))
+    if full:
+        findings.append("{} frames hold more than {} bullets or {} words of body text: {}".format(
+            len(full), SLIDES_BULLETS, SLIDES_WORDS, quoted(full)))
+    if loose:
+        findings.append("fonts not embedded: {}".format(", ".join(sorted(loose))))
+    return findings
+
+
+def profile_limits(voice, profile, poster=False, slides=False):
     """The limits of a figure profile (refused when voice.py check fails), or the baseline's."""
     if not profile:
-        return voice.poster_limits() if poster else dict(voice.BASELINE)
+        return voice.poster_limits() if poster else voice.slides_limits() if slides else dict(voice.BASELINE)
     text = read(profile)
+    if poster and voice.target_of(text) != "poster":
+        raise Refusal("{} is not a poster profile (its first line is not '# Figures: poster').".format(profile))
+    if slides and voice.target_of(text) != "slides":
+        raise Refusal("{} is not a slides profile (its first line is not '# Figures: slides').".format(profile))
     wrong = voice.problems(text)
     if wrong:
         raise Refusal("The profile {} does not pass voice.py check: {}".format(profile, " ".join(wrong)))
-    if poster and voice.target_of(text) != "poster":
-        raise Refusal("{} is not a poster profile (its first line is not '# Figures: poster').".format(profile))
-    return voice.poster_limits(text) if poster else voice.limits(text)
+    return voice.poster_limits(text) if poster else voice.slides_limits(text) if slides else voice.limits(text)
 
 
 def next_round(path, title, more):
@@ -662,6 +769,21 @@ def poster_round(output, critique, profile=None, more=None):
     found = ["measurement failed: {}".format(error)] if error else poster_findings(measured, limits)
     return finish_round(critique, text, number, round_lines(number, output, profile, found, more), found,
                         None if error else measured, picture)
+
+
+def slides_round(output, critique, profile=None, more=None):
+    """Measure every page of a whole deck and add a round to its critique."""
+    more = words_of(more)
+    if not os.path.isfile(output):
+        raise Refusal("{} does not exist.".format(output))
+    limits = profile_limits(voice_module(), profile, slides=True)
+    text, number = next_round(critique, os.path.splitext(os.path.basename(critique))[0].replace(".critique", ""), more)
+    picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), "page.png")
+    measured, error = measure(output, picture, layout=True, pages=True)
+    found = ["measurement failed: {}".format(error)] if error else slides_findings(measured, limits)
+    pictures = os.path.join(os.path.dirname(picture), "page-<n>.png, one per page")
+    return finish_round(critique, text, number, round_lines(number, output, profile, found, more), found,
+                        None if error else measured, pictures)
 
 
 def critique_round(output, profile=None, width_mm=None, more=None):
@@ -728,8 +850,15 @@ def main():
     group.add_argument("--profile", help="the poster profile (figures-poster.md)")
     group.add_argument("--baseline", action="store_true", help="no profile: measure against the type floors")
     command.add_argument("--more", metavar="WORDS", help="a round past the third: the user's words asking for it")
+    command = commands.add_parser("slides", help="measure every page of a whole deck and add a critic round")
+    command.add_argument("output", help="the deck's PDF")
+    command.add_argument("--critique", required=True, help="the deck's critique file")
+    group = command.add_mutually_exclusive_group(required=True)
+    group.add_argument("--profile", help="the slides profile (figures-slides.md)")
+    group.add_argument("--baseline", action="store_true", help="no profile: measure against the type floors")
+    command.add_argument("--more", metavar="WORDS", help="a round past the third: the user's words asking for it")
     command = commands.add_parser("ledger", help="print the findings the user kept, for the next critic")
-    command.add_argument("critique", help="a figure's or a poster's critique file")
+    command.add_argument("critique", help="a figure's, a poster's or a deck's critique file")
     options = parser.parse_args()
     try:
         if options.command == "plan":
@@ -742,6 +871,8 @@ def main():
             return check(options.outputs)
         if options.command == "poster":
             return poster_round(options.output, options.critique, options.profile, options.more)
+        if options.command == "slides":
+            return slides_round(options.output, options.critique, options.profile, options.more)
         if options.command == "ledger":
             print(ledger(options.critique), end="")
             return 0

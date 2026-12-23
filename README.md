@@ -132,7 +132,7 @@ files that hold your decisions (no new file to keep):
 - `reviews.py ledger <folder>`: findings you rejected or deferred in that
   `reviews/` folder, in reviews of any kind, and patch log entries you dropped;
 - `figcritic.py ledger <critique>`: the findings you kept in a figure's
-  critique or a poster's `poster.critique.md`;
+  critique, a poster's `poster.critique.md` or a talk's `talk.critique.md`;
 - `revisions.py start <file>`: what you declined in earlier revisions of a
   text, kept in `<file>.revise.md` beside it and committed.
 
@@ -140,7 +140,7 @@ A reviewer raises a declined finding again only with new evidence, and marks
 it (`- **Recurs:** <file>#<n>: <what is new>`, or `(recurs round <r> <id>:
 ...)` for a critic, `recurs: run <r> #<n>: ...` for a revision); the checks
 refuse a mark that names nothing declined. Reviews of one kind in a folder,
-critic rounds of a figure or a poster, and revisions of a text stop at three:
+critic rounds of a figure, a poster or a deck, and revisions of a text stop at three:
 a fourth needs `--more "<your words>"`, which is recorded with it.
 
 **Upgrade:** `figcritic.py round|poster --more` and `poster.py round --more`
@@ -254,6 +254,7 @@ start one by itself when your request plainly asks for it.
 | `retro` | Before an experiment is closed, finished or abandoned | It goes through the experiment's history, blockers, amendments, failed runs and reviews with you, writes `RETRO.md`, adds the lessons you approve to `LESSONS.md` (read by later plans and brainstorms) and the changes to the skills you approve to `.agents/proposals.md`. Closing an experiment needs it. |
 | `paper` | When closed experiments are ready to be published | It writes the paper in LaTeX with you in a fixed order (figures and tables, Results, Methods, Discussion, Introduction, Conclusion, Abstract, title, statements, supplement), checks every number of the Abstract and Results against the experiments' reports, reviews it before the final PDF, and formats it for the venue last. It can keep the paper on Overleaf as a git submodule. |
 | `poster` | When closed experiments go to a conference as a poster | It makes the poster in LaTeX (the gemini theme) with you in a fixed order (venue and story, figures at column width, text block by block, title and authors), checks every number against the experiments' reports, measures the built poster (page, type sizes, margins, grid, overlaps, image resolution, fonts) and has a fresh critic judge it in rounds, then a sealed review and a print and peer checklist before the final PDF. |
+| `slides` | When closed experiments go to a conference or a seminar as a talk | It makes a 16:9 Beamer deck with speaker notes with you in a fixed order (audience, slot and story; claim titles that a fresh critic must read back as the talk's three points; figures and frames one by one; a spoken script synced into the notes), checks every number on the frames and in the notes against the experiments' reports, times the frames against the slot with checkpoints, measures every page (type floors, margins, overlaps, words and bullets per frame, image resolution, fonts) with a fresh critic in rounds, and needs a timed rehearsal within the slot, a sealed review and a checklist before the final PDF. |
 | `roadmap` | When you want to see, add or settle the project's research questions | It keeps one item per question (hypothesis, prediction, refutation, prior evidence, cost, status) in the backend chosen at setup: files in `roadmap/`, GitHub issues or Plane work items. It shows you every write first, and moving to another backend migrates the questions. |
 | `skill-evals` | When you change a skill's text, or want to know whether agents follow your own skills | It runs behaviour cases (a small workspace, a prompt, what must be true afterwards) in Claude Code, opencode or codex, headless and several times each, once with the case's skills and once without them, answers the agent's questions, grades the transcripts with assertions and a blind model that never learns which agent or version ran, records tokens and cost, checks which prompts load a skill and which must not, and compares pass rates between versions. |
 
@@ -362,7 +363,7 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.1
     git -C /tmp/research-skills checkout --detach v0.3.1
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/later .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/skill-evals .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/later .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/slides .agents/skills/skill-evals .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
@@ -390,6 +391,9 @@ after a restart, clone it again with the first line of the installation.
 - For the `poster` skill, the same LaTeX installation with LuaLaTeX and
   beamerposter, the Raleway and Lato fonts (the gemini theme's), and uv,
   which fetches PyMuPDF to measure the poster.
+- For the `slides` skill, the same LaTeX installation with pdflatex and
+  Beamer, and uv, which fetches PyMuPDF to measure the deck. pdfpc, to
+  rehearse with the notes and a timer, is optional; the skills never call it.
 - An agent that is allowed to commit in your project, because the skills commit
   their work. For a run on another machine the agent also needs the network,
   since it reaches the machine over SSH. Codex blocks both in its default
@@ -461,4 +465,9 @@ rebelytics (CC BY 4.0) for `skill-evals`; and PaperOrchestra
 plan-sourced citations and the search plans before the Introduction and
 Discussion. The reading queue's triage follows Readwise Reader (no licence to
 copy from: the pattern only), Keshav's "How to Read a Paper" (first pass),
-and Paper Radar (MIT) for per-interest fit.
+and Paper Radar (MIT) for per-interest fit. The `slides` skill follows Noi1r's
+beamer skill (MIT) for the interview before any frame, seven bullets a frame
+and backup frames that do not count toward the time; K-Dense's
+scientific-slides (MIT) for the timing checkpoints and timed practice runs;
+and minorun365's marp skill (Apache 2.0) for dividers counted at 8 s and the
+measured pace; pdfpc (GPL-3.0) is suggested as an outside tool only.

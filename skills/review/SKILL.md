@@ -27,6 +27,7 @@ an answer the user did not give.
 | `report` | `experiments/<name>/report/report.tex` | `experiments/<name>/reviews/` | before `report.py final` writes `report/report.pdf` |
 | `paper`, or a section name | `papers/<name>/` | `papers/<name>/reviews/` | by the paper skill |
 | `poster` | `posters/<name>/poster.tex` | `posters/<name>/reviews/` | by the poster skill |
+| `slides` | `slides/<name>/talk.tex` | `slides/<name>/reviews/` | by the slides skill |
 | `wave-w<n>` | the result files of the wave's runs, against `PLAN.md` | `experiments/<name>/reviews/` | to accept a wave, when the user asks for a reviewer (the execute skill) |
 
 The user may also ask for a review of anything else. Use a kind word that says
@@ -71,7 +72,7 @@ The original-criterion quote is permitted context, not a leading summary.
    finding, up to four in a question, a critical one alone: accept (and change
    the text), reject (with the reason), or defer (and where it is recorded,
    such as Pending decisions in `STATE.md`). Recommend one answer each time.
-   On a paper or a poster, a finding that asks for a new experiment, run or
+   On a paper, a poster or a talk, a finding that asks for a new experiment, run or
    analysis is not done in the text: offer to state it as a limitation or as
    future work in the Discussion. A new experiment, if the user wants one, is
    planned apart with the `experiment` skill.
@@ -81,7 +82,7 @@ The original-criterion quote is permitted context, not a leading summary.
    `python3 <harness>/reviews.py check <review>` and fix what it lists. Then
    make the accepted changes. A change to an accepted ADR or to an approved
    plan goes through the user's approval again, as the experiment skill says.
-   For a report, a paper or a poster, the changes are patches, as the
+   For a report, a paper, a poster or a talk, the changes are patches, as the
    `revise` skill's Patches section says: copy each text to a temporary
    folder, write its patch log with `python3 <harness>/patchlog.py new <text>
    <copy> reviews/<review>.patches.md --findings reviews/<review>.md` (with

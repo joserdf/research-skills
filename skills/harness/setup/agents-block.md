@@ -115,7 +115,7 @@ Several sessions may work at once, each in the worktree of its experiment.
   last 12 hours, tell the user and let them decide.
 - Shared files are `literature/`, `directions/`, `LESSONS.md`, `roadmap/`,
   `brainstorms/`, `.agents/proposals.md`, `.agents/parked-ideas.md`,
-  `.agents/candidate-lessons.md`, `papers/`, `posters/` and
+  `.agents/candidate-lessons.md`, `papers/`, `posters/`, `slides/` and
   `.gitmodules`.
   Write them only in the project folder, never in a worktree, and commit them
   there at once with
@@ -391,7 +391,9 @@ A paper reports closed experiments only. The `paper` skill writes it in
 `STATE.md`. Every decimal number and percentage of its Abstract and Results
 must be in the report of one of its experiments. A paper kept on Overleaf is
 a git submodule; ask before every push to it. A poster is made the same way
-by the `poster` skill, in `posters/<slug>/`, under the same number rule.
+by the `poster` skill, in `posters/<slug>/`, and a talk by the `slides`
+skill, in `slides/<slug>/`, under the same number rule, its speaker notes
+included.
 A paper cites every Citations entry of its experiments' plans, or excludes it
 in its `CITATIONS.md` with the user's approval; that file also holds the
 search plans of its Introduction and Discussion, written before those

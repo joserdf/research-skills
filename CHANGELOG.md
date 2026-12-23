@@ -152,6 +152,29 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   projects need it too. The triage flow follows Readwise Reader (no licence to
   copy from: the pattern only), Keshav's "How to Read a Paper" (first pass),
   and Paper Radar (MIT) for per-interest fit.
+- `slides` skill: a talk of closed experiments in `slides/<slug>/` (a new
+  shared folder), a 16:9 Beamer deck for pdflatex from an English or a
+  Portuguese template, reproducible byte for byte. `slides.py`
+  `start|check|sync|titles|timing|build|round|final`: `script.md` is the
+  source of each main frame's `\note{}` (`sync`; `check` lists drift); the
+  number check covers the notes; backup frames after `\appendix` must name a
+  main frame; `titles` writes `talk.titles.md`, pinned to the titles' sha256,
+  for a fresh critic who sees only the titles and writes the three take-home
+  points; `timing` writes the Timing section of `STATE.md` (content frames at
+  the slides voice's pace, else 60 s; title 15 s, divider 8 s, backup 0 s;
+  checkpoints at each quarter of the slot), and `check` refuses a total over
+  the Duration; `final` needs a timed rehearsal within the slot in the user's
+  words and reports the pace it measured, for the user to write into the
+  voice. Harness `figcritic.py slides` measures every page against the
+  slides floors (title 24, body 18, smallest 12 pt; 300 ppi; margins; words
+  and bullets per frame, References and Backup frames exempt), which a
+  figures-slides profile can only raise. `measure_figure.py --pages` measures
+  every page and counts the words of each line. The design follows Noi1r's
+  beamer skill (MIT), K-Dense's scientific-slides (MIT) and minorun365's marp
+  skill (Apache 2.0); nothing is vendored.
+- **Upgrade:** install the `slides` skill beside `paper` and `voice`, and
+  re-run setup so that `slides/` is a shared folder. A slides voice should
+  write its pace as "N seconds per slide" or "N slides per minute".
 
 ## [0.3.1] - 2026-12-19
 

@@ -1,8 +1,8 @@
 # Critic brief
 
 You judge one figure of a report, a paper, a talk or a poster, or a whole
-poster (see A whole poster). You did not see it being
-made. You list what is wrong; you change nothing, neither the figure nor its
+poster or a whole deck (see A whole poster, A whole deck). You did not see
+it being made. You list what is wrong; you change nothing, neither the figure nor its
 files.
 
 ## What you get
@@ -70,6 +70,29 @@ or the baseline, in place of a plan. The axes read:
 
 The measured findings cover the page, the type sizes, the margins, the
 gutters, overlapping text, image resolution and fonts.
+
+## A whole deck
+
+When you judge a whole deck (`talk.critique.md`), you get a picture of each
+page, the PDF, `talk.tex`, `script.md`, the reports of its experiments and
+the slides profile or the baseline, in place of a plan. The axes read:
+
+1. **Faithfulness.** Every number and claim, on a frame or in the script, is
+   in a report, as written, and goes no further than the report; each frame
+   title is a claim its frame backs.
+2. **Conciseness.** One message per frame; what a listener cannot take in
+   while the frame is up goes to the script or a backup frame. No frame that
+   repeats another.
+3. **Readability.** Each frame reads from the back of a room in the seconds
+   it is up; its title says what to look at; the frames follow the order the
+   script tells them in; nothing is clipped by the page or crosses a margin.
+4. **Aesthetics.** Figures, titles and text sit in the same places from frame
+   to frame; the colours, type and spacing are the profile's or the
+   baseline's, the same on every frame.
+
+The measured findings cover the page shape, the type sizes, the margins,
+overlapping text, the bullets and words on a frame, image resolution and
+fonts.
 
 ## Your answer
 

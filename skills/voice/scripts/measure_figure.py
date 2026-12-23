@@ -4,7 +4,7 @@
 # ///
 """Measure a figure: its size, fonts, text sizes, line widths and colours.
 
-    uv run --script <skill folder>/scripts/measure_figure.py FILE [--png OUT.png] [--width-mm MM] [--layout]
+    uv run --script <skill folder>/scripts/measure_figure.py FILE [--png OUT.png] [--width-mm MM] [--layout] [--pages]
 
 FILE is a PDF (or an SVG, EPS or XPS that PyMuPDF opens) or a raster image
 (PNG, JPEG, TIFF). It prints one JSON object:
@@ -21,13 +21,17 @@ FILE is a PDF (or an SVG, EPS or XPS that PyMuPDF opens) or a raster image
   at the printed size;
 - "pages": for a vector figure, how many pages the file has;
 - "layout", with --layout and a vector figure: "lines", each text line with
-  its first 60 characters, the size and colour of its largest span and its
-  box in mm from the top left ("bbox_mm": x0, y0, x1, y1), and "images", each placed raster
-  image with its box and its size in pixels. figcritic.py poster measures a
-  whole poster with it.
+  its first 60 characters, how many words it holds, the size and colour of
+  its largest span and its box in mm from the top left ("bbox_mm": x0, y0,
+  x1, y1), and "images", each placed raster image with its box and its size
+  in pixels. figcritic.py poster measures a whole poster with it;
+- "each_page", with --pages and a vector file: every page measured as the
+  first is (its size, fonts, text sizes, line widths and colours), each with
+  its "layout". figcritic.py slides measures a whole deck with it.
 
 --png writes a picture of the first page at 300 dpi, for a reader that looks
-at the figure. Only the first page is measured.
+at the figure; with --pages, one picture per page instead, OUT-1.png,
+OUT-2.png and so on. Without --pages only the first page is measured.
 
 The voice skill measures the author's sample figures with it, and the harness's
 figcritic.py measures each figure before the critic sees it. PyMuPDF is AGPL:
@@ -109,8 +113,8 @@ def layout(page):
             if spans:
                 text = "".join(span["text"] for span in line["spans"]).strip()
                 largest = max(spans, key=lambda span: span["size"])
-                lines.append({"text": text[:60], "size": round(largest["size"], 2), "colour": hex_of(largest["color"]),
-                              "bbox_mm": box(line["bbox"])})
+                lines.append({"text": text[:60], "words": len(text.split()), "size": round(largest["size"], 2),
+                              "colour": hex_of(largest["color"]), "bbox_mm": box(line["bbox"])})
     images = []
     for image in page.get_image_info():
         images.append({"bbox_mm": box(image["bbox"]), "pixels": [image["width"], image["height"]]})
@@ -138,6 +142,7 @@ def main():
     parser.add_argument("--png", help="write a 300 dpi picture of the first page here")
     parser.add_argument("--width-mm", type=float, help="for a raster figure: its printed width")
     parser.add_argument("--layout", action="store_true", help="also list each text line and placed image, with its box")
+    parser.add_argument("--pages", action="store_true", help="measure every page, each with its layout")
     options = parser.parse_args()
     try:
         if options.file.lower().endswith(RASTER):
@@ -150,7 +155,13 @@ def main():
             page = document[0]
             result = vector(page)
             result["pages"] = document.page_count
-            if options.png:
+            if options.pages:
+                result["each_page"] = [dict(vector(each), layout=layout(each)) for each in document]
+            if options.png and options.pages:
+                stem = options.png[:-4] if options.png.lower().endswith(".png") else options.png
+                for number, each in enumerate(document, 1):
+                    each.get_pixmap(dpi=300).save("{}-{}.png".format(stem, number))
+            elif options.png:
                 page.get_pixmap(dpi=300).save(options.png)
     except (RuntimeError, ValueError, OSError) as error:
         print("measure_figure: cannot read {}: {}".format(options.file, error), file=sys.stderr)

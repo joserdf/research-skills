@@ -105,6 +105,11 @@ POSTER_REQUIRED = {"page": ["width_mm", "height_mm", "margin_mm"],
 # sizes in K-Dense's poster checklist (vendor/latex-posters of the poster
 # skill), for an A0 poster read from 1 to 2 m. The critic measures these three.
 MIN_TYPE = {"title_pt": 72.0, "body_pt": 24.0, "caption_pt": 18.0}
+# Type floors of a deck on the slides skill's 160 x 90 mm Beamer page: the
+# frame title, the most common size of the deck, and the smallest text. A
+# figures-slides profile may raise the smallest (its first venue's
+# font_min_pt), never lower it.
+SLIDES_TYPE = {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0}
 # WCAG 2.1 AA contrast for normal text, which the same checklist asks of a poster's body text.
 MIN_CONTRAST = 4.5
 # The [colour] roles, and the foreground/background pairs the theme draws text with.
@@ -462,6 +467,16 @@ def poster_limits(text=None):
     if text is None:
         return {"type": dict(MIN_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
     return limits(text)
+
+
+def slides_limits(text=None):
+    """What the deck critic measures against: the slides type floors, raised by a figures-slides profile."""
+    result = {"type": dict(SLIDES_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
+    if text is not None:
+        found = limits(text)
+        result["type"]["caption_pt"] = max(SLIDES_TYPE["caption_pt"], found["font_min_pt"])
+        result["raster_min_dpi"] = found["raster_min_dpi"]
+    return result
 
 
 def venue_of(parser, venue=None):

@@ -72,7 +72,7 @@ send you to the tools below; each tool's own instructions say how to call it.
 
 ## Steps
 
-1. **Style.** The `report`, `paper` or `poster` skill has asked whether this
+1. **Style.** The `report`, `paper`, `poster` or `slides` skill has asked whether this
    text follows the author's figure profile (`figures.md`,
    `figures-slides.md` for slides, or `figures-poster.md` for a poster; the
    `voice` skill builds them). When it does, run

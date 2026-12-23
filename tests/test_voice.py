@@ -287,6 +287,30 @@ class VoiceTest(unittest.TestCase):
                          [("Hi", 6.0, "#000000")])
         self.assertAlmostEqual(layout["lines"][0]["bbox_mm"][0], 3.53, places=1)
         self.assertEqual(layout["images"], [])
+        self.assertEqual(layout["lines"][0]["words"], 1)
+        self.assertNotIn("each_page", json.loads(result.stdout))
+        result = subprocess.run(command + ["--layout", "--pages"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                universal_newlines=True)
+        pages = json.loads(result.stdout)["each_page"]
+        self.assertEqual(len(pages), 1)
+        self.assertEqual((pages[0]["width_mm"], pages[0]["height_mm"]), (35.28, 17.64))
+        self.assertEqual([(item["text"], item["words"]) for item in pages[0]["layout"]["lines"]], [("Hi", 1)])
+
+    def test_a_slides_profile_raises_the_deck_floors_and_never_lowers_them(self):
+        sys.path.insert(0, os.path.join(SKILL, "scripts"))
+        sys.dont_write_bytecode = True
+        try:
+            import voice
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(voice.slides_limits(), {"type": {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0},
+                                                 "raster_min_dpi": 300.0})
+        profile = filled("figures.md").replace("# Figures\n", "# Figures: slides\n", 1)
+        self.assertEqual(voice.slides_limits(profile)["type"]["caption_pt"], 12.0)
+        raised = profile.replace("font_min_pt = 5\n", "font_min_pt = 14\n", 1).replace("min_dpi = 300", "min_dpi = 450")
+        limits = voice.slides_limits(raised)
+        self.assertEqual((limits["type"]["caption_pt"], limits["raster_min_dpi"]), (14.0, 450.0))
+        self.assertEqual((limits["type"]["title_pt"], limits["type"]["body_pt"]), (24.0, 18.0))
 
     def test_the_script_keeps_to_python_3_6(self):
         import ast

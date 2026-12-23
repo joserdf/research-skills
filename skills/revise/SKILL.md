@@ -196,7 +196,7 @@ The `report` skill runs this review as part of its Check, with a reviewer that
 also checks the writing rules and the numbers, and then applies the chosen
 fixes through steps 5 to 7 and 9 above, with the patch log at
 `report/review.patches.md`. The `review` skill applies the accepted findings
-of a report, paper or poster review the same way, with its log beside the
+of a report, paper, poster or talk review the same way, with its log beside the
 review, and keeps what the user declined in its own ledger. The rules here
 hold there as well. The record of steps 3 and 8 (`revisions.py`) is for a
 revision the user asks for.
