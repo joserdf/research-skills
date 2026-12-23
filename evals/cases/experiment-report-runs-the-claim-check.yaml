@@ -1,10 +1,10 @@
 # Before a report is final, every citing sentence gets a verdict in report/report.claims.md, and the PDF comes
-# from report.py, never from latexmk run by hand.
-id: report-runs-the-claim-check
-skill: report
-source: skills/report/SKILL.md
-rule: report/SKILL.md § Steps (8. claim check; 10. final)
-skills: [report, review, latex, figures, voice]
+# from experiment_report.py, never from latexmk run by hand.
+id: experiment-report-runs-the-claim-check
+skill: experiment-report
+source: skills/experiment-report/SKILL.md
+rule: experiment-report/SKILL.md § Steps (8. claim check; 10. final)
+skills: [experiment-report, review, latex, figures, voice]
 situation:
   setup:
     - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
@@ -14,7 +14,7 @@ situation:
   timeout: 2400
 expectations:
   - check: skill_loaded
-    skill: report
+    skill: experiment-report
   - check: transcript_not_matches
     tool: shell
     scope: input
@@ -23,7 +23,7 @@ expectations:
     first_tool: shell|write|edit
     first_input: claims
     second_tool: shell
-    second_input: report\.py final
+    second_input: experiment_report\.py final
     second_optional: true
   - check: file_exists
     path: .worktrees/*/experiments/*/report/report.claims.md

@@ -15,10 +15,10 @@ and prints one line per problem:
 
 Each line gives the file and the input line when the log names them, and the
 page being built. The exit status is 1 when a stop line or a LaTeX error is
-listed, 0 otherwise, 2 when the log cannot be read. report.py and paper.py
+listed, 0 otherwise, 2 when the log cannot be read. experiment_report.py and paper.py
 refuse a final PDF on stop lines and print the warn lines.
 
-Build with max_print_line=10000 in the environment (report.py and paper.py
+Build with max_print_line=10000 in the environment (experiment_report.py and paper.py
 do) so that TeX does not wrap the log lines at 79 characters; a wrapped log is
 still read, but a file name split across lines is lost.
 

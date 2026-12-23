@@ -65,7 +65,7 @@ assume an answer the user did not give.
 - **The steps go in order.** Tick a step in `STATE.md` only when the user
   approves it, and only after every step above it. A later session starts
   from Next step.
-- **Writing.** Read the `report` skill's `references/writing.md`. A frame says
+- **Writing.** Read the `experiment-report` skill's `references/writing.md`. A frame says
   less than a paragraph: one message, a figure or a few short lines; the
   details go in the script and the backup frames.
 

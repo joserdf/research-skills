@@ -154,7 +154,7 @@ def experiment_problems(project, names):
         if not (status and status.group(1) in ("finished", "abandoned") and phase and phase.group(1) == "closed"):
             problems.append("The experiment {} is not closed.".format(name))
         if not os.path.isfile(os.path.join(folder, "report", "report.tex")):
-            problems.append("The experiment {} has no report/report.tex. Write it with the report skill first.".format(name))
+            problems.append("The experiment {} has no report/report.tex. Write it with the experiment-report skill first.".format(name))
     return problems
 
 

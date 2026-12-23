@@ -236,7 +236,7 @@ start one by itself when your request plainly asks for it.
 | `experiment` | When you have an idea that you want to test | It looks at what the project has already done, then interviews you in rounds through the question tool, each question with its recommended answer, records each settled decision as an ADR you approve, and writes the plan. It stops when you approve the plan. |
 | `reproduce` | When you want to reproduce a paper's results | It plans the reproduction as an experiment: an ambiguity audit of the method with a quote or the alternatives for every choice, a look for the authors' code, the open choices settled as ADRs, the reported numbers sealed in validators, and the paper hidden from the session that implements it. |
 | `execute` | When the plan is approved | It runs the whole plan in waves of parallel runs, checks for blockers before each wave, logs blockers in `STATE.md` and keeps independent work going, and verifies the result against the plan. |
-| `report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
+| `experiment-report` | When you want an experiment written up | It draws the figures from the recorded results, writes the PDF in the project's language (English or Portuguese), optionally in your voice, and has it checked by a fresh reviewer. |
 | `review` | Before a plan is approved, before a report's final PDF, or whenever you want a second opinion | A panel of fresh reviewer agents, one per role you pick (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), reads the text with nothing from you but the ledger of what you already declined; you decide each finding, and the review is kept in `reviews/`. |
 | `revise` | When a text needs editing | A fresh reviewer lists clarity problems and signs of generated prose; you choose the fixes; numbers, citations and hedges are checked unchanged. |
 | `voice` | Once per language, and once for your figures | It builds your voice profile from samples of your writing and an interview, and in the same way your slides and poster voices and your figure styles for documents, slides and posters. |
@@ -363,13 +363,26 @@ your user, or to `.agents/skills/` as below for a project copy.
 
     git -C /tmp/research-skills fetch --depth 1 origin tag v0.3.1
     git -C /tmp/research-skills checkout --detach v0.3.1
-    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/later .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/slides .agents/skills/skill-evals .agents/skills/harness
+    rm -rf .agents/skills/research-setup .agents/skills/experiment .agents/skills/reproduce .agents/skills/execute .agents/skills/report .agents/skills/experiment-report .agents/skills/review .agents/skills/revise .agents/skills/voice .agents/skills/figures .agents/skills/molrender .agents/skills/blender .agents/skills/images .agents/skills/latex .agents/skills/ingest .agents/skills/literature .agents/skills/investigate .agents/skills/later .agents/skills/roadmap .agents/skills/brainstorm .agents/skills/questionnaire .agents/skills/retro .agents/skills/paper .agents/skills/poster .agents/skills/slides .agents/skills/skill-evals .agents/skills/harness
     cp -R /tmp/research-skills/skills/* .agents/skills/
+
+The `rm` line also removes `.agents/skills/report`, the folder the
+`experiment-report` skill had before v0.4.0. For an install for your user,
+delete `~/.claude/skills/report` by hand before copying.
 
 Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
 and tells you what changed in the rules. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is
 after a restart, clone it again with the first line of the installation.
+
+### With opencode
+
+opencode finds the skills in a project's `.agents/skills/`, in
+`~/.config/opencode/skills/` and in `~/.claude/skills/`, so either install
+above works for it too. The skill that writes an experiment's report is named
+`experiment-report` because opencode ships a `report` skill of its own, its
+bug reporter, and a skill of the same name would hide it (checked with
+opencode 2.2.5).
 
 ## What you need installed
 
@@ -377,7 +390,7 @@ after a restart, clone it again with the first line of the installation.
 - For the automatic output checks, install [uv](https://docs.astral.sh/uv/)
   on the machine running the experiment. It supplies NumPy on demand and builds
   a local reference index on first use.
-- For the `report` skill, a LaTeX installation with `latexmk` (and babel's
+- For the `experiment-report` skill, a LaTeX installation with `latexmk` (and babel's
   Portuguese support for reports in Portuguese), and
   [uv](https://docs.astral.sh/uv/), which runs the figure scripts and fetches
   the plotting packages that they name.

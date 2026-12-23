@@ -47,7 +47,7 @@ An experiment answers one question. It lives in
   with the same name, drawn from the results of runs; any other figure has
   its plan, `<name>.plan.md`. Each has its critique, `<name>.critique.md`
   (the `figures` skill).
-- `report/`: the report for human readers, written with the `report` skill.
+- `report/`: the report for human readers, written with the `experiment-report` skill.
 - The code and configuration that only this experiment uses.
 
 Do not add other Markdown files at the top level of an experiment.
@@ -67,7 +67,7 @@ plan, set the status to `active` and the phase to `executing`. Runs are refused
 until then, and the phase is refused without a complete review of the plan.
 
 Run an approved plan with the `execute` skill, which runs it in waves and
-verifies it against the plan, and then write the report with the `report`
+verifies it against the plan, and then write the report with the `experiment-report`
 skill. The report's PDF for the reader, `report/report.pdf`, is written only
 after a review of the report. `python3 ../../.agents/skills/harness/check_experiment.py`,
 from inside the experiment folder, checks the files of an experiment, its

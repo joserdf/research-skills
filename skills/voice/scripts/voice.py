@@ -23,7 +23,7 @@ worktree. `check` lists what is missing in a profile, and exits 1 when
 something is; for a figure profile it also checks the Settings block.
 
 `figures` writes OUT/profile.mplstyle (for matplotlib, stacked last by the
-report skill's figure.py), OUT/figstyle.sty (colours and TikZ styles for
+experiment-report skill's figure.py), OUT/figstyle.sty (colours and TikZ styles for
 diagrams) and, when the profile has [structure], OUT/structure.json (RDKit
 drawing options) from the Settings block of the figure profile in use, or of
 FILE; for a poster profile also OUT/beamercolorthemeprofile.sty, the
@@ -122,7 +122,7 @@ MIN_DPI = {("raster", "min_dpi"): 300, ("render", "dpi"): 300}
 RDKIT = {"bond_length_px": "fixedBondLength", "line_px": "bondLineWidth", "font_min_px": "minFontSize"}
 # What the critic measures against when no figure profile is applied: the
 # smallest sizes the journal guidelines allow (Nature: 5 pt text, 0.25 pt
-# lines) and the colour-blind-safe palettes of the report skill's
+# lines) and the colour-blind-safe palettes of the experiment-report skill's
 # figure.mplstyle (Paul Tol's bright) and Okabe and Ito's.
 BASELINE = {
     "venues": {},

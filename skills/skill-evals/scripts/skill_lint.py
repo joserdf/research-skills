@@ -19,7 +19,7 @@ by no file in the skills folder, by its name, its folder, a pattern such as
 A path in backticks or in a Markdown link is checked when it starts with
 `references/`, `scripts/` or `assets/`, or with a folder the skill has, or
 names a skill as in `.agents/skills/harness/vault.py`. It resolves in the
-skill's own folder, or in the skill named just before it, as in "the `report`
+skill's own folder, or in the skill named just before it, as in "the `experiment-report`
 skill's `references/writing.md`"; a path that starts with ../ may be relative
 to the file or to the skill's folder. Paths with placeholders (<name>, *, {})
 are not checked. vendor/ folders are skipped: their text stays as upstream wrote
@@ -97,7 +97,7 @@ def clean(token):
 
 
 def named_skill(before, folders):
-    """The skill named last ("the `report` skill's") in the sentence that leads to a path, or None."""
+    """The skill named last ("the `experiment-report` skill's") in the sentence that leads to a path, or None."""
     sentence = re.split(r"[.!?]\s", before)[-1]
     names = [one or two for one, two in NAMED_SKILL.findall(sentence)]
     names = [name for name in names if name in folders]

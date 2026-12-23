@@ -37,6 +37,10 @@ Apart from that copy, it checks everything before it writes anything, prints
 a summary, and commits nothing. Call it again after a newer version of the
 skills, and the project is up to date.
 
+It warns, deleting nothing, when a folder named report still holds the report
+skill of an earlier version (renamed experiment-report in v0.4.0), in the
+project's .agents/skills/ or in ~/.claude/skills/.
+
 Where the project has a CLAUDE.md, Claude Code reads that file and not
 AGENTS.md. The script then prints one more line, which says whether CLAUDE.md
 brings AGENTS.md in. It does not change CLAUDE.md.
@@ -122,6 +126,21 @@ def link_is_missing():
         return False
     message = ".claude/skills is there and is not a link to .agents/skills. "
     raise Refusal(message + "Move the skills that it holds into .agents/skills/ and remove it first.")
+
+
+def old_report_skills():
+    """The folders named report that still hold the report skill of research-skills, renamed experiment-report in
+    v0.4.0: the project's .agents/skills/report and the user's ~/.claude/skills/report. Nothing is deleted."""
+    found = []
+    for folder in (os.path.join(PROJECT, ".agents", "skills", "report"),
+                   os.path.join(os.path.expanduser("~"), ".claude", "skills", "report")):
+        try:
+            head = read(os.path.join(folder, "SKILL.md"))[:2000]
+        except (OSError, UnicodeDecodeError):
+            continue
+        if re.search(r"^name:\s*report\s*$", head, re.M) and "research-skills" in head and folder not in found:
+            found.append(folder)
+    return found
 
 
 def with_block(text, block):
@@ -295,6 +314,9 @@ def setup_project(language=None, roadmap=None):
     print("reading queue: {}; existing entries preserved".format(later.QUEUE))
     if claude_file():
         print("CLAUDE.md: {}".format(claude_file()))
+    for folder in old_report_skills():
+        print("warning: {} holds the old report skill, now experiment-report; delete that folder "
+              "(this script deletes nothing)".format(folder))
     return 0
 
 

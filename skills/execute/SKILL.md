@@ -66,7 +66,7 @@ works, a recommended answer first, never an assumed answer.
    validators, keep the phase `verifying`, with the next step "run the
    validators in a new session with the `review` skill (Validators)". Without
    validators, set the phase to `reporting`, with the next step "write the
-   report with the `report` skill". Add a History line, commit, and tell the
+   report with the `experiment-report` skill". Add a History line, commit, and tell the
    user what ran, what it found in a sentence or two, and what was left open.
    Stop there.
 

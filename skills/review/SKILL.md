@@ -24,7 +24,7 @@ an answer the user did not give.
 |---|---|---|---|
 | `plan` | `experiments/<name>/PLAN.md` and its ADRs | `experiments/<name>/reviews/` | before the phase `executing` (`check_experiment.py`) |
 | `direction` | the original criterion, approved plan, visible baseline and run evidence | `experiments/<name>/reviews/` | after accepted waves, before validators and reporting; see `references/direction.md` |
-| `report` | `experiments/<name>/report/report.tex` | `experiments/<name>/reviews/` | before `report.py final` writes `report/report.pdf` |
+| `report` | `experiments/<name>/report/report.tex` | `experiments/<name>/reviews/` | before `experiment_report.py final` writes `report/report.pdf` |
 | `paper`, or a section name | `papers/<name>/` | `papers/<name>/reviews/` | by the paper skill |
 | `poster` | `posters/<name>/poster.tex` | `posters/<name>/reviews/` | by the poster skill |
 | `slides` | `slides/<name>/talk.tex` | `slides/<name>/reviews/` | by the slides skill |
@@ -125,7 +125,7 @@ refuses a missing or stale checkpoint.
    Go through it with the user, then
    `python3 <harness>/vault.py record V<n> --passed|--failed --note "<what they said>"`.
 3. When every validator passed, set the phase to `reporting` with the next
-   step "write the report with the `report` skill".
+   step "write the report with the `experiment-report` skill".
 4. For each failure, ask the user, with no recommendation pressed on them:
    - `result`: the failure is a result, and the report says so;
    - `reopen-new`: back to `executing` with new validators, a plan amendment

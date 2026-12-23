@@ -40,6 +40,8 @@ class SetupProjectTest(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory()
         self.project = os.path.join(os.path.realpath(self.temporary.name), "my_project")
         self.copy_skills(self.project)
+        self.home = os.path.join(os.path.realpath(self.temporary.name), "home")  # not the real ~/.claude/skills
+        os.makedirs(self.home)
         self.agents = os.path.join(self.project, "AGENTS.md")
         self.ignore = os.path.join(self.project, ".gitignore")
         self.link = os.path.join(self.project, ".claude", "skills")
@@ -55,7 +57,7 @@ class SetupProjectTest(unittest.TestCase):
         return subprocess.run(
             command,
             cwd=folder,
-            env=dict(os.environ, **IDENTITY),
+            env=dict(os.environ, HOME=self.home, **IDENTITY),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
@@ -210,7 +212,7 @@ class SetupProjectTest(unittest.TestCase):
         worktree = os.path.join(self.project, ".worktrees", datetime.date.today().isoformat() + "-toy")
         self.assertEqual(created.stdout.strip(), worktree)
         self.assertTrue(os.path.isfile(os.path.join(worktree, PLACE, "record_run.py")))
-        self.assertTrue(os.path.isfile(os.path.join(worktree, ".claude", "skills", "report", "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(worktree, ".claude", "skills", "experiment-report", "SKILL.md")))
         self.assertEqual(read(os.path.join(worktree, "AGENTS.md")), read(self.agents))
 
     def test_it_says_when_a_claude_file_does_not_bring_the_rules_in(self):
@@ -235,6 +237,29 @@ class SetupProjectTest(unittest.TestCase):
         result = self.setup_project()
         self.assertIn("CLAUDE.md: it brings AGENTS.md in", result.stdout)
         self.assertNotIn("@AGENTS.md", read(self.agents))
+
+    def test_it_warns_about_the_old_report_skill_and_deletes_nothing(self):
+        old = "---\nname: report\ndescription: Write the PDF report of one experiment in a research project that " \
+              "follows the research-skills conventions. Use when the user asks for a report of an experiment.\n---\n"
+        other = "---\nname: report\ndescription: File a bug report. Use when something breaks.\n---\n"
+        project_old = os.path.join(self.project, ".agents", "skills", "report")
+        user_old = os.path.join(self.home, ".claude", "skills", "report")
+        self.assertNotIn("warning:", self.setup_project().stdout)
+        os.makedirs(user_old)  # someone else's skill named report: no warning
+        write(os.path.join(user_old, "SKILL.md"), other)
+        self.assertNotIn("warning:", self.setup_project().stdout)
+        os.makedirs(project_old)
+        write(os.path.join(project_old, "SKILL.md"), old)
+        write(os.path.join(user_old, "SKILL.md"), old)
+        result = self.setup_project()
+        self.assert_set_up(result)
+        warnings = [line for line in result.stdout.splitlines() if line.startswith("warning:")]
+        self.assertEqual(len(warnings), 2)
+        self.assertIn(project_old, warnings[0])
+        self.assertIn(user_old, warnings[1])
+        self.assertIn("experiment-report", warnings[0])
+        self.assertTrue(os.path.isfile(os.path.join(project_old, "SKILL.md")))
+        self.assertTrue(os.path.isfile(os.path.join(user_old, "SKILL.md")))
 
     def test_it_refuses_marker_lines_that_do_not_pair_and_writes_nothing(self):
         for text in (START + "\nOld text.\n", END + "\n" + START + "\n", START + "\n" + END + "\n" + START + "\n"):

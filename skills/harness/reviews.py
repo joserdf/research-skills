@@ -29,7 +29,7 @@ log entry dropped, in the same reviews/ folder) says so with a Recurs line that
 names it and what is new since; check refuses a Recurs line that names nothing
 declined or gives nothing new. A Covers line pins the
 file the decisions were applied to: once that file changes, the review no longer
-covers it. The other scripts of the harness, and report.py, use this module.
+covers it. The other scripts of the harness, and experiment_report.py, use this module.
 Called alone:
 
     python3 .agents/skills/harness/reviews.py new KIND [FOLDER] [--more "<the user's words>"]

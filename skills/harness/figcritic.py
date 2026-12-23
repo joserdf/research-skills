@@ -31,7 +31,7 @@ their reasons. Each fresh
 critic gets it, and raises a kept finding again only with new evidence, marked
 inside the finding: `(recurs round <r> <id>: <what is new>)`.
 
-check, and problems() for report.py and paper.py, pass a figure only when its
+check, and problems() for experiment_report.py and paper.py, pass a figure only when its
 plan is approved with every input as pinned (a hand-made figure also signed
 off by the user), and the last round of its critique is of the figure as it is
 now, judged by a critic, with no open finding and no recurs mark that names
@@ -74,7 +74,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VOICE = os.path.join(HERE, "..", "voice", "scripts")
-REPORT_ASSETS = os.path.join(HERE, "..", "report", "assets")
+REPORT_ASSETS = os.path.join(HERE, "..", "experiment-report", "assets")
 ROUNDTRIP = os.path.join(HERE, "structure_roundtrip.py")
 KINDS = ["diagram", "structure", "render", "image", "screenshot", "composite", "external", "hand-made"]
 AXES = ["faithfulness", "conciseness", "readability", "aesthetics"]

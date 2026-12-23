@@ -176,6 +176,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   re-run setup so that `slides/` is a shared folder. A slides voice should
   write its pace as "N seconds per slide" or "N slides per minute".
 
+### Changed
+
+- The `report` skill is now `experiment-report` (`/experiment-report`,
+  `$experiment-report`), and its script `scripts/report.py` is
+  `scripts/experiment_report.py`. opencode ships a `report` skill of its own,
+  its bug reporter, which ours hid (checked with opencode 2.2.5). What the
+  skill writes keeps its names: an experiment's `report/report.tex`,
+  `report.claims.md` and `report.pdf`, the review kind `report` and the
+  direction route `report`, so existing projects stay valid. `setup_project.py`
+  warns, deleting nothing, when a folder named `report` still holds the old
+  skill in the project's `.agents/skills/` or in `~/.claude/skills/`. The
+  README gains a "With opencode" section.
+- **Upgrade:** delete the old `report` folder: the README's update `rm` line
+  removes `.agents/skills/report`; for an install for your user, delete
+  `~/.claude/skills/report` by hand. Call the skill by its new name, and
+  re-run setup.
+
 ## [0.3.1] - 2026-12-19
 
 ### Fixed

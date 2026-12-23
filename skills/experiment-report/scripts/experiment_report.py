@@ -3,9 +3,9 @@
 
 Call it from inside an experiment folder:
 
-    python3 <skill folder>/scripts/report.py start [--language en|pt]
-    python3 <skill folder>/scripts/report.py build
-    python3 <skill folder>/scripts/report.py final
+    python3 <skill folder>/scripts/experiment_report.py start [--language en|pt]
+    python3 <skill folder>/scripts/experiment_report.py build
+    python3 <skill folder>/scripts/experiment_report.py final
 
 start copies the template to report/report.tex and fills in the project, the
 experiment and the date. The template's language is the one given, else the

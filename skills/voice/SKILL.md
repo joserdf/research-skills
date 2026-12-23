@@ -1,13 +1,13 @@
 ---
 name: voice
-description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), the poster voice, and the figure style for documents, slides or posters (plots, diagrams, structures, images; for a poster also its page, type, grid and colours) - so that the revise, report, paper, poster and slides skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides or poster voice, or figure, plot or poster style.
+description: Build or update the author's profiles from an interview and samples of their own work - the writing voice for one language (English or Portuguese), the slides voice (how they write decks and talk scripts), the poster voice, and the figure style for documents, slides or posters (plots, diagrams, structures, images; for a poster also its page, type, grid and colours) - so that the revise, experiment-report, paper, poster and slides skills write and draw that way. Use when the user wants to set up, update or check their writing voice, slides or poster voice, or figure, plot or poster style.
 ---
 
 # The author's voice
 
 A voice profile records how the author writes in one language: register,
 sentences, words, how they hedge, punctuation, and what a revision must not
-change. The `revise` and `report` skills ask, each time, whether to apply it.
+change. The `revise` and `experiment-report` skills ask, each time, whether to apply it.
 
 The same skill builds two other kinds of profile, each from its own samples
 and interview:
@@ -19,7 +19,7 @@ and interview:
   writes posters, applied by the `poster` skill (see Poster voice);
 - the **figure style** (`figures.md` for reports and papers,
   `figures-slides.md` for slides, `figures-poster.md` for posters): how the
-  author's figures look, applied by the `report`, `paper`, `poster` and
+  author's figures look, applied by the `experiment-report`, `paper`, `poster` and
   `slides` skills and judged by their figure critic (see Figure style).
 
 Paths that start with `scripts/`, `assets/` or `references/` are inside this
@@ -84,7 +84,7 @@ lacks.
    approved, set `**Approved:**` to today's date and run `voice.py check` on
    the file until it passes.
 7. **Tell the user** where the profile is, that the project one overrides the
-   global one, and that `revise` and `report` will ask before using it.
+   global one, and that `revise` and `experiment-report` will ask before using it.
 
 ## Applying a profile
 
@@ -189,7 +189,7 @@ profile below).
    Then show the author both figures, and adjust the profile until they
    accept it.
 
-The `report` and `paper` skills ask once per text whether to apply it. When
+The `experiment-report` and `paper` skills ask once per text whether to apply it. When
 they do, `voice.py figures <figures folder>` writes `profile.mplstyle`
 (stacked last by the figure scripts), `figstyle.sty` (colours and TikZ
 styles for diagrams) and, when the profile has `[structure]`,

@@ -24,7 +24,7 @@ with open(figures / f"{name}.csv", "w", newline="") as handle:
     writer.writerow(header)
     writer.writerows(rows)
 
-styles = ["science", "ieee", str(experiment.parents[1] / ".agents" / "skills" / "report" / "assets" / "figure.mplstyle")]
+styles = ["science", "ieee", str(experiment.parents[1] / ".agents" / "skills" / "experiment-report" / "assets" / "figure.mplstyle")]
 if (figures / "profile.mplstyle").is_file():  # the author's figure profile, when applied (voice.py figures)
     styles.append(str(figures / "profile.mplstyle"))
 plt.style.use(styles)

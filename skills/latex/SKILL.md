@@ -1,6 +1,6 @@
 ---
 name: latex
-description: Build LaTeX documents with latexmk, read what their logs say is wrong (undefined references and citations, pending reruns, BibTeX and Biber errors, missing fonts and characters, overfull boxes), check Beamer decks and posters by rendering them, and bring figure files (PDF, EPS, TIFF, SVG, PNG, JPEG) into a document. Use when a LaTeX build fails or warns, when report.py or paper.py lists a LaTeX log problem, before a final PDF, when checking slides or a poster, or when a figure file will not go into a document.
+description: Build LaTeX documents with latexmk, read what their logs say is wrong (undefined references and citations, pending reruns, BibTeX and Biber errors, missing fonts and characters, overfull boxes), check Beamer decks and posters by rendering them, and bring figure files (PDF, EPS, TIFF, SVG, PNG, JPEG) into a document. Use when a LaTeX build fails or warns, when experiment_report.py or paper.py lists a LaTeX log problem, before a final PDF, when checking slides or a poster, or when a figure file will not go into a document.
 ---
 
 # LaTeX
@@ -35,7 +35,7 @@ max_print_line=10000 latexmk -pdf -interaction=nonstopmode -halt-on-error -outdi
 - `-xelatex` or `-lualatex` in place of `-pdf` when the document loads
   `fontspec` (system fonts, Unicode text without `inputenc`).
 - `max_print_line=10000` stops TeX from cutting log lines at 79 characters,
-  which splits file names and messages. `report.py` and `paper.py` build this
+  which splits file names and messages. `experiment_report.py` and `paper.py` build this
   way and then read the log.
 - latexmk runs LaTeX, BibTeX or Biber and LaTeX again until the references
   settle. A rerun that is still asked for after latexmk means something
@@ -52,7 +52,7 @@ It reads the log and the `.blg` of BibTeX or Biber beside it. Each line gives
 the file and input line when the log names them, and the page being built.
 Exit status 1 when a `stop` line or a LaTeX error is listed.
 
-| Line | What | `report.py final`, `paper.py final` |
+| Line | What | `experiment_report.py final`, `paper.py final` |
 |---|---|---|
 | stop | undefined reference or citation | refuse |
 | stop | LaTeX, a package or Biber asks for another run | refuse |
@@ -63,7 +63,7 @@ Exit status 1 when a `stop` line or a LaTeX error is listed.
 | warn | a font shape replaced inside its family (bold small caps drawn as bold) | print |
 | warn | BibTeX or Biber warning | print |
 
-Drafts (`report.py build`, `paper.py build`) print every line and refuse
+Drafts (`experiment_report.py build`, `paper.py build`) print every line and refuse
 nothing.
 
 How to fix them:
@@ -71,7 +71,7 @@ How to fix them:
 - **Undefined reference.** The `\label` is missing or misspelled, or sits
   in a file that is not `\input`. Search the source for the key.
 - **Undefined citation.** In a report or a paper the key is the name of a
-  literature note and the `.bib` is written from the notes; `report.py` and
+  literature note and the `.bib` is written from the notes; `experiment_report.py` and
   `paper.py` name a key with no note before LaTeX runs. Elsewhere, the entry
   is missing from the `.bib` or the `.bib` has an error (see the `.blg`).
 - **Missing character.** Choose a font that has it (with `fontspec`, a

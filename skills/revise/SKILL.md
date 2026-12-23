@@ -91,7 +91,7 @@ skill does not make it.
    needs more than a patch, and ask: rewrite that passage (then
    `rewritten: <their words>`), they rewrite it themselves (`rewritten: by
    the author`), or leave it (`dropped: <their words>`). Run it again until
-   it passes. For a report, rebuild it with `report.py build`.
+   it passes. For a report, rebuild it with `experiment_report.py build`.
 8. **Record the run.** Run `python3 revisions.py record <file> <saved list>
    <log>` (without a log when no fix was chosen). It writes each entry as
    fixed, declined with the user's words when the log dropped it, or open.
@@ -190,9 +190,9 @@ words than the log's cap (40 by default) fails, unless an entry the user
 approved as `rewritten` quotes a passage inside it. An entry marked applied
 whose quoted passage is still in the file fails too.
 
-## Used by the report skill
+## Used by the experiment-report skill
 
-The `report` skill runs this review as part of its Check, with a reviewer that
+The `experiment-report` skill runs this review as part of its Check, with a reviewer that
 also checks the writing rules and the numbers, and then applies the chosen
 fixes through steps 5 to 7 and 9 above, with the patch log at
 `report/review.patches.md`. The `review` skill applies the accepted findings

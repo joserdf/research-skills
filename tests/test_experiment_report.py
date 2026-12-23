@@ -1,4 +1,4 @@
-"""Tests for skills/report/scripts/report.py. Standard library only."""
+"""Tests for skills/experiment-report/scripts/experiment_report.py. Standard library only."""
 
 import json
 import os
@@ -12,7 +12,7 @@ import unittest
 from direction_fixture import checkpoint, direction
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "skills", "report", "scripts", "report.py")
+SCRIPT = os.path.join(HERE, "..", "skills", "experiment-report", "scripts", "experiment_report.py")
 REVIEWS = os.path.join(HERE, "..", "skills", "harness", "reviews.py")
 RUN = "2026-01-01T000000Z-full"
 SECTIONS = [

@@ -52,7 +52,7 @@ the user did not give.
 - **The steps go in order.** Tick a step in `STATE.md` only when the user
   approves it, and only after every step above it. A later session starts
   from Next step.
-- **Writing.** Read the `report` skill's `references/writing.md` before
+- **Writing.** Read the `experiment-report` skill's `references/writing.md` before
   writing. It applies to both languages.
 
 ## Start
@@ -83,7 +83,7 @@ tick the step when they approve it. Add a History line, set Next step, and
 commit after each step.
 
 1. **Figures and tables, one by one.** Agree with the user on the story the
-   figures tell, then make each one. A figure starts from the `report`
+   figures tell, then make each one. A figure starts from the `experiment-report`
    skill's `assets/figure.py`, copied to `figures/<name>.py`; it reads the
    runs from `../../experiments/<name>/runs/<run>` and writes its CSV and its
    PDF. Any other figure (a diagram, a structure, a render, an image, a

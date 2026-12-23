@@ -132,7 +132,7 @@ on a failure:
   backticks or a link counts when it starts with `references/`, `scripts/`,
   `assets/` or another folder the skill has, or names a skill
   (`.agents/skills/harness/vault.py`). It resolves in the skill's own folder,
-  or in the skill named last in its sentence ("the `report` skill's
+  or in the skill named last in its sentence ("the `experiment-report` skill's
   `references/writing.md`"); a `../` path may be relative to the file or to
   the skill's folder. Placeholders (`<name>`, `*`, `{}`) are not checked.
 

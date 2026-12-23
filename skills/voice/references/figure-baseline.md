@@ -31,7 +31,7 @@ and Wilke, *Fundamentals of Data Visualization*
   and PLOS; Elsevier asks 500 dpi for images with text or lines, 1000 for
   line art).
 - Colours come from a colour-blind-safe palette: Paul Tol's bright set (the
-  report skill's `figure.mplstyle`) or Okabe and Ito's
+  experiment-report skill's `figure.mplstyle`) or Okabe and Ito's
   (<https://clauswilke.com/dataviz/color-pitfalls.html>).
 
 ## Judged by the critic

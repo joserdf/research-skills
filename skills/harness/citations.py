@@ -8,7 +8,7 @@ in a ```bibtex block. The key of the entry is the name of the note, so
 entry has a doi field, or an eprint (arXiv) or url field when the paper has no
 DOI. A references.bib is never written by hand: it is made from the notes.
 
-The report and paper skills use this module. Called alone, it writes the
+The experiment-report and paper skills use this module. Called alone, it writes the
 bibliography of some LaTeX files:
 
     python3 .agents/skills/harness/citations.py OUT.bib FILE.tex [FILE.tex ...]

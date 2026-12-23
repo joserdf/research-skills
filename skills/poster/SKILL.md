@@ -53,7 +53,7 @@ give.
 - **The steps go in order.** Tick a step in `STATE.md` only when the user
   approves it, and only after every step above it. A later session starts
   from Next step.
-- **Writing.** Read the `report` skill's `references/writing.md`. A poster
+- **Writing.** Read the `experiment-report` skill's `references/writing.md`. A poster
   says less than a paper: short sentences, one message per block.
 
 ## Start

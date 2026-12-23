@@ -40,7 +40,7 @@ date, a verdict missing, and every unsupported or wrong-source verdict. Fix the
 sentence (say only what the note says, cite the note that says it, or drop
 the claim), run pairs and have the new entries judged. Partial verdicts and
 [uncertain] marks are listed but do not stop the text. A text that cites no
-note needs no claims file. report.py final, paper.py final, searches.py check
+note needs no claims file. experiment_report.py final, paper.py final, searches.py check
 and investigate.py check use this module.
 """
 
