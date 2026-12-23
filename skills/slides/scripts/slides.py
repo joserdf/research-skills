@@ -138,7 +138,9 @@ def sibling(skill, name):
     """A script of another skill beside this one (paper.py, voice.py)."""
     folder = os.path.join(HERE, "..", "..", skill, "scripts")
     if not os.path.isfile(os.path.join(folder, name + ".py")):
-        sys.exit("slides: the {} skill was not found beside this skill ({}).".format(skill, os.path.abspath(folder)))
+        print("slides: the {} skill was not found beside this skill ({}).".format(skill, os.path.abspath(folder)),
+              file=sys.stderr)
+        sys.exit(2)
     sys.path.insert(0, os.path.abspath(folder))
     try:
         return __import__(name)

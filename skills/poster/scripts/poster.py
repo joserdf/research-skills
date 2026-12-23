@@ -72,7 +72,9 @@ def paper_module():
     """The paper skill's paper.py, beside this skill: posters reuse its checks."""
     folder = os.path.join(HERE, "..", "..", "paper", "scripts")
     if not os.path.isfile(os.path.join(folder, "paper.py")):
-        sys.exit("poster: the paper skill was not found beside this skill ({}).".format(os.path.abspath(folder)))
+        print("poster: the paper skill was not found beside this skill ({}).".format(os.path.abspath(folder)),
+              file=sys.stderr)
+        sys.exit(2)
     sys.dont_write_bytecode = True
     sys.path.insert(0, os.path.abspath(folder))
     try:

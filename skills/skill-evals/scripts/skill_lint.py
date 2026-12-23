@@ -246,8 +246,9 @@ def lint(root):
 
 def main(arguments):
     if len(arguments) != 1 or arguments[0] in ("-h", "--help"):
-        print((__doc__ or "").strip())
-        return 0 if arguments[:1] in (["-h"], ["--help"]) else 2
+        asked = arguments[:1] in (["-h"], ["--help"])
+        print((__doc__ or "").strip(), file=sys.stdout if asked else sys.stderr)
+        return 0 if asked else 2
     root = arguments[0]
     if not os.path.isdir(root) or not skills_in(root):
         print("{} holds no skill (a subfolder with a SKILL.md).".format(root), file=sys.stderr)

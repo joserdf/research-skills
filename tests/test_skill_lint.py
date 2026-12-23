@@ -131,6 +131,13 @@ class LintTest(unittest.TestCase):
         self.assertIn("FAIL bad/SKILL.md: name 'wrong'", done.stdout)
         empty = tempfile.mkdtemp(dir=self.root)
         self.assertEqual(subprocess.run([sys.executable, SCRIPT, empty], stderr=subprocess.PIPE).returncode, 2)
+        usage = subprocess.run([sys.executable, SCRIPT], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               universal_newlines=True)
+        self.assertEqual((usage.returncode, usage.stdout), (2, ""))
+        self.assertIn("skill_lint.py", usage.stderr)
+        asked = subprocess.run([sys.executable, SCRIPT, "--help"], stdout=subprocess.PIPE, universal_newlines=True)
+        self.assertEqual(asked.returncode, 0)
+        self.assertIn("skill_lint.py", asked.stdout)
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         with open(SCRIPT, encoding="utf-8") as handle:

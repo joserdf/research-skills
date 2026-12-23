@@ -379,6 +379,17 @@ class SlidesTest(unittest.TestCase):
         self.assertFalse(worktrees.is_shared("slidesx/talk.tex"))
         self.assertIn("`posters/`, `slides/` and", read(os.path.join(harness, "setup", "agents-block.md")))
 
+    def test_without_the_paper_skill_beside_it_it_refuses_with_exit_2(self):
+        alone = tempfile.mkdtemp()
+        try:
+            shutil.copytree(SKILL, os.path.join(alone, "skills", "slides"), ignore=shutil.ignore_patterns("__pycache__"))
+            done = subprocess.run([sys.executable, "-B", os.path.join(alone, "skills", "slides", "scripts", "slides.py"), "--help"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        finally:
+            shutil.rmtree(alone)
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("slides: the paper skill was not found beside this skill", done.stderr)
+
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         ast.parse(read(SCRIPT), feature_version=(3, 6))
 

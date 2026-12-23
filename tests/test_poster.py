@@ -215,6 +215,17 @@ class PosterTest(unittest.TestCase):
         for command in ("start", "check", "build", "round", "final"):
             self.assertIn("scripts/poster.py " + command, skill)
 
+    def test_without_the_paper_skill_beside_it_it_refuses_with_exit_2(self):
+        alone = tempfile.mkdtemp()
+        try:
+            shutil.copytree(SKILL, os.path.join(alone, "skills", "poster"), ignore=shutil.ignore_patterns("__pycache__"))
+            done = subprocess.run([sys.executable, "-B", os.path.join(alone, "skills", "poster", "scripts", "poster.py"), "--help"],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        finally:
+            shutil.rmtree(alone)
+        self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertIn("poster: the paper skill was not found beside this skill", done.stderr)
+
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         ast.parse(read(SCRIPT), feature_version=(3, 6))
 
