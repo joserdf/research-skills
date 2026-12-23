@@ -362,17 +362,27 @@ def rule_problems(root, claude_wanted, opencode_wanted, remedy):
     return problems
 
 
+SKIP_UNVERIFIED = "This check does not know whether the deny rules still hold in that mode; the user decides."
+
+
 def skip_warnings(roots):
-    """Settings that let Claude Code skip its permission prompts."""
+    """Settings that let Claude Code or opencode skip their permission prompts: the project's and worktree's
+    Claude settings and opencode.json, and the user's own Claude settings."""
+    claude = [os.path.join(root, ".claude", name) for root in roots
+              for name in ("settings.json", "settings.local.json")]
+    claude.append(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"))
     warnings = []
+    for path in claude:
+        found = loaded(path) or {}
+        mode = (found.get("permissions") or {}).get("defaultMode") if isinstance(found.get("permissions"), dict) else None
+        if mode == "bypassPermissions":
+            warnings.append("{} sets defaultMode {}, so agents skip permission prompts. {}".format(
+                path, mode, SKIP_UNVERIFIED))
     for root in roots:
-        for name in ("settings.json", "settings.local.json"):
-            path = os.path.join(root, ".claude", name)
-            found = loaded(path) or {}
-            mode = (found.get("permissions") or {}).get("defaultMode") if isinstance(found.get("permissions"), dict) else None
-            if mode == "bypassPermissions":
-                warnings.append("{} sets defaultMode {}, so agents skip permission prompts. This check does not "
-                                "know whether the deny rules still hold in that mode; the user decides.".format(path, mode))
+        path = os.path.join(root, "opencode.json")
+        if (loaded(path) or {}).get("permission") == "allow":
+            warnings.append('{} sets "permission": "allow", so agents skip permission prompts. {}'.format(
+                path, SKIP_UNVERIFIED))
     return warnings
 
 

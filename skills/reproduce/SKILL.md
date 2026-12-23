@@ -116,7 +116,9 @@ against `CITATIONS.attest.json` alone, so leave that section as it was
 attested; the notes are checked again at reporting. Restore the rules with `reproduction.py hide <note
 name>` and sync the worktree; do not read the paper to diagnose them. These
 checks cover local configuration, not global or agent overrides or shell
-access. A Claude `bypassPermissions` setting warns only; show the warning and
+access. A setting that skips prompts (Claude `bypassPermissions`, also in the
+user's `~/.claude/settings.json`, or opencode `"permission": "allow"`) warns
+only; show the warning and
 let the user decide, since denies in that mode have not been verified.
 
 ## At reporting

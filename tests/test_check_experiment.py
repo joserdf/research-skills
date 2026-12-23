@@ -53,6 +53,8 @@ class CheckExperimentTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         root = os.path.join(os.path.realpath(self.temporary.name), "my_project")
+        self.home = os.path.join(os.path.realpath(self.temporary.name), "home")  # the user's own settings stay out
+        os.makedirs(self.home)
         self.experiment = os.path.join(root, "experiments", "2026-01-01-toy")
         self.plan = os.path.join(self.experiment, "PLAN.md")
         self.readme = os.path.join(self.experiment, "README.md")
@@ -74,6 +76,7 @@ class CheckExperimentTest(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
+            env=dict(os.environ, HOME=self.home),
         )
 
     def change(self, path, old, new):
@@ -413,7 +416,7 @@ class CheckExperimentTest(unittest.TestCase):
         harness = os.path.join(self.temporary.name, "harness")
         shutil.copytree(TOOLS, harness, ignore=shutil.ignore_patterns("__pycache__"))
         subprocess.run([sys.executable, os.path.join(harness, "check_experiment.py")], cwd=self.experiment,
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, HOME=self.home))
         self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):

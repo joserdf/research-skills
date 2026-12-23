@@ -106,8 +106,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - `vault.py guard` and `run` refuse missing vault or hidden-paper deny rules
   in project and worktree settings, including later effective opencode allows
   over protected paths. `check_experiment.py` lists the same problems.
-  Claude `defaultMode: bypassPermissions` in shared or local settings warns
-  only; whether denies hold in that mode has not been verified. The check is
+  Claude `defaultMode: bypassPermissions` in shared or local settings or in
+  the user's `~/.claude/settings.json`, and opencode `"permission": "allow"`
+  in `opencode.json`, warn only; whether denies hold in those modes has not
+  been verified. The check is
   local configuration validation, not a sandbox or a runtime permission proof.
 - Citations from plan to paper. `PLAN.md` gains a `## Citations` section: one
   line per baseline, dataset, metric and software, with a literature note key

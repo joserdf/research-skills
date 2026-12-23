@@ -31,7 +31,8 @@ works, a recommended answer first, never an assumed answer.
    tell the user to execute in a new session. If vault or hidden-paper deny
    rules are missing or overridden, restore them with the command it names
    and sync the worktree before trying again; never continue around the check.
-   A `bypassPermissions` warning does not fail the check: show it to the user
+   A warning about skipped prompts (Claude `bypassPermissions`, also in the
+   user's settings, or opencode `"permission": "allow"`) does not fail the check: show it to the user
    and let them decide whether to continue; denies in that mode are not verified.
    Exit 3: the agent gives no session id; ask the user
    whether this is a new session, not the one that planned, and record the
