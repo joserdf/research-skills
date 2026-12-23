@@ -311,6 +311,15 @@ class VoiceTest(unittest.TestCase):
         limits = voice.slides_limits(raised)
         self.assertEqual((limits["type"]["caption_pt"], limits["raster_min_dpi"]), (14.0, 450.0))
         self.assertEqual((limits["type"]["title_pt"], limits["type"]["body_pt"]), (24.0, 18.0))
+        typed = raised.replace("```ini\n", "```ini\n[type]\ntitle_pt = 28\nbody_pt = 20\ncaption_pt = 13\n\n", 1)
+        self.assertEqual(voice.problems(typed), [])
+        self.assertEqual(voice.slides_limits(typed)["type"], {"title_pt": 28.0, "body_pt": 20.0, "caption_pt": 14.0})
+        lowered = typed.replace("body_pt = 20", "body_pt = 16", 1)
+        self.assertIn("[type] body_pt must be at least 18: a profile may raise the deck floors, never lower them.",
+                      voice.problems(lowered))
+        self.assertEqual(voice.slides_limits(lowered)["type"]["body_pt"], 18.0)
+        documents = typed.replace("# Figures: slides\n", "# Figures\n", 1)
+        self.assertIn("The Settings block has an unknown section [type].", voice.problems(documents))
 
     def test_the_script_keeps_to_python_3_6(self):
         import ast

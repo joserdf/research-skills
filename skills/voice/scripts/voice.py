@@ -107,9 +107,10 @@ POSTER_REQUIRED = {"page": ["width_mm", "height_mm", "margin_mm"],
 MIN_TYPE = {"title_pt": 72.0, "body_pt": 24.0, "caption_pt": 18.0}
 # Type floors of a deck on the slides skill's 160 x 90 mm Beamer page: the
 # frame title, the most common size of the deck, and the smallest text. A
-# figures-slides profile may raise the smallest (its first venue's
-# font_min_pt), never lower it.
+# figures-slides profile may raise any of them in an optional [type] section
+# (the smallest also through its first venue's font_min_pt), never lower them.
 SLIDES_TYPE = {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0}
+SLIDES_KEYS = {"type": {key: "number" for key in SLIDES_TYPE}}
 # WCAG 2.1 AA contrast for normal text, which the same checklist asks of a poster's body text.
 MIN_CONTRAST = 4.5
 # The [colour] roles, and the foreground/background pairs the theme draws text with.
@@ -271,6 +272,7 @@ def settings_problems(text):
         return [str(error)]
     found = []
     poster = target_of(text) == "poster"
+    slides = target_of(text) == "slides"
     venues = [name for name in parser.sections() if name.startswith("venue.")]
     if not venues:
         found.append("The Settings block needs at least one [venue.NAME].")
@@ -280,6 +282,9 @@ def settings_problems(text):
         if poster and section in POSTER_KEYS:
             keys = POSTER_KEYS[section]
             required = POSTER_REQUIRED[section]
+        elif slides and section in SLIDES_KEYS:
+            keys = SLIDES_KEYS[section]
+            required = []
         elif section in venues:
             keys = VENUE_KEYS
             required = VENUE_REQUIRED
@@ -318,6 +323,12 @@ def settings_problems(text):
             found.append("The Settings block needs [{}].".format(section))
     if poster:
         found += poster_problems(parser)
+    if slides and parser.has_section("type"):
+        for key, floor in sorted(SLIDES_TYPE.items()):
+            value = number(parser, "type", key)
+            if value is not None and value < floor:
+                found.append("[type] {} must be at least {:g}: a profile may raise the deck floors, never lower "
+                             "them.".format(key, floor))
     return found
 
 
@@ -474,7 +485,10 @@ def slides_limits(text=None):
     result = {"type": dict(SLIDES_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
     if text is not None:
         found = limits(text)
-        result["type"]["caption_pt"] = max(SLIDES_TYPE["caption_pt"], found["font_min_pt"])
+        parser = settings(text)
+        for key in SLIDES_TYPE:
+            result["type"][key] = max(SLIDES_TYPE[key], number(parser, "type", key) or 0.0)
+        result["type"]["caption_pt"] = max(result["type"]["caption_pt"], found["font_min_pt"])
         result["raster_min_dpi"] = found["raster_min_dpi"]
     return result
 

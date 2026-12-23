@@ -168,7 +168,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   voice. Harness `figcritic.py slides` measures every page against the
   slides floors (title 24, body 18, smallest 12 pt; 300 ppi; margins; words
   and bullets per frame, References and Backup frames exempt), which a
-  figures-slides profile can only raise. `measure_figure.py --pages` measures
+  figures-slides profile can only raise: its optional `[type]` section
+  (`title_pt`, `body_pt`, `caption_pt`) and its first venue's `font_min_pt`
+  raise the type floors, `[raster] min_dpi` the resolution. `measure_figure.py --pages` measures
   every page and counts the words of each line. The design follows Noi1r's
   beamer skill (MIT), K-Dense's scientific-slides (MIT) and minorun365's marp
   skill (Apache 2.0); nothing is vendored.

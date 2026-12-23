@@ -176,8 +176,11 @@ profile below).
    or without a profile; the profile adds to them and never relaxes them.
 5. **Write the profile.** Copy `assets/figures.md` to the chosen place (for
    slides, name it `figures-slides.md` and make its first line
-   `# Figures: slides`), and fill every section and the Settings block from
-   the samples and the answers. Leave `**Approved:** never`.
+   `# Figures: slides`; its Settings block may add a `[type]` section with
+   `title_pt`, `body_pt` and `caption_pt`, which raise the deck floors of 24,
+   18 and 12 pt and never lower them), and fill every section and the
+   Settings block from the samples and the answers. Leave
+   `**Approved:** never`.
 6. **Approve** section by section, as for a voice profile, then run
    `voice.py check` until it passes.
 7. **Try it.** Run `python3 scripts/voice.py figures <folder> --profile
