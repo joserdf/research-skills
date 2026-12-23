@@ -173,6 +173,15 @@ class RevisionsTest(unittest.TestCase):
         self.assertEqual(checked.returncode, 0, checked.stderr)
         self.assertEqual(run("start", "a.tex", "--more", " ").returncode, 2)
         self.assertEqual(run("start", "missing.tex").returncode, 2)
+        os.remove(self.record)
+        os.chmod(self.folder, 0o555)  # the record cannot be written: a refusal, not a traceback
+        try:
+            unwritable = run("start", "a.tex")
+        finally:
+            os.chmod(self.folder, 0o755)
+        self.assertEqual(unwritable.returncode, 2, unwritable.stderr)
+        self.assertIn("revisions: cannot write", unwritable.stderr)
+        self.assertNotIn("Traceback", unwritable.stderr)
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         ast.parse(read(SCRIPT), feature_version=(3, 6))

@@ -97,8 +97,11 @@ def read(path):
 
 
 def write(path, text):
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
+    try:
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    except OSError as error:
+        raise Refusal("cannot write {}: {}".format(path, error.strerror or error))
 
 
 def squeeze(text):
