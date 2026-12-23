@@ -52,8 +52,6 @@ TEMPLATE = os.path.join(HERE, "literature-template", "LATER.md")
 TITLE = "# Reading queue"
 TOPIC = re.compile(r"^topic:[a-z0-9]+(-[a-z0-9]+)*$")
 HEADING = re.compile(r"^## +(.*?)\s*$")
-FIELD = re.compile(r"^\*\*([A-Za-z ]+):\*\* *(.*?)\s*$")
-COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 CAPTURED = re.compile(r"^(\d{4}-\d{2}-\d{2}) by (\S+): +(\S.*)$")
 DROPPED = re.compile(r"^dropped: +(\S.*?) +\(approved by the user (\d{4}-\d{2}-\d{2})\)$")
 ROUTED = re.compile(r"^routed: +(note|search|investigation|brainstorm):(\S+)$")
@@ -65,7 +63,6 @@ TARGET = {"ingest": "note", "investigate": "investigation", "literature": "searc
 TRIAGE = ["Why read", "Why skip", "Priority", "Why", "Question", "Next"]
 FIELDS = ["Captured", "Status"] + TRIAGE + ["Fit words", "Fit agent"]
 STALE_DAYS = 30
-WORD = re.compile(r"[a-z][a-z0-9]{2,}")
 STOP = set("""about above after again against also among and any are because been before being below between both
 but can could does doing down during each few for from further had has have having her here hers him his how into its
 itself just more most not now off once only other our out over own same she should some such than that the their them
@@ -74,9 +71,7 @@ with would you your paper method methods using used use study results show shows
 BIBFIELD = re.compile(r"(?im)^\s*(doi|eprint|url)\s*=\s*[{\"]\s*(.+?)\s*[}\"]\s*,?\s*$")
 
 
-def read(path):
-    with open(path, encoding="utf-8") as handle:
-        return handle.read()
+read = capture.read
 
 
 def write(path, text):
@@ -110,7 +105,7 @@ def normalized(key):
 def parse(text):
     """(entries, problems): entries is an OrderedDict key -> OrderedDict field -> value, in file order."""
     entries, problems = collections.OrderedDict(), []
-    body = COMMENT.sub("", text)
+    body = capture.COMMENT.sub("", text)
     lines = body.splitlines()
     if not lines or lines[0].strip() != TITLE:
         problems.append("{}: the first line must be '{}'".format(QUEUE, TITLE))
@@ -128,7 +123,7 @@ def parse(text):
                 problems.append("{} line {}: {} is in the queue twice".format(QUEUE, number, key))
             current = entries.setdefault(key, collections.OrderedDict())
             continue
-        field = FIELD.match(line)
+        field = capture.FIELD.match(line)
         if current is None or not field:
             problems.append("{} line {}: expected an entry heading '## <key>' or a '**Field:** value' line".format(
                 QUEUE, number))
@@ -377,7 +372,7 @@ def duplicate(folder, key, entries):
 
 
 def words(text):
-    return set(word for word in WORD.findall(text.lower().replace("-", " ")) if word not in STOP)
+    return capture.words(text.replace("-", " "), STOP)
 
 
 def open_questions(folder):
@@ -408,9 +403,7 @@ def entry_words(key, fields):
 
 
 def overlap(first, second):
-    if not first or not second:
-        return 0.0
-    return len(first & second) / float(len(first | second))
+    return capture.jaccard(first, second)
 
 
 def best_fit(fields):

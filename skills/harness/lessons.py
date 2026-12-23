@@ -41,22 +41,13 @@ LESSONS = "LESSONS.md"
 SINGLE = ["Date", "From", "Lesson", "Applies when", "Evidence", "Status", "Retirement", "Approval"]
 REPEATED = ["Confirmed"]
 EVIDENCE_FIELDS = ("Evidence", "Confirmed", "Retirement", "Approval", "Evidence audit")
-COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-FIELD = re.compile(r"^\*\*([A-Za-z ]+):\*\* *(.*?)\s*$")
 HEADING = re.compile(r"^## +([A-Z][0-9]+): *(.*?)\s*$")
 REFERENCE = re.compile(r'(?P<path>[^\s"#]+)(?:#(?P<anchor>[^\s"]+))? +"(?P<quote>[^"]+)"')
 LINE = re.compile(r"(?P<date>[0-9-]+) (?P<source>[a-z0-9-]+): (?P<reference>.+)")
-APPROVAL = re.compile(r"(?P<date>[0-9-]+) by user: (?P<decision>.+)")
 RETIRED = re.compile(r"retired: (?P<why>.+), (?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})")
-WORD = re.compile(r"[a-z][a-z0-9]{2,}")
 STOP = set("the and for with that this when from into are was were not but has have its any all can "
            "before after then than them they their each one per use".split())
 DUPLICATE = 0.5  # word overlap (Jaccard) from which two active lessons are listed as a possible merge
-
-
-def read(path):
-    with open(path, encoding="utf-8") as handle:
-        return handle.read()
 
 
 def parse(project):
@@ -70,14 +61,14 @@ def parse(project):
     if not os.path.isfile(path):
         return None, None
     audit, entries, current = None, [], None
-    for line in COMMENT.sub("", read(path)).splitlines():
+    for line in capture.COMMENT.sub("", capture.read(path)).splitlines():
         heading = HEADING.match(line)
         if heading:
             current = {"id": heading.group(1), "title": heading.group(2), "fields": collections.OrderedDict(),
                        "confirmed": [], "unknown": [], "duplicate": []}
             entries.append(current)
             continue
-        field = FIELD.match(line)
+        field = capture.FIELD.match(line)
         if not field:
             continue
         name, value = field.groups()
@@ -116,8 +107,8 @@ def citable(path, text):
     if path != LESSONS:
         return text
     kept = []
-    for line in COMMENT.sub("", text).splitlines():
-        field = FIELD.match(line)
+    for line in capture.COMMENT.sub("", text).splitlines():
+        field = capture.FIELD.match(line)
         if not (field and field.group(1) in EVIDENCE_FIELDS):
             kept.append(line)
     return "\n".join(kept)
@@ -140,7 +131,7 @@ def verify(project, text):
             continue
         found = True
         try:
-            if squeeze(match.group("quote")) in squeeze(citable(path, read(full))):
+            if squeeze(match.group("quote")) in squeeze(citable(path, capture.read(full))):
                 return True, ""
         except (OSError, UnicodeDecodeError):
             continue
@@ -164,11 +155,11 @@ def form_problems(project):
         return []
     problems = []
     if audit is not None:
-        match = APPROVAL.fullmatch(audit)
+        match = capture.APPROVAL.fullmatch(audit)
         if not match or not capture.dated(match.group("date")) or not capture.meaningful(match.group("decision")):
             problems.append("LESSONS.md: the Evidence audit must read 'YYYY-MM-DD by user: <decision>'.")
             audit = None
-    audited = APPROVAL.fullmatch(audit).group("date") if audit else None
+    audited = capture.APPROVAL.fullmatch(audit).group("date") if audit else None
     for entry in entries:
         where = "LESSONS.md: {}".format(entry["id"])
         fields = entry["fields"]
@@ -209,7 +200,7 @@ def form_problems(project):
         if not parsed or not capture.dated(parsed[0]) or not source_ok(project, parsed[1]) or not reference(parsed[2]):
             problems.append("{}: a retired lesson needs Retirement 'YYYY-MM-DD <experiment or project>: <path>[#anchor] "
                             "\"<quote>\"' (or 'legacy: <why>' under an Evidence audit).".format(where))
-        approval = APPROVAL.fullmatch(fields.get("Approval", ""))
+        approval = capture.APPROVAL.fullmatch(fields.get("Approval", ""))
         if not approval or not capture.dated(approval.group("date")) or not capture.meaningful(approval.group("decision")):
             problems.append("{}: a retirement needs Approval 'YYYY-MM-DD by user: <decision>'.".format(where))
     return problems
@@ -322,7 +313,7 @@ def listing(project, everything=False):
 
 def words(entry):
     text = "{} {} {}".format(entry["title"], entry["fields"].get("Lesson", ""), entry["fields"].get("Applies when", ""))
-    return set(word for word in WORD.findall(text.lower()) if word not in STOP)
+    return capture.words(text, STOP)
 
 
 def consolidate(project):
@@ -367,8 +358,7 @@ def consolidate(project):
     hints = []
     for index, (first, first_words) in enumerate(active):
         for second, second_words in active[index + 1:]:
-            union = first_words | second_words
-            overlap = len(first_words & second_words) / float(len(union)) if union else 0.0
+            overlap = capture.jaccard(first_words, second_words)
             if overlap >= DUPLICATE:
                 hints.append("- {} ~ {}: word overlap {:.2f} (title, Lesson, Applies when). Check for a merge "
                              "or a contradiction.".format(first["id"], second["id"], overlap))

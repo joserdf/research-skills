@@ -18,13 +18,25 @@ TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "retro-temp
 COMMON = ["Date", "From", "Origin", "Evidence", "Status"]
 OPTIONAL = ["Route", "Target", "Approval", "Reason"]
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-FIELD = re.compile(r"^\*\*([A-Za-z ]+):\*\* *(.*?) *$")
+FIELD = re.compile(r"^\*\*([A-Za-z ]+):\*\* *(.*?)\s*$")
+APPROVAL = re.compile(r"(?P<date>[0-9-]+) by user: (?P<decision>.+)")
+WORD = re.compile(r"[a-z][a-z0-9]{2,}")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
 def read(path):
     with open(path, encoding="utf-8") as handle:
         return handle.read()
+
+
+def words(text, stop):
+    """The set of lower-case words of three or more letters in text, without the stop words."""
+    return set(word for word in WORD.findall(text.lower()) if word not in stop)
+
+
+def jaccard(first, second):
+    """Word overlap of two sets: shared words over all words, 0.0 when either is empty."""
+    return len(first & second) / float(len(first | second)) if first and second else 0.0
 
 
 def initialization_problems(project):
@@ -178,8 +190,8 @@ def parse(kind, project):
             if field in values and field not in needed:
                 problems.append("{}: {} is not used with this status/route; remove the stale field.".format(where, field))
         if "Approval" in needed:
-            approval = re.fullmatch(r"([0-9-]+) by user: (.+)", values.get("Approval", ""))
-            if not approval or not dated(approval.group(1)) or not meaningful(approval.group(2)):
+            approval = APPROVAL.fullmatch(values.get("Approval", ""))
+            if not approval or not dated(approval.group("date")) or not meaningful(approval.group("decision")):
                 problems.append("{}: Approval must read 'YYYY-MM-DD by user: <decision>'.".format(where))
     return entries, problems
 
