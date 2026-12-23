@@ -275,7 +275,7 @@ def main():
                 return 1
             return 0
         if arguments.command == "later":
-            later.listing(by=os.path.basename(os.path.realpath(".")))
+            later.listing(everything=True, by=os.path.basename(os.path.realpath(".")))
             return 0
         if arguments.command == "new":
             print(new())

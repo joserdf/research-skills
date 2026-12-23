@@ -334,11 +334,17 @@ class LaterTest(unittest.TestCase):
     def test_retro_later_lists_the_entries_captured_by_the_experiment(self):
         self.add("topic:mine", by=NAME, phrase="Came up here.")
         self.add("topic:other", phrase="Came up in another session.")
+        self.add("topic:gone", by=NAME, phrase="Dropped since.")
+        head, tail = read(self.queue).split("## topic:gone")
+        write(self.queue, head + "## topic:gone" + tail.replace(
+            "**Status:** new", "**Status:** dropped: off topic (approved by the user 2026-12-20)", 1))
         listed = self.call(RETRO, "later", cwd=os.path.join(self.project, "experiments", NAME))
         self.assertEqual(listed.returncode, 0, listed.stderr)
         self.assertIn("topic:mine", listed.stdout)
         self.assertIn("Came up here.", listed.stdout)
+        self.assertIn("topic:gone", listed.stdout)  # every entry the experiment captured, settled ones too
         self.assertNotIn("topic:other", listed.stdout)
+        self.assertNotIn("problem:", listed.stdout)
 
     def test_the_queue_is_written_in_the_project_folder_from_a_worktree(self):
         tree = os.path.join(self.project, ".worktrees", NAME)

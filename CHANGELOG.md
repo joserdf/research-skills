@@ -173,7 +173,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   beamer skill (MIT), K-Dense's scientific-slides (MIT) and minorun365's marp
   skill (Apache 2.0); nothing is vendored.
 - **Upgrade:** install the `slides` skill beside `paper` and `voice`, and
-  re-run setup so that `slides/` is a shared folder. A slides voice should
+  re-run setup: it recopies the harness, whose `worktrees.py` now lists
+  `slides/` among the folders every session shares. A slides voice should
   write its pace as "N seconds per slide" or "N slides per minute".
 
 ### Changed
