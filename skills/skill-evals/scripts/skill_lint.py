@@ -41,6 +41,7 @@ TRIGGER = re.compile(r"\b(use (it |this |this skill )?(when|whenever|for|before|
 TICKED = re.compile(r"`([^`\s]+)`")
 LINKED = re.compile(r"\]\(([^)\s]+)\)")
 NAMED_SKILL = re.compile(r"(?:`([a-z0-9-]+)`|\b([a-z0-9-]+))\s+skill's")
+SKILL_AFTER = re.compile(r"^\s+(?:of|in) the (?:`([a-z0-9-]+)`|([a-z0-9-]+)) skill\b")
 PLACEHOLDER = re.compile(r"[<>*{}$]|\.\.\.")
 PATTERN = re.compile(r"[\w./-]*(?:<[\w-]+>|\{[^}\s]*\})[\w./<>{}-]*\.\w+")
 LINES = 500
@@ -96,15 +97,19 @@ def clean(token):
     return token[2:] if token.startswith("./") else token
 
 
-def named_skill(before, folders):
-    """The skill named last ("the `experiment-report` skill's") in the sentence that leads to a path, or None."""
+def named_skill(before, folders, after=""):
+    """The skill a path belongs to by the text around it, or None: "`x` of the `voice` skill" right after
+    the path, else the skill named last ("the `experiment-report` skill's") in the sentence that leads to it."""
+    following = SKILL_AFTER.match(after)
+    if following and (following.group(1) or following.group(2)) in folders:
+        return following.group(1) or following.group(2)
     sentence = re.split(r"[.!?]\s", before)[-1]
     names = [one or two for one, two in NAMED_SKILL.findall(sentence)]
     names = [name for name in names if name in folders]
     return names[-1] if names else None
 
 
-def target(root, skill, folders, token, before, here):
+def target(root, skill, folders, token, before, here, after=""):
     """Where a path named in a skill's text should be, or None when it is not a path of a skill."""
     if PLACEHOLDER.search(token) or "://" in token or token.startswith(("/", "~", "-")) or "/" not in token.rstrip("/"):
         return None
@@ -116,7 +121,7 @@ def target(root, skill, folders, token, before, here):
     marker = re.search(r"(?:^|/)skills/([a-z0-9-]+)/(.+)$", token)
     if marker:
         return os.path.join(root, marker.group(1), marker.group(2))
-    owner = named_skill(before, folders) or skill
+    owner = named_skill(before, folders, after) or skill
     first = token.split("/")[0]
     if first in RESOURCE_DIRS or (first and os.path.isdir(os.path.join(root, owner, first))):
         return os.path.join(root, owner, token)
@@ -135,7 +140,7 @@ def references(root, skill, folders, path):
                 else:
                     before = " ".join(lines[max(0, number - 4):number - 1] + [line[:match.start()]])
                 token = clean(match.group(1))
-                wanted = target(root, skill, folders, token, before, os.path.dirname(path))
+                wanted = target(root, skill, folders, token, before, os.path.dirname(path), line[match.end():])
                 if wanted and not os.path.exists(wanted):
                     missing.append((number, token))
     return missing

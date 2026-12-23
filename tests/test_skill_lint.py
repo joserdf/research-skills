@@ -95,7 +95,8 @@ class LintTest(unittest.TestCase):
             "Our own `references/missing.md` too.\n"
             "A placeholder `references/<name>.md`, a folder `assets/` and a project path `figures/plot.pdf` are skipped.\n"
             "The harness: `.agents/skills/report/references/writing.md` and [a link](references/nope.md).\n"
-            "| kind | the `report` skill's notes | `references/own.md` |\n"))
+            "| kind | the `report` skill's notes | `references/own.md` |\n"
+            "Ours ends. Then `references/writing.md` of the `report` skill, and `references/plan.md` in the report skill.\n"))
         write(os.path.join(self.root, "poster", "references", "own.md"), "x\n")
         write(os.path.join(self.root, "poster", "references", "deep.md"),
               "See `../SKILL.md` and `../report/SKILL.md` and `../../poster/references/own.md` and `../gone.md`.\n")
@@ -104,6 +105,7 @@ class LintTest(unittest.TestCase):
             "poster/SKILL.md:7: names references/style.md which does not exist",
             "poster/SKILL.md:8: names references/missing.md which does not exist",
             "poster/SKILL.md:10: names references/nope.md which does not exist",
+            "poster/SKILL.md:12: names references/plan.md which does not exist",
             "poster/references/deep.md:1: names ../gone.md which does not exist",
         ]))
 
