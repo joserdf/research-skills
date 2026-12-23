@@ -199,17 +199,30 @@ def frozen_check(folder, data):
             raise Refusal("A decided direction review was edited; restore its recorded version and start a new review.")
 
 
+def file_mode(path):
+    """The mode a rewrite of path keeps: the file's own, else what a plain open() would give."""
+    try:
+        return os.stat(path).st_mode & 0o777
+    except OSError:
+        mask = os.umask(0)
+        os.umask(mask)
+        return 0o666 & ~mask
+
+
 def append(folder, data, kind, **fields):
+    """Write the journal with one more event, atomically; data gains the event only once it is written."""
     event = dict(fields, id=len(data["events"]) + 1, kind=kind, date=datetime.date.today().isoformat())
-    data["events"].append(event)
+    journal = os.path.join(folder, JOURNAL)
     fd, temporary = tempfile.mkstemp(prefix=".direction-", dir=folder)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(data, indent=2, sort_keys=True) + "\n")
-        os.replace(temporary, os.path.join(folder, JOURNAL))
+            handle.write(json.dumps(dict(data, events=data["events"] + [event]), indent=2, sort_keys=True) + "\n")
+        os.chmod(temporary, file_mode(journal))
+        os.replace(temporary, journal)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
+    data["events"].append(event)
     return event
 
 

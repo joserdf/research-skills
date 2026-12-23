@@ -429,6 +429,26 @@ class DirectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "direction.py seal"):
             reviews.seal(path, ["PLAN.md"])
 
+    def test_append_keeps_the_journal_mode_and_leaves_data_alone_on_failure(self):
+        data = {"events": []}
+        mask = os.umask(0o022)
+        try:
+            direction.append(self.folder, data, "note")
+        finally:
+            os.umask(mask)
+        journal = os.path.join(self.folder, direction.JOURNAL)
+        self.assertEqual(os.stat(journal).st_mode & 0o777, 0o644)
+        os.chmod(journal, 0o664)
+        direction.append(self.folder, data, "note")
+        self.assertEqual(os.stat(journal).st_mode & 0o777, 0o664)
+        self.assertEqual([event["id"] for event in data["events"]], [1, 2])
+        with mock.patch.object(direction.os, "replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                direction.append(self.folder, data, "note")
+        self.assertEqual(len(data["events"]), 2)
+        self.assertEqual(len(json.loads(direction.read(journal))["events"]), 2)
+        self.assertEqual([name for name in os.listdir(self.folder) if name.startswith(".direction-")], [])
+
     def test_python_36_and_no_bytecode(self):
         ast.parse(direction.read(SCRIPT), feature_version=(3, 6))
         self.approved()
