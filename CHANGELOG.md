@@ -9,6 +9,25 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- `skill-evals`: every case also runs a baseline arm, the same workspace with
+  the case's skills not installed (the harness stays), saved as
+  `<case>/<agent>-no-skill/`; a skill check on a skill the arm does not
+  install is `n/a`, and `baseline: false` skips the arm. New checks
+  `skills_loaded` (the exact set of loaded skills) and `skill_not_loaded`.
+  Trigger files `evals/triggers/<skill>.yaml` (`should_trigger` and
+  `should_not_trigger`, 6 + 6 per skill for review/revise, investigate/
+  literature, later/ingest/literature and experiment/brainstorm) run through
+  `evals.py trigger` with a deterministic 60/40 train/test split,
+  `--split` and `--skill`, and 10 `evals/cases/trigger-*.yaml` pair cases
+  check that a prompt loads its skill and only it. `check` takes several
+  folders. `meta.json` records `usage` (input/output tokens and cost) from the
+  agent's transcript when it reports it; `report` gains Tokens and Cost
+  columns and `drift` a Cost column.
+- **Upgrade:** reinstall the `skill-evals` skill (or keep its `scripts/`
+  folder with the new `evals.py` and `claude_sdk.py`). Runs made with the old
+  script have no `-no-skill` arm; rerun them to get baselines, and expect a
+  set of cases to cost about twice as much as before.
+
 - Direction checkpoint before validators and reporting, including reproductions:
   a fresh review compares the original criterion and visible baseline, classifies
   gaps and recommends proceed/change-approach/stop; the user decides explicitly.

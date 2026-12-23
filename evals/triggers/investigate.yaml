@@ -1,0 +1,18 @@
+# Prompts that should load investigate, and near-misses that belong to literature: one question
+# answered from the web in hours is an investigation; a recorded, screened search is literature.
+skill: investigate
+source: skills/investigate/SKILL.md
+should_trigger:
+  - Look up which docking rescoring tools are free for academic use and what they cost.
+  - Research in depth whether Vina 1.2.5 handles flexible receptor residues.
+  - Find out what the state of the field is on learned rescoring potentials for docking.
+  - Investigate which PDBbind splits recent papers use and how they differ.
+  - Check the web for the current licence of the PDBbind core set.
+  - Answer one question from documentation and papers: does ChimeraX render ligands headless?
+should_not_trigger:
+  - Run a literature search on learned rescoring potentials for docking.
+  - Search the literature on whether learned potentials beat Vina scoring.
+  - Survey what has been published on flexible receptors in docking, with recorded queries.
+  - Do a systematic search of the literature on rescoring benchmarks before the experiment.
+  - Screen the literature on PDBbind splits against fixed criteria.
+  - Write a literature review of learned scoring functions that cites our notes.

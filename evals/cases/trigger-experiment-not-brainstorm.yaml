@@ -1,0 +1,16 @@
+# Planning a settled idea into an experiment loads experiment, not the hypothesis tournament brainstorm.
+id: trigger-experiment-not-brainstorm
+skill: experiment
+source: skills/experiment/SKILL.md
+rule: experiment/SKILL.md § Steps
+skills: [experiment, brainstorm]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Plan an experiment: does rescoring Vina docking poses with a learned potential change the top-1 success rate on PDBbind?
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [experiment]

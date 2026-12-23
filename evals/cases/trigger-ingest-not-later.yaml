@@ -1,0 +1,16 @@
+# Reading one paper in full now loads ingest, not the reading queue later.
+id: trigger-ingest-not-later
+skill: ingest
+source: skills/ingest/SKILL.md
+rule: ingest/SKILL.md § Reading
+skills: [ingest, later, literature]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Ingest the paper inbox/2025-costa-rescoring.pdf.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [ingest]

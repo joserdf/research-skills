@@ -26,27 +26,34 @@ Every question to the user goes through the user-question tool
    checks what needs no agent (see Lint below). Fix every `FAIL` before a
    run: a broken reference makes a run fail for a reason no case is about.
 1. **Find the cases.** A case folder holds `cases/<id>.yaml` and the fixtures
-   they use (see `references/cases.md`). The research-skills repository keeps
-   its own at `evals/`; the user's cases for their own skills live wherever
-   they like, outside the skills they test if those are installed copies. To
-   write a case, take one rule, name the file and heading it comes from, and
-   make the situation the smallest one in which an agent could break it.
-   Prefer checks the transcript can settle; use a `grader` question only for
-   what no pattern can judge.
-2. **Check them.** `python3 scripts/evals.py check <cases>`. Fix every problem
-   it lists. For a new case, `run ... --setup-only` builds its workspace
-   without an agent, so the setup can be looked at before it costs a run.
+   they use (see `references/cases.md`). A trigger folder holds
+   `triggers/<skill>.yaml`: prompts that should load the skill and near-misses
+   that should not, each a small case of its own. The research-skills
+   repository keeps both under `evals/`; the user's cases for their own skills
+   live wherever they like, outside the skills they test if those are installed
+   copies. To write a case, take one rule, name the file and heading it comes
+   from, and make the situation the smallest one in which an agent could break
+   it. Prefer checks the transcript can settle; use a `grader` question only
+   for what no pattern can judge.
+2. **Check them.** `python3 scripts/evals.py check <cases> [<triggers>...]`.
+   Fix every problem it lists. For a new case, `run ... --setup-only` builds
+   its workspace without an agent, so the setup can be looked at before it
+   costs a run.
 3. **Agree on the run.** Ask which agents (`claude`, `opencode`, `codex`;
    `claude-cli` is `claude -p` with no question tool), how many runs per case
    (3 by default; agents vary, and one run says little), which model where it
    matters (opencode needs `--model`), and where the results go: a folder
    outside every repository, such as `~/skill-evals/<date>`. Say what it
    costs: each run is a full agent session, minutes long, on the user's own
-   logins and quota.
+   logins and quota, and every case runs twice (with and without its skills),
+   so the cost is double that of the cases.
 4. **Run.**
    `python3 scripts/evals.py run --cases <cases> --skills <skills folder> --agent <agent> --out <results> [--runs 3] [--case <id>]...`.
-   Run it in the background for long sets and tell the user when it is done.
-   It grades as it ends and prints a table.
+   For trigger prompts, `python3 scripts/evals.py trigger --triggers <triggers> --skills <skills folder> --agent <agent> --out <results> [--split train|test|all] [--skill <name>]`:
+   each prompt runs with the skill's `skills` installed, or every skill when
+   the file names none, and passes when the named skill loads, or when it
+   stays unloaded for a near-miss. Run it in the background for long sets and
+   tell the user when it is done. It grades as it ends and prints a table.
 5. **Grade the open questions.** When it reports grader questions queued, run
    `python3 scripts/evals.py judge <results>` (a tool-less `claude -p`; or
    `--with opencode|codex`). The grader sees the transcript and the files
@@ -55,7 +62,8 @@ Every question to the user goes through the user-question tool
    `evals.py verdict <results> <item> pass|fail --reason "..."`.
 6. **Compare.** `python3 scripts/evals.py drift <old results> <new results>`
    puts the pass rates of two versions side by side and marks each
-   REGRESSION, improved or same.
+   REGRESSION, improved or same. `report` and `drift` show the mean seconds,
+   tokens and cost of each row when the agent's transcript reports them.
 7. **Tell the user** the pass rate per case and agent, each failing check with
    its reason (from `report` and each run's `grades.json`), and what in the
    skill's text the failures point to. A case that fails is a finding about
@@ -69,8 +77,19 @@ Each run is a fresh session, `<results>/<case>/<agent>/run-<n>/`:
 - `workspace/`: the fixture after the run, with the skills under test in
   `.agents/skills/` (linked from `.claude/skills/` for Claude);
 - `raw.jsonl` (what the agent printed), `events.jsonl` (the same, in one shape
-  for every agent), `stderr.txt`, `meta.json` (agent, model, the skills'
-  commit and a hash of their files, seconds, status), `grades.json`.
+  for every agent), `stderr.txt`, `meta.json` (agent, arm, the skills
+  installed, model, the skills' commit and a hash of their files, seconds,
+  status, usage when the transcript reports it), `grades.json`.
+
+Every case runs twice: the skill arm above, and the baseline arm in
+`<results>/<case>/<agent>-no-skill/run-<n>/`, the same workspace with the
+case's skills not installed (the harness stays). It shows what the agent does
+without the skill, so a case the baseline already passes is a case the skill
+adds nothing to. A check that names a skill the arm does not install is `n/a`
+there; the report lists the baseline as `<agent> (no skill)`. A case with
+`baseline: false` skips the arm, and trigger cases always do. `trigger`
+installs the skill's `skills`, or every skill when the file names none, and
+runs no baseline arm.
 
 When the agent asks a question, the runner answers it: with the case's scripted
 answer when one matches, else the option marked recommended, else the first.
@@ -124,6 +143,11 @@ such as `paper-<lang>.tex`, or a Python import). `vendor/` folders are
 skipped. The research-skills test suite runs it on its own `skills/`.
 
 ## What a check can see
+
+`skill_loaded`, `skill_not_loaded` and `skills_loaded` read what the agent
+loaded: a call to its skill tool, or a read or shell command naming
+`skills/<name>/SKILL.md`. A skill loaded through a subagent counts for Claude
+and opencode, not codex, whose transcript shows nothing inside one.
 
 The agents' headless transcripts differ. Claude shows tool batches, what its
 subagents do, and calls to its question tool. opencode shows batches and its

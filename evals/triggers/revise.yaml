@@ -1,0 +1,18 @@
+# Prompts that should load revise, and near-misses that belong to review: editing a text is not
+# reviewing it, and asking for reviewers is not an editing task.
+skill: revise
+source: skills/revise/SKILL.md
+should_trigger:
+  - Revise the abstract of the paper for clarity and padding.
+  - Rewrite the introduction so it reads less like generated prose.
+  - Tighten the wording of the report's discussion section, keeping every number.
+  - Polish this paragraph in my voice; do not change what it claims.
+  - Fix the awkward sentences in the summary draft.
+  - Make the methods section read like a human wrote it.
+should_not_trigger:
+  - Review the plan of the experiment poses with the methods and statistician roles.
+  - Get a fresh panel of reviewers on the report of the experiment poses before it is final.
+  - Have a hostile reader look at this paper section before I send it out.
+  - Run a direction check on the experiment poses before its validators.
+  - I want the statistics role to check the analysis in the plan of the experiment poses.
+  - Do a cold read of the paper abstract as a reviewer who has never seen this project.

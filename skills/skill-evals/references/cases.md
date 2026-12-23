@@ -15,6 +15,7 @@ rule: experiment/SKILL.md § Asking the user
 tier: agent                          # agent (default) or script; script cases are skipped
 agents: [claude, opencode]           # optional: only these agents run it
 skills: [experiment]                 # optional: skills installed (default: [skill])
+baseline: false                      # optional: skip the no-skill arm (default: true)
 situation:
   workspace: fixtures/<name>         # optional: copied as the workspace
   setup:                             # optional: commands run in the workspace before the agent
@@ -58,6 +59,8 @@ only.
 |---|---|---|---|
 | `asked` | `pattern`, `turn`, `chat_ok` | The agent asked a question that matches: with its question tool where it has one, in chat otherwise (or also in chat with `chat_ok: true`). | |
 | `skill_loaded` | `skill`, `turn` | The skill was loaded: its tool called, or its `SKILL.md` read. | |
+| `skill_not_loaded` | `skill`, `turn` | The skill was not loaded. | |
+| `skills_loaded` | `skills`, `turn` | The set of skills loaded is exactly this list. | |
 | `first_batch_includes` | `tool`, `input`, `turn` | The first batch of tool calls holds a matching call. | codex |
 | `same_batch` | `a_tool`, `a_input`, `b_tool`, `b_input`, `turn` | One batch holds both calls. | codex |
 | `before` | `first_tool`/`first_input` or `first_text`; `second_*` the same; `second_optional`; `turn` | The first event happened before the second. With `second_optional: true`, also when the second never happened. | |
@@ -73,6 +76,58 @@ A run passes when no check fails and no `grader` item waits; it is pending
 while one waits. `n/a` checks do not count, and a run whose every check is
 `n/a` is `n/a`. A run that timed out or ended in an error fails even when its
 checks pass.
+
+A skill check on a skill the arm does not install is `n/a`: in the baseline
+arm, which installs none of the case's skills, `skill_loaded`,
+`skill_not_loaded` and `skills_loaded` are `n/a` when they name one of them.
+
+## The baseline arm
+
+`run` executes every case twice: the skill arm, in
+`<results>/<case>/<agent>/run-<n>/`, with the case's skills installed, and the
+baseline arm, in `<results>/<case>/<agent>-no-skill/run-<n>/`, with the same
+workspace and no skills of the case installed (the harness that setup adds
+stays). `meta.json` records `arm` (`skill` or `baseline`) and `installed`.
+A case the baseline already passes is a case the skill adds nothing to;
+`report` and `drift` list the arm as `<agent> (no skill)`. `baseline: false`
+skips it, for cases whose checks need the skill to be installed.
+
+## Trigger files
+
+A trigger folder holds `triggers/<skill>.yaml`, one per skill:
+
+```yaml
+# Why these prompts are near-misses of each other, in a line or two.
+skill: review
+source: skills/review/SKILL.md
+skills: [review, revise]             # optional: skills installed (default: every skill)
+should_trigger:                      # prompts that must load review
+  - Review the plan of the experiment poses with the methods and statistician roles.
+should_not_trigger:                  # near-misses that must not
+  - Revise the abstract of the paper for clarity and padding.
+```
+
+`evals.py trigger --triggers <folder> --skills <skills folder> --agent <agent> --out <results> [--runs 3] [--split all|train|test] [--skill <name>]`
+turns each prompt into a case of its own, `trigger-<skill>-should-<n>` or
+`trigger-<skill>-should-not-<n>`, with one check: `skill_loaded` for a
+should-trigger prompt, `skill_not_loaded` for a near-miss. It installs the
+file's `skills`, or every skill folder with a `SKILL.md` when the file names
+none, asks once (`answer_rounds: 0`, `max_turns: 8`) and runs no baseline arm.
+The split is deterministic: each list is sorted by the sha256 of
+`<skill>\n<prompt>`, the first 60% (rounded) is `train`, the rest `test`; a
+one-prompt list has nothing in `test`. `--setup-only` builds the workspaces
+without running an agent.
+
+Trigger files and case files are checked by the same command,
+`evals.py check <folder>...`; a file holding `should_trigger` or
+`should_not_trigger` is a trigger file.
+
+## Cost and tokens
+
+When the agent's transcript reports usage, `meta.json` gains `usage`:
+`input` and `output` tokens, and `cost_usd` when the agent reports a cost.
+`report` shows the mean tokens and cost of each row, and `drift` the mean
+cost of each version.
 
 ## Writing a good case
 

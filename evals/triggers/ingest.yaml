@@ -1,0 +1,18 @@
+# Prompts that should load ingest, and near-misses that belong to later or literature: reading one
+# paper in full now is ingest; queueing it for later or searching the field is not.
+skill: ingest
+source: skills/ingest/SKILL.md
+should_trigger:
+  - Ingest the paper inbox/2025-costa-rescoring.pdf.
+  - Read this paper in full and write its literature note: literature/notes inbox/2025-costa.pdf.
+  - Add the paper doi:10.1021/acs.jcim.0c00532 to the project as a literature note.
+  - Write the note for 2024-silva-gnn from the source we already saved.
+  - Read 2025-costa-rescoring and record its takeaway, findings and gaps.
+  - Ingest this paper so we can cite it in the report.
+should_not_trigger:
+  - Queue this paper to read later: doi:10.1021/acs.jcim.0c00532.
+  - Put learned rescoring potentials on my reading list; I will get to it after this experiment.
+  - Add this topic to the reading queue: equivariant scoring functions.
+  - Triage my reading queue, starting with the oldest entry.
+  - Run a literature search on learned rescoring potentials for docking.
+  - Survey what has been published on flexible receptors in docking, with recorded queries.

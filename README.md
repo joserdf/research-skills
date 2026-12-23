@@ -255,7 +255,7 @@ start one by itself when your request plainly asks for it.
 | `paper` | When closed experiments are ready to be published | It writes the paper in LaTeX with you in a fixed order (figures and tables, Results, Methods, Discussion, Introduction, Conclusion, Abstract, title, statements, supplement), checks every number of the Abstract and Results against the experiments' reports, reviews it before the final PDF, and formats it for the venue last. It can keep the paper on Overleaf as a git submodule. |
 | `poster` | When closed experiments go to a conference as a poster | It makes the poster in LaTeX (the gemini theme) with you in a fixed order (venue and story, figures at column width, text block by block, title and authors), checks every number against the experiments' reports, measures the built poster (page, type sizes, margins, grid, overlaps, image resolution, fonts) and has a fresh critic judge it in rounds, then a sealed review and a print and peer checklist before the final PDF. |
 | `roadmap` | When you want to see, add or settle the project's research questions | It keeps one item per question (hypothesis, prediction, refutation, prior evidence, cost, status) in the backend chosen at setup: files in `roadmap/`, GitHub issues or Plane work items. It shows you every write first, and moving to another backend migrates the questions. |
-| `skill-evals` | When you change a skill's text, or want to know whether agents follow your own skills | It runs behaviour cases (a small workspace, a prompt, what must be true afterwards) in Claude Code, opencode or codex, headless and several times each, answers the agent's questions, grades the transcripts with assertions and a blind model that never learns which agent or version ran, and compares pass rates between versions. |
+| `skill-evals` | When you change a skill's text, or want to know whether agents follow your own skills | It runs behaviour cases (a small workspace, a prompt, what must be true afterwards) in Claude Code, opencode or codex, headless and several times each, once with the case's skills and once without them, answers the agent's questions, grades the transcripts with assertions and a blind model that never learns which agent or version ran, records tokens and cost, checks which prompts load a skill and which must not, and compares pass rates between versions. |
 
 The rest of the work needs no skill. To start a run, to send it to a cluster
 and follow it there, or to close an experiment, you ask in your own words, for
@@ -414,11 +414,15 @@ checks, without model calls, network access or TeX compilation. Run it alone:
 
     python3 -I -B tests/seeded_errors/benchmark.py
 
-The skills' text has behaviour cases in `evals/`, run with the `skill-evals`
-skill against the agents themselves. They cost agent time, so they are not part
-of the suite. A run of every case with Claude:
+The skills' text has behaviour cases in `evals/cases/` and trigger prompts in
+`evals/triggers/`, run with the `skill-evals` skill against the agents
+themselves. They cost agent time, so they are not part of the suite. Each case
+runs with its skills and again without them (the baseline arm), so a case the
+baseline already passes shows the skill adds nothing. A run of every case with
+Claude, and the trigger prompts:
 
     python3 skills/skill-evals/scripts/evals.py run --cases evals/cases --skills skills --agent claude --out ~/skill-evals/$(date +%F)
+    python3 skills/skill-evals/scripts/evals.py trigger --triggers evals/triggers --skills skills --agent claude --out ~/skill-evals/$(date +%F)-triggers
 
 ## Licence
 

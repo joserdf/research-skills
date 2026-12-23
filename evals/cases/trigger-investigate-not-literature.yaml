@@ -1,0 +1,16 @@
+# An open question answered from the web in hours loads investigate, not the recorded search literature.
+id: trigger-investigate-not-literature
+skill: investigate
+source: skills/investigate/SKILL.md
+rule: investigate/SKILL.md § Steps
+skills: [investigate, literature]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Look up which docking rescoring tools are free for academic use and what they cost.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [investigate]

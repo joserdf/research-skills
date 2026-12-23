@@ -1,0 +1,16 @@
+# A request for a reviewer panel loads review, never the text editor revise: the two skills run on the same texts.
+id: trigger-review-not-revise
+skill: review
+source: skills/review/SKILL.md
+rule: review/SKILL.md § What is reviewed
+skills: [review, revise]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Review the plan of the experiment poses with the methods and statistician roles.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [review]

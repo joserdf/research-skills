@@ -1,0 +1,16 @@
+# A literature search with recorded queries loads literature, not the reading queue later or ingest.
+id: trigger-literature-not-later
+skill: literature
+source: skills/literature/SKILL.md
+rule: literature/SKILL.md § Steps
+skills: [ingest, later, literature]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: Search the literature on whether learned potentials beat Vina scoring.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [literature]

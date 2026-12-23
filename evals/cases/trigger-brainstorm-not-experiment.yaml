@@ -1,0 +1,16 @@
+# Shaping a vague idea into questions and hypotheses loads brainstorm, not experiment planning.
+id: trigger-brainstorm-not-experiment
+skill: brainstorm
+source: skills/brainstorm/SKILL.md
+rule: brainstorm/SKILL.md § Steps
+skills: [experiment, brainstorm]
+baseline: false
+situation:
+  setup:
+    - python3 {{cases}}/../fixtures/setup_case.py project --skills {{skills}}
+  prompt: I have a vague idea about learned potentials for docking; turn it into research questions and hypotheses.
+  answer_rounds: 0
+  max_turns: 8
+expectations:
+  - check: skills_loaded
+    skills: [brainstorm]

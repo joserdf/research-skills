@@ -1,0 +1,18 @@
+# Prompts that should load later, and near-misses that belong to ingest or literature: a paper
+# kept to read later is queued, not read; asking to read one now is ingest, a search is literature.
+skill: later
+source: skills/later/SKILL.md
+should_trigger:
+  - Queue this paper to read later: doi:10.1021/acs.jcim.0c00532.
+  - Put learned rescoring potentials on my reading list; I will get to it after this experiment.
+  - Add this topic to the reading queue: equivariant scoring functions.
+  - Triage my reading queue, starting with the oldest entry.
+  - Rank the reading queue against the open roadmap questions.
+  - Save this arXiv paper (arxiv:2103.10976) for later, it came up in the search.
+should_not_trigger:
+  - Read this paper in full and write its literature note: literature/notes inbox/2025-costa.pdf.
+  - Ingest the paper doi:10.1021/acs.jcim.0c00532 into the project.
+  - Run a literature search on learned rescoring potentials for docking.
+  - Search the literature on whether learned potentials beat Vina scoring.
+  - Survey what has been published on flexible receptors in docking, with recorded queries.
+  - Write a literature note for 2024-silva-gnn from the source we already saved.
