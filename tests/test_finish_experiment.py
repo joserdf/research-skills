@@ -46,6 +46,7 @@ def filled(name):
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
@@ -162,6 +163,35 @@ class FinishExperimentTest(unittest.TestCase):
             self.assertEqual(handle.read(), "a,b\n1,2\n")
         self.assertTrue(os.path.isfile(os.path.join(merged, "runs", run, "summary.json")))
         self.assertFalse(os.path.exists(os.path.join(merged, "report")))
+
+    def test_a_closed_experiment_is_reopened_back_at_verifying(self):
+        reopen = [sys.executable, SCRIPT, "reopen", self.name, "--words"]
+        self.set_status("finished")
+        self.assert_finished(self.finish(), "Finish experiment " + self.name)
+        self.assert_refused(self.run_in(self.project, reopen + ["  "]), "Record the user's words")
+        self.assert_refused(self.run_in(self.project, [sys.executable, SCRIPT, "reopen", "nothing", "--words", "x"]),
+                            "There is no experiment nothing")
+        reopened = self.run_in(self.project, reopen + ["Reopen it to add the paper's citations."])
+        self.assertEqual(reopened.returncode, 0, reopened.stderr)
+        self.assertEqual(reopened.stdout.strip(), self.worktree)
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", folder=self.worktree), self.name)
+        self.assertEqual(self.git("status", "--porcelain", folder=self.worktree), "")
+        self.assertEqual(self.git("log", "-1", "--format=%s", folder=self.worktree),
+                         "Reopen experiment {}: Reopen it to add the paper's citations.".format(self.name))
+        with open(os.path.join(self.experiment, "STATE.md")) as handle:
+            state = handle.read()
+        self.assertIn("**Phase:** `verifying`", state)
+        self.assertIn("Amend PLAN.md", state)
+        with open(os.path.join(self.experiment, "README.md")) as handle:
+            self.assertIn("**Status:** `active`", handle.read())
+        with open(os.path.join(self.experiment, "DIRECTION.json")) as handle:
+            event = json.load(handle)["events"][-1]
+        self.assertEqual((event["kind"], event["reason"]),
+                         ("reopen", "Reopened after closing: Reopen it to add the paper's citations."))
+        sys.path.insert(0, TOOLS)
+        import direction
+        self.assertIn("fresh direction checkpoint", " ".join(direction.problems(self.experiment, "reporting")))
+        self.assert_refused(self.run_in(self.project, reopen + ["again"]), "still has a worktree")
 
     def test_an_abandoned_experiment_is_merged_too(self):
         self.set_status("abandoned")

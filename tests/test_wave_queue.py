@@ -45,6 +45,7 @@ def filled(name, waves=""):
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n" + waves).replace("`planning`", "`executing`")
 
 

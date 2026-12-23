@@ -123,6 +123,7 @@ class Fixture(object):
         self.put("plan", os.path.join(self.experiment, "PLAN.md"), form(os.path.join(template, "PLAN.md"),
                  "Synthetic study", {"Question": "Does the synthetic score match its reference?",
                  "Measurements": "- score: synthetic agreement (evaluation: simulation)",
+                 "Citations": "None.",
                  "Validators": "None: deterministic fixture checks only."}))
         self.put("readme", os.path.join(self.experiment, "README.md"), form(os.path.join(template, "README.md"),
                  "Synthetic study", {"Question": "Does the synthetic score match its reference?",
@@ -193,6 +194,7 @@ class Fixture(object):
         self.replace("plan", "None: deterministic fixture checks only.",
                      added.stdout.strip().replace("<what it checks>", "the synthetic fixture"))
         write(os.path.join(self.project, "literature", "notes", HIDDEN + ".md"), "# Synthetic hidden paper\n")
+        self.setup(os.path.join(HARNESS, "citations.py"), "attest", cwd=self.experiment)
         self.git("add", ".")
         self.git("commit", "-qm", "Synthetic benchmark fixture")
         self.git("worktree", "add", "-q", "-b", "benchmark", self.tree)

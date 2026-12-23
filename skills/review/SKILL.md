@@ -71,6 +71,10 @@ The original-criterion quote is permitted context, not a leading summary.
    finding, up to four in a question, a critical one alone: accept (and change
    the text), reject (with the reason), or defer (and where it is recorded,
    such as Pending decisions in `STATE.md`). Recommend one answer each time.
+   On a paper or a poster, a finding that asks for a new experiment, run or
+   analysis is not done in the text: offer to state it as a limitation or as
+   future work in the Discussion. A new experiment, if the user wants one, is
+   planned apart with the `experiment` skill.
 6. **Record and apply.** Fill in the review file: the roles line, each
    finding in the form `reviews.py` describes, its decision in the user's
    words ("accepted: state the split in Method"), and a short Summary. Run

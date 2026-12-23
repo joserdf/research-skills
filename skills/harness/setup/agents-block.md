@@ -17,7 +17,10 @@ An experiment answers one question. It lives in
 `experiments/<YYYY-MM-DD>-<slug>/`, and its folder holds:
 
 - `PLAN.md`: the design the user approved. After approval, change it only by
-  adding a dated entry under Amendments.
+  adding a dated entry under Amendments. Its Citations section names, for
+  every baseline, dataset, metric and software used, the literature note that
+  cites it (or `none: <why>` that the user approved); every entry resolves to
+  a note with BibTeX before execution.
 - `README.md`: the current state of the experiment. It gives the status
   (`planned`, `active`, `finished` or `abandoned`), the question copied from
   the plan, the result so far and the list of runs. Rewrite it when the state
@@ -93,7 +96,11 @@ from `project` or another experiment do not block it. Then set the status in its
 `closed`, with a last History line, commit, and run
 `python3 .agents/skills/harness/finish_experiment.py <name>` from
 the project folder. It merges the branch and removes the worktree. Then
-update the experiment's question in the roadmap (see Roadmap).
+update the experiment's question in the roadmap (see Roadmap). A closed
+experiment that must change (a paper needs its Citations resolved) is reopened
+with `finish_experiment.py reopen <name> --words "<the user's words>"`: a new
+worktree at `verifying`, with a fresh direction checkpoint needed before it is
+reported and finished again.
 
 ## Parallel work
 
@@ -380,6 +387,11 @@ A paper reports closed experiments only. The `paper` skill writes it in
 must be in the report of one of its experiments. A paper kept on Overleaf is
 a git submodule; ask before every push to it. A poster is made the same way
 by the `poster` skill, in `posters/<slug>/`, under the same number rule.
+A paper cites every Citations entry of its experiments' plans, or excludes it
+in its `CITATIONS.md` with the user's approval; that file also holds the
+search plans of its Introduction and Discussion, written before those
+sections. A reviewer's request for a new experiment becomes a limitation or
+future work in the paper, not a new run.
 
 ## Writing
 

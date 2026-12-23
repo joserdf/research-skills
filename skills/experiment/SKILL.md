@@ -162,6 +162,16 @@ These are always settled:
   of their own. Where a question does
   not apply (one deterministic run), say why in one line instead of skipping
   it.
+- **The citations**, once Inputs, Method and Measurements are settled: every
+  baseline, dataset, metric and software the experiment uses, one line each
+  under Citations in `PLAN.md` (the template gives the form). Each one names
+  the literature note that cites it, with its BibTeX entry; ingest the missing
+  papers with the `ingest` skill. An item that needs no citation (a tool
+  written for this experiment) gets
+  `none: <why> (approved by the user <date>)`, and only after the user agrees.
+  Check Inputs, Method and Measurements against the list for omissions: this
+  list is what the paper cites later. `check_experiment.py` refuses the phase
+  `executing` while an entry does not resolve to a note with BibTeX.
 - **The slug of the experiment**, before it is created.
 
 The other decisions cover what you could not settle yourself, such as the data,

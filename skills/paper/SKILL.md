@@ -10,6 +10,9 @@ project folder, a shared folder (`AGENTS.md`): write it in the project folder,
 never in a worktree, and commit it with `shared.py`. It holds:
 - `paper.tex` and `supplement.tex`, from a generic article template in
   English or Portuguese;
+- `CITATIONS.md`: the experiments' plan citations this paper leaves out, with
+  the user's approval, and the search plans of the Introduction and the
+  Discussion;
 - `STATE.md`: the experiments, the language, the venue, the voice and
   figure style answers, the steps in their fixed order, the next step and the
   history;
@@ -39,6 +42,13 @@ the user did not give.
 - **Citations come from the notes.** Cite with `\cite{<note name>}` only papers
   with a literature note that holds a BibTeX entry (the `ingest` skill).
   `paper.py build` writes `references.bib` from them.
+- **The plans' citations are cited.** Every entry with a note key in the
+  Citations of the experiments' `PLAN.md` is cited in `paper.tex` or
+  `supplement.tex`, or excluded under Exclusions in `CITATIONS.md` as
+  `- <experiment> <type> <name>: <why> (approved by the user <date>)`, only
+  after the user agrees. An experiment whose plan has unresolved Citations is
+  reopened (`finish_experiment.py reopen`, see the agents block), amended,
+  checked again and finished before the paper goes on.
 - **The steps go in order.** Tick a step in `STATE.md` only when the user
   approves it, and only after every step above it. A later session starts
   from Next step.
@@ -52,7 +62,9 @@ the user did not give.
    Overleaf. For Overleaf, read `references/overleaf.md` first.
 2. From the project folder run
    `python3 scripts/paper.py start <slug> --experiments <a>,<b> [--language en|pt] [--overleaf <git url>]`.
-   It refuses an experiment that is not closed or has no report.
+   It refuses an experiment that is not closed, has no report, or has
+   Citations in its `PLAN.md` that do not resolve to notes with BibTeX, and it
+   writes `CITATIONS.md`.
 3. **Voice.** Find the author's voice profile for the paper's language:
    `python3 <voice folder>/scripts/voice.py find <lang>`, with the `voice`
    folder beside this skill's folder. If there is one, ask whether to write in
@@ -86,11 +98,21 @@ commit after each step.
    symbol defined where it first appears.
 4. **Methods (draft).** Enough to reproduce each experiment: data, code
    versions, parameters, statistics, from the plans and the run records.
-5. **Discussion, paragraph by paragraph.** What the results mean, against the
-   literature, and their limits. Propose the point of each paragraph, agree
-   on it with the user, then write it.
-6. **Introduction, paragraph by paragraph.** The problem, what is known, the
-   gap, and the question this paper answers. Same way as the Discussion.
+5. **Discussion, paragraph by paragraph.** First the search plan, under
+   Discussion search plan in `CITATIONS.md`: the clusters of methods the
+   results are compared against, one `- Query: <query> (<databases>)` line
+   per query, and one outcome. Either run the search with the `literature` or
+   `investigate` skill and write `**Outcome:** searched: <its folder>`, or,
+   when the user agrees the notes already cover it,
+   `**Outcome:** existing notes: <why> (approved by the user <date>)`. Then
+   what the results mean, against the literature, and their limits. Propose
+   the point of each paragraph, agree on it with the user, then write it. A
+   reviewer's request for a new experiment becomes a limitation or future
+   work here.
+6. **Introduction, paragraph by paragraph.** First its search plan, under
+   Introduction search plan, the same way: the context it must cover, the
+   queries and one outcome. Then the problem, what is known, the gap, and the
+   question this paper answers. Same way as the Discussion.
 7. **Conclusion, paragraph by paragraph.** The answer, and nothing the Results
    did not show.
 8. **Abstract.** Context, question, methods, the main numbers, and the
@@ -131,15 +153,18 @@ commit after each step.
 
 - `python3 scripts/paper.py check`: from inside the paper folder. Lists the
   problems of `STATE.md`, figures without their script or data (or their
-  plan), TikZ drawn inline, citations without a note, and numbers that are in
-  no report.
+  plan), TikZ drawn inline, citations without a note, numbers that are in no
+  report, experiments whose plan Citations do not resolve, plan citations
+  neither cited nor excluded in `CITATIONS.md`, and the search plan of a
+  ticked Discussion or Introduction step without queries or with no single
+  outcome.
 - `python3 scripts/paper.py build`: writes `references.bib` and the drafts
   `build/paper.pdf` and `build/supplement.pdf`. It stops only on a citation
   without a note; it prints the other problems as warnings, with what the
   LaTeX log of each file says (`latexlog.py` of the harness; the `latex`
   skill, beside this one, says how to fix each item).
 - `python3 scripts/paper.py final`: writes `paper.pdf` and `supplement.pdf`
-  only when check passes, every step is ticked, no placeholder is left,
+  only when check passes (the citation checks included), every step is ticked, no placeholder is left,
   `venue/CHECKLIST.md` is all ticked, a sealed review of kind `paper`
   covers both files as they are, their claims files back every sentence
   that cites a note, every figure they include is unscaled and passes the

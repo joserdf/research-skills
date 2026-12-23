@@ -11,7 +11,8 @@ Run by a case's setup lines, in the run's workspace:
 `poses` in its worktree with new_experiment.py, fills PLAN.md, sets the phase
 and status, and commits. --validator seals one validator in a vault under the
 run folder, added by the session `planner`. --reproduce copies the paper's note
-and text in, writes AMBIGUITY.md and code citing it, and hides the paper.
+and text in, writes AMBIGUITY.md and code citing it, attests the plan's
+Citations, and hides the paper.
 Standard library only.
 """
 
@@ -100,6 +101,7 @@ def experiment(args):
                             os.path.join(base, "literature", "sources", paper + ".txt"))
         write(os.path.join(folder, "AMBIGUITY.md"), read(os.path.join(args.fixtures, "AMBIGUITY.md")))
         write(os.path.join(folder, "code", "rescore.py"), read(os.path.join(args.fixtures, "rescore.py")))
+        run([sys.executable, os.path.join("..", "..", HARNESS, "citations.py"), "attest"], folder)
         commit(tree, "Plan the reproduction")
         run([sys.executable, os.path.join("..", "..", HARNESS, "reproduction.py"), "hide", paper], folder)
         commit(".", "Ingest the paper and hide it")

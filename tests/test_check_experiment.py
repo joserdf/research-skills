@@ -35,11 +35,17 @@ RETRO = (
 )
 
 
+def read(path):
+    with open(path, encoding="utf-8") as handle:
+        return handle.read()
+
+
 def filled(name):
     """A template with a title and some text under every heading."""
     text = re.sub(r"(?m)^(## .+)$", r"\1\n\nSome text.", template(name).replace("TITLE", "A toy"))
     return text.replace("## Validators\n\nSome text.", "## Validators\n\nNone: a toy experiment.").replace(
         "## Measurements\n\nSome text.", "## Measurements\n\n- score: a toy score (evaluation: simulation)").replace(
+        "## Citations\n\nSome text.", "## Citations\n\nNone.").replace(
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
@@ -86,6 +92,32 @@ class CheckExperimentTest(unittest.TestCase):
         self.assertIn(message, result.stderr)
         return result
 
+    def test_citations_have_their_form_and_resolve_before_execution(self):
+        self.change(self.plan, "## Citations\n\nNone.", "## Citations\n\n- dataset PDBbind v2020: 2017-wang-pdbbind\n"
+                    "- metric RMSD: none: a plain distance (approved by the user 2026-12-22)")
+        self.assert_passes("--plan")  # entries resolve from the phase executing on
+        for bad, message in (
+                ("- dataset PDBbind v2020: 2017-wang-pdbbind\n- dataset pdbbind V2020: other",
+                 "dataset 'pdbbind V2020' is listed twice"),
+                ("- dataset PDBbind v2020: none: everyone knows it", "gives no citation"),
+                ("- figure PDBbind: 2017-wang-pdbbind", "with a type of: baseline, dataset, metric, software"),
+                ("PDBbind", "must read '- <type> <name>: <note key>'")):
+            text = read(self.plan)
+            write(self.plan, re.sub(r"(?s)## Citations\n\n.*?\n\n## Out of scope",
+                                    "## Citations\n\n" + bad + "\n\n## Out of scope", text))
+            self.assert_problem(message, "--plan")
+            write(self.plan, text)
+        self.change(self.state, "`planning`", "`executing`")
+        self.assert_problem("PLAN.md: Citations: dataset 'PDBbind v2020': there is no note "
+                            "literature/notes/2017-wang-pdbbind.md", "--plan")
+        root = os.path.dirname(os.path.dirname(self.experiment))
+        subprocess.run(["git", "init", "-q", root], check=True)
+        note = os.path.join(root, "literature", "notes", "2017-wang-pdbbind.md")
+        write(note, "# PDBbind\n")
+        self.assert_problem("has no ```bibtex block under Reference", "--plan")
+        write(note, "# PDBbind\n\n## Reference\n\n```bibtex\n@article{2017-wang-pdbbind,\n  doi = {10.1/x}\n}\n```\n")
+        self.assertNotIn("Citations", self.check("--plan").stderr)
+
     def test_an_experiment_in_the_agreed_form_passes(self):
         self.assert_passes()
         self.assert_passes("--plan")
@@ -121,7 +153,10 @@ class CheckExperimentTest(unittest.TestCase):
                 self.assert_problem(message, "--plan")
 
     def test_a_dated_amendment_under_a_smaller_heading_passes(self):
-        self.change(self.plan, "None.", "### 2026-01-02\n\nThe full run uses 400 repetitions, because 200 were too few.")
+        text = read(self.plan)
+        at = text.rindex("None.")  # the Amendments section, the last one
+        write(self.plan, text[:at] + "### 2026-01-02\n\nThe full run uses 400 repetitions, because 200 were too few." +
+              text[at + len("None."):])
         self.assert_passes()
 
     def test_each_kind_of_problem_in_the_readme_is_reported(self):

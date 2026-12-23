@@ -90,6 +90,27 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   Claude `defaultMode: bypassPermissions` in shared or local settings warns
   only; whether denies hold in that mode has not been verified. The check is
   local configuration validation, not a sandbox or a runtime permission proof.
+- Citations from plan to paper. `PLAN.md` gains a `## Citations` section: one
+  line per baseline, dataset, metric and software, with a literature note key
+  (BibTeX required) or `none: <why> (approved by the user <date>)`.
+  `check_experiment.py` checks the form at every phase and refuses execution,
+  verification, reporting and closure while an entry does not resolve.
+  `citations.py attest` writes `CITATIONS.attest.json` (keys and hashes, no
+  text); `reproduction.py hide` requires it, and while the paper is hidden the
+  plan is checked against the attestation alone.
+  `finish_experiment.py reopen <name> --words` reopens a closed experiment in a
+  new worktree at `verifying`, with a `reopen` direction event, so it needs a
+  fresh checkpoint before it is reported again. Papers get `CITATIONS.md`:
+  approved exclusions, and the Introduction and Discussion search plans
+  (queries, then a search folder or approved existing notes). `paper.py start`
+  refuses experiments with unresolved Citations; `check` and `final` refuse
+  plan citations neither cited nor excluded and incomplete search plans of
+  ticked steps; `build` warns. A reviewer's request for a new experiment
+  becomes a limitation or future work. The design follows PaperOrchestra
+  (arXiv:2604.05018, CC BY 4.0); no code or text is vendored.
+- **Upgrade:** re-run setup. Active experiments need a Citations section,
+  added as a dated amendment. Closed experiments are reopened only when a
+  paper reports them.
 
 ## [0.3.1] - 2026-12-19
 

@@ -181,6 +181,29 @@ automatic migration or fabricated reviews. New experiments carry a required
 marker and cannot be grandfathered. Reopening or changed evidence ends the
 exemption. Abandoned experiments remain exempt.
 
+## Citations from plan to paper
+
+Every plan lists, under **Citations**, each baseline, dataset, metric and
+software the experiment uses, with the literature note that cites it, or
+`none: <why>` that you approved. `check_experiment.py` refuses execution until
+every entry resolves to a note with a BibTeX entry. A reproduction validates
+its entries with `citations.py attest` before the paper is hidden; while it is
+hidden, only that attestation is checked.
+
+A paper must cite every entry of its experiments' plans, or exclude it in
+`papers/<slug>/CITATIONS.md` with your approval. The same file holds the search
+plans of the Introduction and the Discussion: the queries, then either a
+search run with `literature` or `investigate`, or your approval that the notes
+already cover it. `paper.py check` and `final` refuse what is missing. A closed
+experiment whose plan lacks resolved Citations is reopened with
+`finish_experiment.py reopen <name> --words "<your words>"`, amended, given a
+fresh direction checkpoint, and finished again. A reviewer's request for a new
+experiment becomes a limitation or future work in the paper.
+
+**Upgrade:** re-run setup. Active experiments need a Citations section, added
+as a dated amendment. Closed experiments are reopened only when a paper needs
+them.
+
 ## The skills, and the rules for everyday work
 
 A skill is a set of written instructions that an agent follows for one kind of
@@ -408,5 +431,8 @@ for the claim check, untrusted-source fences, the Stop hook and the patch
 log; open_deep_research (MIT) for `investigate`; Zhu et al., PaperBanana
 (arXiv:2601.23265, CC BY 4.0) for figure plans and critic rounds; paper2code
 (MIT) for `reproduce`; dembrandt for `voice.py extract`; Noi1r's beamer skill
-(MIT) for rendering slides and posters to look at them; and task-observer by
-rebelytics (CC BY 4.0) for `skill-evals`.
+(MIT) for rendering slides and posters to look at them; task-observer by
+rebelytics (CC BY 4.0) for `skill-evals`; and PaperOrchestra
+(arXiv:2604.05018, CC BY 4.0; its code is Apache 2.0 and is not vendored) for
+plan-sourced citations and the search plans before the Introduction and
+Discussion.

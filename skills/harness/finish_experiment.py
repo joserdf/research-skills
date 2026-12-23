@@ -39,6 +39,7 @@ import sys
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import claim  # noqa: E402
+import direction  # noqa: E402
 import sync_worktree  # noqa: E402
 import worktrees  # noqa: E402
 
@@ -214,7 +215,62 @@ def finish_experiment(name):
     return 0
 
 
+def reopen_experiment(name, user_words):
+    """Reopen a closed, merged experiment in a new worktree, back at verifying."""
+    project = find_project_folder()
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9._-]*$", name):
+        raise Refusal("'{}' is not an experiment name.".format(name))
+    experiment = os.path.join(project, "experiments", name)
+    worktree = os.path.join(project, WORKTREES, name)
+    if not os.path.isdir(experiment):
+        raise Refusal("There is no experiment {} in the project folder.".format(name))
+    if os.path.lexists(worktree) or git(project, "rev-parse", "--verify", "--quiet", "refs/heads/" + name)[0]:
+        raise Refusal("The experiment {} still has a worktree or a branch; it is not closed and merged.".format(name))
+    try:
+        state = open(os.path.join(experiment, "STATE.md"), encoding="utf-8").read()
+    except OSError:
+        state = ""
+    phase = re.search(r"(?m)^\*\*Phase:\*\* `(\w+)`", state)
+    if read_status(os.path.join(experiment, "README.md")) not in VERBS or not phase or phase.group(1) != "closed":
+        raise Refusal("Only a closed experiment (status finished or abandoned, phase closed) is reopened.")
+    try:
+        user_words = direction.words(user_words)
+    except direction.Refusal as refusal:
+        raise Refusal(str(refusal))
+    if git(project, "status", "--porcelain", "--", "experiments/" + name)[1]:
+        raise Refusal("Commit or drop the changes to experiments/{} in the project folder first.".format(name))
+    made, message = git(project, "worktree", "add", "--quiet", "-b", name, worktree, "HEAD")
+    if not made:
+        raise Refusal("git could not make the branch and the worktree:\n" + message)
+    folder = os.path.join(worktree, "experiments", name)
+    next_step = ("Amend PLAN.md (a dated amendment the user approves), obtain a fresh direction checkpoint, then "
+                 "report and finish the experiment again.")
+    try:
+        direction.transition(folder, "verifying", next_step, apply=False)
+        direction.reopen(folder, reason="Reopened after closing: " + user_words)
+        direction.transition(folder, "verifying", next_step)
+    except (OSError, ValueError, worktrees.Refusal) as error:
+        raise Refusal("The worktree {} was made, but the reopening failed: {}".format(worktree, error))
+    git(worktree, "add", "experiments/" + name)
+    committed, message = git(worktree, "commit", "--quiet", "-m", "Reopen experiment {}: {}".format(name, user_words))
+    if not committed:
+        raise Refusal("The experiment was reopened in {}, but the commit failed:\n{}".format(worktree, message))
+    print(worktree)
+    return 0
+
+
 def main():
+    if sys.argv[1:2] == ["reopen"]:
+        parser = argparse.ArgumentParser(prog="finish_experiment.py reopen",
+                                         description="Reopen a closed, merged experiment in a new worktree.")
+        parser.add_argument("name", help="name of the experiment's folder")
+        parser.add_argument("--words", required=True, help="the user's words that approve the reopening")
+        options = parser.parse_args(sys.argv[2:])
+        try:
+            return reopen_experiment(options.name, options.words)
+        except Refusal as refusal:
+            print("finish_experiment: {}".format(refusal), file=sys.stderr)
+            return 2
     parser = argparse.ArgumentParser(description="Finish an experiment: merge its branch and remove its worktree.")
     parser.add_argument("name", help="name of the experiment's folder, such as 2026-01-31-error-scaling")
     options = parser.parse_args()

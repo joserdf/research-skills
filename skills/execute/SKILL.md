@@ -37,7 +37,9 @@ works, a recommended answer first, never an assumed answer.
    whether this is a new session, not the one that planned, and record the
    answer under History in `STATE.md`. Never read the vault. When the
    experiment folder holds `AMBIGUITY.md`, it reproduces a paper: follow
-   Reproductions as well.
+   Reproductions as well. If `check_experiment.py` lists Citations entries
+   that do not resolve, stop: the plan needs an amendment approved by the
+   user (the `experiment` skill), not an entry you fill in yourself.
 2. **Pre-flight.** Build the waves and look for blockers (see Pre-flight).
    Write them under Waves and Blockers in `STATE.md`, commit, and ask the user
    to approve the waves, once. Within the approved waves and the plan, go on

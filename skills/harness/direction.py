@@ -113,12 +113,15 @@ def load(folder):
         needed = {"start": ("review", "inventory", "criterion"), "seal": ("review", "sha256"),
                   "decision": ("review", "sha256", "outcome", "words"),
                   "resume": ("decision", "plan", "adr", "adr_hash", "plan_review", "review_hash", "amendment"),
-                  "reopen": ("validator",), "legacy": ("words", "inventory"),
+                  "reopen": (), "legacy": ("words", "inventory"),
                   "legacy-ended": ("reason",)}[kind]
         if any(not event.get(key) for key in needed):
             raise Refusal("DIRECTION.json: {} event lacks required fields.".format(kind))
         if any(not isinstance(event[key], str) for key in needed if key != "decision"):
             raise Refusal("DIRECTION.json: {} event has a non-text field.".format(kind))
+        if kind == "reopen" and not any(isinstance(event.get(key), str) and event[key].strip()
+                                        for key in ("validator", "reason")):
+            raise Refusal("DIRECTION.json: reopen event needs its validator or reason.")
         if kind == "start" and (type(event.get("generation")) is not int or event["generation"] < 0):
             raise Refusal("DIRECTION.json: start event needs a reopening generation.")
         if kind == "resume" and (type(event["decision"]) is not int or not 0 < event["decision"] < index):
@@ -527,9 +530,13 @@ def resume(folder, amendment, adr, plan_review):
     return event["plan_review"]
 
 
-def reopen(folder, validator):
+def reopen(folder, validator=None, reason=None):
+    """A reopening: a failed validator sent back, or a closed experiment reopened in the user's words."""
     data = load(folder)
-    append(folder, data, "reopen", validator=validator)
+    if validator:
+        append(folder, data, "reopen", validator=validator)
+    else:
+        append(folder, data, "reopen", reason=words(reason))
 
 
 def grandfather(folder, user_words):

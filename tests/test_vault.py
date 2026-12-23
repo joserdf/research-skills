@@ -30,7 +30,7 @@ def read(path):
 
 
 def plan(validators):
-    return "# Plan: Poses\n\n## Question\n\nDo poses rank?\n\n## Expected result\n\nRank above the baseline.\n\n## Validators\n\n{}\n\n## Amendments\n\nNone.\n".format(validators)
+    return "# Plan: Poses\n\n## Question\n\nDo poses rank?\n\n## Expected result\n\nRank above the baseline.\n\n## Citations\n\nNone.\n\n## Validators\n\n{}\n\n## Amendments\n\nNone.\n".format(validators)
 
 
 class VaultTest(unittest.TestCase):
@@ -141,6 +141,7 @@ class VaultTest(unittest.TestCase):
         self.assertIn("only a failure", self.run_script("decide", "V2", "result").stderr)
         self.assertEqual(self.run_script("decide", "V1", "result").returncode, 0)
         write(os.path.join(self.project, "literature", "notes", "2024-silva-gnn.md"), "# Note\n")
+        self.attest()
         hidden = subprocess.run([sys.executable, os.path.join(TOOLS, "reproduction.py"), "hide", "2024-silva-gnn"],
                                 cwd=self.experiment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 universal_newlines=True, env=dict(os.environ, HOME=self.home))
@@ -332,6 +333,12 @@ class VaultTest(unittest.TestCase):
                 self.assertIn(path + " lacks the deny rules", self.check_experiment().stderr)
                 write(path, original)
 
+    def attest(self):
+        attested = subprocess.run([sys.executable, os.path.join(TOOLS, "citations.py"), "attest"], cwd=self.experiment,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True,
+                                  env=dict(os.environ, HOME=self.home, PYTHONDONTWRITEBYTECODE="1"))
+        self.assertEqual(attested.returncode, 0, attested.stderr)
+
     def run_git(self, *arguments):
         subprocess.run(["git", "-C", self.project, "-c", "user.name=t", "-c", "user.email=t@t", "-c",
                         "commit.gpgsign=false"] + list(arguments), check=True,
@@ -340,6 +347,7 @@ class VaultTest(unittest.TestCase):
     def test_hidden_paper_rules_are_checked_without_validators(self):
         paper = "2024-silva-gnn"
         write(os.path.join(self.project, "literature", "notes", paper + ".md"), "# Note\n")
+        self.attest()
         hidden = self.run_script("hide", paper, script=os.path.join(TOOLS, "reproduction.py"))
         self.assertEqual(hidden.returncode, 0, hidden.stderr)
         self.assertEqual(self.run_script("guard").returncode, 0)
@@ -365,6 +373,7 @@ class VaultTest(unittest.TestCase):
     def test_a_worktree_created_before_hiding_needs_its_own_paper_denies(self):
         paper = "2024-silva-gnn"
         write(os.path.join(self.project, "literature", "notes", paper + ".md"), "# Note\n")
+        self.attest()  # the planning session attests and commits before it hides the paper
         self.run_git("add", ".")
         self.run_git("commit", "-qm", "start")
         tree = os.path.join(self.project, ".worktrees", NAME)

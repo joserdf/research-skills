@@ -83,8 +83,13 @@ first, never an assumed answer.
    the numbers and tolerances outside the project; they must not appear in
    the experiment's files. Put the lines `vault.py add` prints in `PLAN.md`.
 8. **Review and approve** with the `experiment` skill's steps 7 and 8.
-9. **Hide the paper.** Once the plan is approved, run
-   `reproduction.py hide <note name>`. It writes deny rules for the paper,
+9. **Hide the paper.** Once the plan is approved, validate its Citations
+   while the notes can still be read: from the experiment folder,
+   `python3 ../../.agents/skills/harness/citations.py attest`. It checks that
+   every entry resolves to a note with BibTeX and writes
+   `CITATIONS.attest.json` (the keys and their hashes, no text); commit it.
+   Then run `reproduction.py hide <note name>`, which refuses without that
+   attestation or when the Citations section changed after it. It writes deny rules for the paper,
    its text and its note into `.claude/settings.json` and `opencode.json`
    of the project folder and of the worktree, and records them. Commit, then
    hand over with the `experiment` skill's step 9. Tell the user to execute
@@ -106,7 +111,9 @@ shell. `reproduction.py check` fails while the phase is `executing` and the
 paper is not hidden. `vault.py guard` and `vault.py run` also check the recorded
 hiding rules, even when the plan has no validators: missing denies or later
 opencode allows over the paper refuse the operation. `check_experiment.py`
-lists the same problems. Restore the rules with `reproduction.py hide <note
+lists the same problems. While the paper is hidden, the Citations are checked
+against `CITATIONS.attest.json` alone, so leave that section as it was
+attested; the notes are checked again at reporting. Restore the rules with `reproduction.py hide <note
 name>` and sync the worktree; do not read the paper to diagnose them. These
 checks cover local configuration, not global or agent overrides or shell
 access. A Claude `bypassPermissions` setting warns only; show the warning and
