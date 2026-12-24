@@ -45,7 +45,8 @@ line each, with the literature note that cites it:
 - <type> <name>: <note key>
 - <type> <name>: none: <why it needs no citation> (approved by the user YYYY-MM-DD)
 Types: baseline, dataset, metric, software. A note key names
-literature/notes/<key>.md, with its BibTeX entry (the ingest skill). This list
+literature/notes/<key>.md, with its BibTeX entry (the ingest skill;
+`bibtex.py fetch <DOI> --note <key>` adds one to a note without it). This list
 is the source of truth for the paper's citations: check Inputs, Method and
 Measurements against it for omissions. Every entry resolves before execution.
 `None.` when the experiment uses none of them. -->

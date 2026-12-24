@@ -49,9 +49,18 @@ Reports and papers cite a note by its name: `\cite{2024-silva-docking}` cites
 `literature/notes/2024-silva-docking.md`. The note's Reference section ends
 with the paper's BibTeX entry in a ```` ```bibtex ```` block, keyed by the name
 of the note, with a `doi` field, or `eprint` (arXiv) or `url` when the paper
-has no DOI. Take the entry from the publisher or from doi.org
-(`https://doi.org/<doi>` with `Accept: application/x-bibtex`) and change only
-its key. `list_notes.py` checks the block.
+has no DOI. For a paper with a DOI or an arXiv id, write the entry with
+
+    python3 .agents/skills/harness/bibtex.py fetch <DOI | arXiv id> --note <name>
+
+It asks doi.org, keeps the answer in `literature/bibtex/` (one file per DOI,
+used as it is for 90 days), keys the entry by the note's name, leaves out
+abstract, keywords, copyright and url, and writes it at the end of the
+Reference section when the note has no block. When the note holds another
+entry, it prints both and exits 1: show them to the user and pass `--replace`
+only when they approve the new one. Commit the cache file with the note. For a
+paper with neither, take the entry from the publisher and change only its key.
+`list_notes.py` checks the block.
 
 A note written before this rule has no block: `list_notes.py` warns, and that
 note cannot be cited until it has one. When the user asks to cite it, or to

@@ -209,6 +209,13 @@ every entry resolves to a note with a BibTeX entry. A reproduction validates
 its entries with `citations.py attest` before the paper is hidden; while it is
 hidden, only that attestation is checked.
 
+`bibtex.py fetch <DOI | arXiv id> --note <name>` writes a note's BibTeX entry
+from doi.org: keyed by the note, trimmed of abstract, keywords, copyright and
+url, one field per line. The server's answer is kept in `literature/bibtex/`,
+one file per DOI committed with the project, and fetched again after 90 days;
+when doi.org cannot be reached, the old answer is used with a warning. A note
+that already holds another entry is never rewritten without `--replace`.
+
 A paper must cite every entry of its experiments' plans, or exclude it in
 `papers/<slug>/CITATIONS.md` with your approval. The same file holds the search
 plans of the Introduction and the Discussion: the queries, then either a

@@ -7,7 +7,8 @@
 supplements, and what could not be read. The date, and the model that read
 it. End the section with the paper's BibTeX entry in a ```bibtex block. Its
 key is the name of this note, and it has a doi field, or eprint (arXiv) or url
-when the paper has no DOI. Reports and papers cite the note by that key. -->
+when the paper has no DOI. `bibtex.py fetch <DOI | arXiv id> --note <name>`
+writes it from doi.org. Reports and papers cite the note by that key. -->
 
 ## Takeaway
 

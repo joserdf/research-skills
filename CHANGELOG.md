@@ -7,6 +7,24 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Harness `bibtex.py fetch <DOI | arXiv id> [--note <name>] [--replace]`:
+  a note's BibTeX entry from doi.org (`Accept: application/x-bibtex`; an
+  arXiv id is asked as `10.48550/arXiv.<id>`). The server's answer is kept as
+  it came in `literature/bibtex/<doi>.bib` (the DOI in lower case, unsafe
+  characters as `%XX`, a first line `% fetched YYYY-MM-DD`), committed with
+  the project and fetched again after 90 days; when doi.org cannot be reached,
+  the old answer is used with a warning. The entry is keyed by the note, has
+  one field per line, and leaves out abstract, keywords, copyright and url; an
+  entry without the doi asked is refused. `--note` writes it at the end of the
+  Reference section when the note has no block, and prints both entries
+  (exit 1) when the note holds another, which only `--replace` overwrites.
+  The `ingest`, `later` and `investigate` skills, the NOTE template and the
+  PLAN Citations hint point to it; `doi:`/`arxiv:` keys of the reading queue
+  and of an investigation's Papers go to it as they are.
+- **Upgrade:** re-run setup to copy the harness with `bibtex.py`.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

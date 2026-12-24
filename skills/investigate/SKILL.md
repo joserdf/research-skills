@@ -76,7 +76,9 @@ an answer the user did not give.
 9. **Commit** the folder with
    `python3 <harness>/shared.py commit -m "Investigation <slug>" literature/research/<date>-<slug>`.
    Then read the papers marked `ingest` with the `ingest` skill, one at a time
-   or as the user prefers.
+   or as the user prefers. A row's `doi:` or `arxiv:` identifier goes as it is
+   to `python3 <harness>/bibtex.py fetch <identifier> --note <name>`, which
+   writes the note's BibTeX entry.
 
 ## What an investigation is for
 

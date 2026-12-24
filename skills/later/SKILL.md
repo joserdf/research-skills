@@ -67,7 +67,9 @@ list` and take the untriaged entries, the oldest first:
    `python3 <harness>/later.py route <key> --to note:<name>|search:<path>|investigation:<path>|brainstorm:<path>`
    and commit. The target must already exist and be the kind Next names:
    start the note, search, investigation or brainstorm with its own skill
-   first, then route. An entry dropped by the user is closed with
+   first, then route. A `doi:` or `arxiv:` key goes as it is to
+   `python3 <harness>/bibtex.py fetch <key> --note <name>`, which writes the
+   note's BibTeX entry (the `ingest` skill). An entry dropped by the user is closed with
    `python3 <harness>/later.py drop <key> --why "<why>"`, only after they
    agree, and the date of their approval is recorded.
 
