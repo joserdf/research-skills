@@ -88,6 +88,11 @@ class SetupProjectTest(unittest.TestCase):
         self.assertEqual((BLOCK.splitlines()[0], BLOCK.splitlines()[-1]), (START, END))
         self.assertEqual((BLOCK.count(START), BLOCK.count(END)), (1, 1))
 
+    def test_the_block_stays_under_the_bloat_line(self):
+        # Instruction files of 200 lines or more are Context Bloat (docs/research/2026-12-19-auditing.md);
+        # procedure belongs in the skill that uses it.
+        self.assertLessEqual(len(BLOCK.splitlines()), 200)
+
     def test_in_an_empty_folder_it_makes_everything(self):
         result = self.setup_project()
         self.assert_set_up(result)

@@ -95,4 +95,17 @@ answer first.
      a file that holds its quote.
    - Commit `RETRO.md` in the worktree. Commit the shared files in the project
      folder with `python3 <harness>/shared.py commit -m "Retro <name>" LESSONS.md .agents/proposals.md .agents/parked-ideas.md .agents/candidate-lessons.md`.
-   - Then close the experiment as `AGENTS.md` says.
+7. **Close.** When the user agrees that the experiment is over, set the status
+   in its `README.md` to `finished` or `abandoned` and the phase in its
+   `STATE.md` to `closed`, with a last History line, and commit. Then run
+   `python3 .agents/skills/harness/finish_experiment.py <name>` from the
+   project folder: it syncs, merges the branch and removes the worktree. Every
+   entry this experiment put in `.agents/parked-ideas.md` and
+   `.agents/candidate-lessons.md` must be routed, promoted or dropped with a
+   reason first; open items from `project` or another experiment do not block
+   it. Then update the experiment's question in the roadmap (the `roadmap`
+   skill). A closed experiment that must change (a paper needs its Citations
+   resolved) is reopened with
+   `finish_experiment.py reopen <name> --words "<the user's words>"`: a new
+   worktree at `verifying`, which needs a fresh direction checkpoint before it
+   is reported and finished again.

@@ -7,7 +7,9 @@ description: Run the whole approved plan of an experiment in a research project 
 
 This skill carries out every run that an approved `PLAN.md` describes and
 checks the result against the plan. It follows the rules for runs in
-`AGENTS.md` (`record_run.py`, `remote.py`, `list_runs.py`), and adds to them
+`AGENTS.md` (`record_run.py`, `list_runs.py`) and their detail in
+[runs](references/runs.md) (outputs, `remote.py`, the watchdog, wave queues,
+the stop gate), and adds to them
 three habits: plan the runs as waves, keep looking for what can run in
 parallel and what blocks, and verify before calling the work done.
 
@@ -128,10 +130,10 @@ the time you expect, and ask for approval of the waves.
   --detach`, or a cluster submission) and follow it with `remote.py wait`
   started as a background command. Go on with other work meanwhile.
 - Before the first long run on a machine, start its watchdog
-  (`watchdog.py add . --start`, see Long executions in `AGENTS.md`). Read its
+  (`watchdog.py add . --start`, see [runs](references/runs.md)). Read its
   status and alerts at every check: a DEAD or STALE run is a blocker.
 - Run a wave with more runs than the machine can take at once as a queue
-  (`wave_queue.py`, see Long executions in `AGENTS.md`): write and commit its
+  (`wave_queue.py`, see [runs](references/runs.md)): write and commit its
   manifest, run `wave_queue.py check`, then start `wave_queue.py run` in the
   background, or `wave_queue.py slurm --submit` on a cluster. Read
   `wave_queue.py show` at every check: a stuck or blocked job is a blocker.
@@ -141,7 +143,8 @@ the time you expect, and ask for approval of the waves.
   `AGENTS.md` and the exact result to return. Keep this conversation for
   coordination, so that it stays clear over a long execution.
 - After every finished run, read `extra.checks.rng` in its `run.json` and tell
-  the user about matches and gaps that affect a result, as `AGENTS.md` asks.
+  the user about matches and gaps that affect a result
+  ([runs](references/runs.md)).
 
 ## Acceptance
 

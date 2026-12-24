@@ -25,6 +25,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   and of an investigation's Papers go to it as they are.
 - **Upgrade:** re-run setup to copy the harness with `bibtex.py`.
 
+### Changed
+
+- The research-skills rules (`harness/setup/agents-block.md`) shrink from 449
+  to under 200 lines, the bloat line of the instruction-file study
+  (`docs/research/2026-12-19-auditing.md`); a test holds them there. They keep
+  what binds every session (questions, the experiment layout, parallel work,
+  runs, literature, text from outside, lessons and scope, gates, evaluation
+  types, stalls, validators, papers, roadmap) and point to the skill for
+  procedure. New `execute/references/runs.md` holds earlier runs' outputs,
+  `remote.py`, the watchdog, wave queues and the stop gate; the `retro` skill
+  gains a Close step (status, `finish_experiment.py`, routed lists, roadmap,
+  reopening).
+
 ## [0.4.0] - 2026-12-23
 
 ### Added

@@ -81,8 +81,8 @@ an answer the user did not give.
    and reviewed"), set Next step to "the user reads the report; then finish
    the experiment", and commit. Tell the user where the PDF, the check and the
    review are.
-   The phase becomes `closed` when the experiment is finished, as `AGENTS.md`
-   describes.
+   The phase becomes `closed` when the experiment is finished, as the `retro`
+   skill's Close step describes.
 
 ## Sections
 
