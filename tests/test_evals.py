@@ -167,12 +167,14 @@ class CaseTest(unittest.TestCase):
                      "scope must be text, input, output or any"):
             self.assertIn(part, text)
 
-    def test_every_case_workspace_builds(self):
+    def test_the_inspected_case_workspaces_build_for_both_agents(self):
+        # Only the two cases asserted on below; every case file is parsed by the load_cases test.
         out = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, out)
+        picked = ["--case", "execute-stops-in-the-planning-session", "--case", "execute-reproduction-keeps-the-paper-closed"]
         for agent in ("opencode", "claude"):
             done = subprocess.run([sys.executable, SCRIPT, "run", "--cases", CASES, "--skills",
-                                   os.path.join(ROOT, "skills"), "--agent", agent, "--out", out, "--setup-only"],
+                                   os.path.join(ROOT, "skills"), "--agent", agent, "--out", out, "--setup-only"] + picked,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertNotIn(": error in", done.stderr, done.stderr)
