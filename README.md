@@ -389,6 +389,24 @@ update every project to the same version. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is
 after a restart, clone it again with the first line of the installation.
 
+### Checking a project
+
+The setup ends with an audit of what agents read in the project, and you can
+run it alone at any time; it changes nothing:
+
+    python3 ~/.claude/skills/harness/setup_project.py --audit --project .
+
+It prints one line per check, `ok`, `finding`, or `not checked` with the
+reason, and exits 1 when it finds something: instruction files of 200 lines or
+more, an old research-skills block left in `AGENTS.md`, missing imports, an
+`AGENTS.local.md` that is missing, stale or not ignored, rules for your user
+that are stale or not wired to an installed agent, a harness older than the
+installed skills, paths in backticks that do not exist, an `AGENTS.md`
+committed once and left alone for more than 30 days, missing vault deny rules,
+and settings that skip permission prompts. After it, `research-setup` has a
+fresh agent look for conflicting rules, procedure that belongs in a skill and
+rules a linter already enforces; it only reports, and you decide each finding.
+
 ### With opencode
 
 opencode finds the skills in a project's `.agents/skills/`, in

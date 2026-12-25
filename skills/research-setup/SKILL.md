@@ -76,11 +76,17 @@ an answer the user did not give.
 3. If it printed a change it did not make (a `CLAUDE.md` that is a link to
    `AGENTS.md`, an OpenCode `opencode.jsonc`, an `AGENTS.override.md` that
    Codex reads instead), show the line to the user and do what they decide.
+   Then read the `audit:` lines it printed last (see Audit): show the user
+   each `finding` and each `not checked`, and fix only what they decide.
 4. Read the research-skills rules (`~/.config/research-skills/AGENTS.md`, or
    `.agents/skills/harness/setup/agents-block.md`) and the project's
-   `AGENTS.md`, and work by them from here on. Where a rule of the project
-   contradicts one of the research-skills rules, show the user both and ask
-   which one holds (see Rules of the project).
+   `AGENTS.md`, and work by them from here on. Then start one fresh agent with
+   the brief in `references/instructions-review.md` and the project folder.
+   It reports conflicting rules, skill leakage and lint leakage, and changes
+   nothing. Show the user each finding with your recommendation, and ask what
+   to do: keep the rule, change it, or move it out (see Rules of the
+   project). Change only what they decide. Where you cannot start a fresh
+   agent, do the review yourself from the same brief.
 5. See to the `README.md` of the project (see README).
 6. Commit `.agents/`, `.claude/skills`, `.claude/settings.json`,
    `opencode.json`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, and `README.md` if
@@ -92,6 +98,25 @@ an answer the user did not give.
 
 Leave what the project already holds as it is. Experiments and literature
 notes that were made before the setup are not converted.
+
+## Audit
+
+The setup ends with an audit, and the user can run one alone at any time; it
+writes nothing and exits 1 when it finds something:
+
+    python3 <skills folder>/harness/setup_project.py --audit --project .
+
+From the installed skills, it also compares the project's harness with them;
+the project's own copy (`python3 .agents/skills/harness/setup_project.py
+--audit`) cannot, and says so. It prints one line per check, `ok`, `finding`
+or `not checked` with the reason: the length of `AGENTS.md` and `CLAUDE.md`
+(200 lines or more is too long), a research-skills block left in
+`AGENTS.md`, the imports of `CLAUDE.md` and `opencode.json`, `AGENTS.local.md`
+(up to date, ignored by git), the user's rules and each installed agent's
+wiring, the harness, backticked paths that do not exist, an instruction file
+committed once more than 30 days ago, the vault's deny rules, and settings
+that let agents skip their permission prompts. A finding is for the user to
+decide; the setup never fails on one.
 
 ## Rules of the project
 

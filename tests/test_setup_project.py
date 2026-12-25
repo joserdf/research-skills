@@ -78,6 +78,25 @@ class SetupProjectTest(unittest.TestCase):
     def settings(self, project=None):
         return json.loads(read(os.path.join(project or self.project, ".agents", "research.json")))
 
+    def setup_lines(self, result):
+        return [line for line in result.stdout.splitlines() if not line.startswith("audit: ")]
+
+    def audit(self, *options, **where):
+        script = where.get("script") or os.path.join(self.project, PLACE, "setup_project.py")
+        return self.setup_project(script, None, "--audit", *options)
+
+    def snapshot(self, *folders):
+        """Every file under the folders, with its bytes: what an audit must leave as it was."""
+        found = {}
+        for folder in folders:
+            for root, _, names in os.walk(folder):
+                for name in names:
+                    path = os.path.join(root, name)
+                    if not os.path.islink(path):
+                        with open(path, "rb") as handle:
+                            found[path] = handle.read()
+        return found
+
     def assert_set_up(self, result):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
@@ -94,7 +113,7 @@ class SetupProjectTest(unittest.TestCase):
     def test_the_block_stays_under_the_bloat_line(self):
         # Instruction files of 200 lines or more are Context Bloat (docs/research/2026-12-19-auditing.md);
         # procedure belongs in the skill that uses it.
-        self.assertLessEqual(len(BLOCK.splitlines()), 200)
+        self.assertLess(len(BLOCK.splitlines()), 200)
 
     def test_in_an_empty_folder_it_makes_everything(self):
         result = self.setup_project()
@@ -128,7 +147,8 @@ class SetupProjectTest(unittest.TestCase):
             "reading queue: literature/later.md; existing entries preserved",
             "~/.config/research-skills/AGENTS.md: written",
         ]
-        self.assertEqual(result.stdout.splitlines(), expected)
+        self.assertEqual(self.setup_lines(result), expected)
+        self.assertTrue(result.stdout.splitlines()[-1].startswith("audit: 0 findings"), result.stdout)
 
     def test_a_second_call_changes_nothing(self):
         self.setup_project()
@@ -151,7 +171,7 @@ class SetupProjectTest(unittest.TestCase):
             "reading queue: literature/later.md; existing entries preserved",
             "~/.config/research-skills/AGENTS.md: up to date",
         ]
-        self.assertEqual(result.stdout.splitlines(), expected)
+        self.assertEqual(self.setup_lines(result), expected)
 
     def test_setup_preserves_capture_entries_and_refuses_invalid_capture_paths_before_writes(self):
         self.assert_set_up(self.setup_project())
@@ -457,6 +477,122 @@ class SetupProjectTest(unittest.TestCase):
         write(os.path.join(worktree, ".git"), "gitdir: /somewhere/else\n")
         self.assert_refused(self.setup_project(script, None, "--project", worktree), "not in a worktree of it")
         self.assertFalse(os.path.exists(os.path.join(worktree, ".agents")))
+
+    def test_the_audit_of_a_fresh_project_finds_nothing_and_writes_nothing(self):
+        os.makedirs(os.path.join(self.home, ".claude"))
+        self.assert_set_up(self.setup_project())
+        before = self.snapshot(self.project, self.home)
+        result = self.audit()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(self.snapshot(self.project, self.home), before)
+        self.assertIn("audit: length: ok: AGENTS.md 1 line, CLAUDE.md 2 lines", result.stdout)
+        self.assertIn("audit: global: ok: ~/.claude/CLAUDE.md is wired to the rules", result.stdout)
+        self.assertIn("audit: harness: not checked: this is the project's own copy", result.stdout)
+        self.assertIn("audit: vault: not checked: no vault and no hidden paper", result.stdout)
+        self.assertTrue(result.stdout.splitlines()[-1].startswith("audit: 0 findings, "), result.stdout)
+
+    def test_the_audit_lists_each_problem_and_exits_1(self):
+        self.assert_set_up(self.setup_project())
+        os.makedirs(os.path.join(self.project, "src"))
+        rules = ["rule {}".format(number) for number in range(200)]
+        write(self.agents, "# Mine\n\nRead `docs/gone.md`, `src/` and `owner/repo`.\n" + START + "\nold\n" + END
+              + "\n" + "\n".join(rules) + "\n")
+        write(os.path.join(self.project, "CLAUDE.md"), "@AGENTS.md\n")
+        os.remove(os.path.join(self.project, "AGENTS.local.md"))
+        before = self.snapshot(self.project, self.home)
+        result = self.audit()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(self.snapshot(self.project, self.home), before)
+        for line in ("audit: length: finding: AGENTS.md has 206 lines",
+                     "audit: block: finding: AGENTS.md still holds the research-skills block",
+                     "audit: imports: finding: CLAUDE.md does not import @AGENTS.local.md",
+                     "audit: local: finding: AGENTS.local.md is missing",
+                     "audit: paths: finding: these paths do not exist: AGENTS.md:3 docs/gone.md"):
+            self.assertIn(line, result.stdout)
+        self.assertNotIn("owner/repo", result.stdout)
+        self.assertNotIn("src/", result.stdout)
+        self.assertIn("audit: 5 findings", result.stdout)
+
+    def test_the_audit_says_what_it_could_not_check(self):
+        self.assert_set_up(self.setup_project(None, None, "--no-global"))
+        write(os.path.join(self.project, "opencode.jsonc"), "{}\n")
+        result = self.audit("--no-global")
+        self.assertIn("audit: global: not checked: --no-global", result.stdout)
+        self.assertIn("audit: imports: not checked: opencode.json: it uses opencode.jsonc", result.stdout)
+        self.assertIn("audit: fossil: not checked: no instruction file holds rules of its own", result.stdout)
+        result = self.audit()
+        self.assertIn("audit: global: finding: ~/.config/research-skills/AGENTS.md is missing", result.stdout)
+        self.assertIn("audit: global: not checked: no agent's folder was found", result.stdout)
+
+    def test_the_audit_checks_the_wiring_of_each_installed_agent(self):
+        self.assert_set_up(self.setup_project())
+        for folder in (".claude", ".codex"):
+            os.makedirs(os.path.join(self.home, folder))
+        write(os.path.join(self.home, ".codex", "AGENTS.override.md"), "x\n")
+        result = self.audit()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("audit: global: finding: ~/.claude/CLAUDE.md: not wired to the rules", result.stdout)
+        self.assertIn("audit: global: finding: ~/.codex/AGENTS.md: not wired to the rules", result.stdout)
+        self.assertIn("audit: global: finding: ~/.codex/AGENTS.override.md is there, and Codex reads it instead",
+                      result.stdout)
+        self.assert_set_up(self.setup_project())
+        self.assertIn("audit: global: ok: ~/.codex/AGENTS.md is wired to the rules", self.audit().stdout)
+
+    def test_the_audit_flags_rules_committed_once_long_ago(self):
+        self.assert_set_up(self.setup_project())
+        write(self.agents, OWN_RULES)
+        self.git("add", "AGENTS.md")
+        old = dict(os.environ, **IDENTITY)
+        old.update(GIT_AUTHOR_DATE="2020-01-01T00:00:00", GIT_COMMITTER_DATE="2020-01-01T00:00:00")
+        subprocess.check_call(("git", "commit", "-qm", "Rules"), cwd=self.project, env=old)
+        result = self.audit()
+        self.assertRegex(result.stdout, r"audit: fossil: finding: AGENTS.md was committed once, \d+ days ago")
+        write(self.agents, OWN_RULES + "Keep runs small.\n")
+        self.assertIn("audit: fossil: ok: AGENTS.md: 1 commit,", self.audit().stdout)
+        self.git("commit", "-qam", "More rules")
+        self.assertIn("audit: fossil: ok: AGENTS.md: 2 commits, the last 0 days ago", self.audit().stdout)
+
+    def test_the_audit_checks_git_ignores_the_local_file(self):
+        self.assert_set_up(self.setup_project())
+        write(self.ignore, "\n".join(line for line in read(self.ignore).splitlines() if line != "/AGENTS.local.md"))
+        self.assertIn("audit: local: finding: git does not ignore AGENTS.local.md", self.audit().stdout)
+
+    def test_the_audit_checks_the_vault_rules_and_prompt_skips(self):
+        self.assert_set_up(self.setup_project())
+        vault = os.path.join(os.path.dirname(self.project), "vault")
+        made = self.run_in(self.project, [sys.executable, os.path.join(self.project, PLACE, "vault.py"), "init",
+                                          "--path", vault])
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assert_set_up(self.setup_project())
+        self.assertIn("audit: vault: ok: the deny rules", self.audit().stdout)
+        claude = os.path.join(self.project, ".claude", "settings.json")
+        found = json.loads(read(claude))
+        found["permissions"] = {"defaultMode": "bypassPermissions"}
+        write(claude, json.dumps(found))
+        result = self.audit()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("lacks the deny rules Read(", result.stdout)
+        self.assertIn("audit: prompts: finding: ", result.stdout)
+        self.assertIn("sets defaultMode bypassPermissions", result.stdout)
+
+    def test_the_installed_copy_compares_the_project_harness_with_itself(self):
+        self.assert_set_up(self.setup_project())
+        script = os.path.join(SKILLS, "harness", "setup_project.py")
+        result = self.audit("--project", self.project, script=script)
+        self.assertIn("audit: harness: ok: the same as the installed skills", result.stdout)
+        write(os.path.join(self.project, PLACE, "gone.py"), "x\n")
+        result = self.audit("--project", self.project, script=script)
+        self.assertIn("audit: harness: finding: 1 file differs from the installed skills", result.stdout)
+        self.assertIn("(gone.py)", result.stdout)
+        self.assertFalse(os.path.exists(os.path.join(SKILLS, "harness", "__pycache__")))
+
+    def test_the_audit_refuses_a_folder_that_was_never_set_up(self):
+        script = os.path.join(SKILLS, "harness", "setup_project.py")
+        folder = os.path.join(os.path.dirname(self.project), "plain")
+        os.makedirs(folder)
+        self.assert_refused(self.audit("--project", folder, script=script), "research-skills is not set up there")
+        self.assertEqual(os.listdir(folder), [])
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         with open(os.path.join(SKILLS, "harness", "setup_project.py")) as handle:

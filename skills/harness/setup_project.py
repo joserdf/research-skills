@@ -55,17 +55,33 @@ It warns, deleting nothing, when a folder named report still holds the report
 skill of an earlier version (renamed experiment-report in v0.4.0), in the
 project's .agents/skills/ or in ~/.claude/skills/.
 
+It ends with an audit, which --audit runs alone, writing nothing and exiting 1
+on findings:
+
+    python3 <skills>/harness/setup_project.py --audit --project <folder>
+
+One line per check says ok, finding, or "not checked" with the reason: the
+length of AGENTS.md and CLAUDE.md (200 lines or more), a research-skills block
+left in AGENTS.md, the imports of CLAUDE.md and opencode.json, AGENTS.local.md
+(up to date, ignored by git), the user's rules and each installed agent's
+wiring, the harness against the installed skills (only when called from them),
+backticked paths that do not exist, an instruction file committed once more
+than 30 days ago, the vault's deny rules (vault.py), and settings that skip
+permission prompts. Findings never fail the setup.
+
 A CLAUDE.md that is a link to AGENTS.md is not changed: the script says how to
 make it a file, since otherwise Claude Code never reads AGENTS.local.md.
 """
 
 import argparse
+import collections
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -73,6 +89,7 @@ sys.path.insert(0, HERE)
 import stop_gate  # noqa: E402
 import capture  # noqa: E402
 import later  # noqa: E402
+import vault  # noqa: E402
 
 PLACE = os.path.join(".agents", "skills", "harness")
 PROJECT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -89,6 +106,7 @@ TARGET = os.path.join("..", ".agents", "skills")
 BRINGS_IN = re.compile(r"@(\./)?AGENTS\.md\b")
 BRINGS_IN_LOCAL = re.compile(r"@(\./)?AGENTS\.local\.md\b")
 LOCAL = "AGENTS.local.md"
+OVERRIDE = "AGENTS.override.md"
 OPENCODE = "opencode.json"
 LANGUAGE_NAMES = {"en": "English", "pt": "Portuguese"}
 ROADMAP_NAMES = {"files": "files in roadmap/", "github": "GitHub issues", "plane": "Plane work items"}
@@ -129,6 +147,11 @@ def block_body():
 
 class Refusal(Exception):
     pass
+
+
+# A file the setup writes: who it is for (a file name, or rules, claude, opencode, codex), its path, its new text
+# (None when it stays), what to say about it, and whether the user must make the change by hand.
+Change = collections.namedtuple("Change", "name path text said manual")
 
 
 def read(path):
@@ -256,9 +279,11 @@ The research-skills rules are in your global instructions, from
 
 
 def opencode_instructions(path, entry, project):
-    """(new text or None, what to say) for an opencode config that should list entry among its instructions."""
+    """(new text or None, what to say, whether the user must make the change) for an opencode config that should
+    list entry among its instructions."""
     if os.path.isfile(path[:-len(".json")] + ".jsonc"):
-        return None, "it uses opencode.jsonc, which this script does not edit: add \"{}\" to its instructions".format(entry)
+        return None, "it uses opencode.jsonc, which this script does not edit: add \"{}\" to its instructions".format(
+            entry), True
     found = {}
     if os.path.isfile(path):
         try:
@@ -269,77 +294,84 @@ def opencode_instructions(path, entry, project):
         message = "{} is not a JSON object with an instructions list".format(shown(path))
         if project:
             raise Refusal(message + ". Fix it first.")
-        return None, message + ": add \"{}\" to its instructions".format(entry)
+        return None, message + ": add \"{}\" to its instructions".format(entry), True
     if entry in found.get("instructions", []):
-        return None, "it lists {}".format(entry)
+        return None, "it lists {}".format(entry), False
     found.setdefault("$schema", "https://opencode.ai/config.json")
     found["instructions"] = found.get("instructions", []) + [entry]
-    return json.dumps(found, indent=2) + "\n", "{} was added to its instructions".format(entry)
+    return json.dumps(found, indent=2) + "\n", "{} was added to its instructions".format(entry), False
+
+
+def claude_home():
+    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+
+
+def codex_home():
+    return os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
 
 
 def home_changes():
-    """[(path, new text or None, what to say)] for the user's rules file and each installed agent's wiring."""
+    """[Change] for the user's rules file (agent "rules") and each installed agent's wiring."""
     rules = global_rules()
     wanted = WRITTEN + "\n" + GUARD + "\n" + block_body() + "\n"
     current = read(rules) if os.path.isfile(rules) else None
-    changes = [(rules, None if current == wanted else wanted,
-                "up to date" if current == wanted else ("written" if current is None else "replaced"))]
-    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    if os.path.isdir(claude):
-        path = os.path.join(claude, "CLAUDE.md")
+    changes = [Change("rules", rules, None if current == wanted else wanted,
+                      "up to date" if current == wanted else ("written" if current is None else "replaced"), False)]
+    if os.path.isdir(claude_home()):
+        path = os.path.join(claude_home(), "CLAUDE.md")
         text = read(path) if os.path.isfile(path) else ""
         line = "@" + shown(rules)
         new, added = with_lines(text, [line])
-        changes.append((path, new if added else None, "the import {} {}".format(line, "was added" if added else "is there")))
+        changes.append(Change("claude", path, new if added else None,
+                              "the import {} {}".format(line, "was added" if added else "is there"), False))
     opencode = os.path.join(config_home(), "opencode")
     if os.path.isdir(opencode):
         path = os.path.join(opencode, OPENCODE)
-        new, said = opencode_instructions(path, shown(rules), project=False)
-        changes.append((path, new, said))
-    codex = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
-    if os.path.isdir(codex):
-        path = os.path.join(codex, "AGENTS.md")
+        changes.append(Change("opencode", path, *opencode_instructions(path, shown(rules), project=False)))
+    if os.path.isdir(codex_home()):
+        path = os.path.join(codex_home(), "AGENTS.md")
         text = read(path) if os.path.isfile(path) else ""
         block = START + "\n" + WRITTEN_BLOCK + "\n" + GUARD + "\n" + block_body() + "\n" + END
         new = with_block(text, block, shown(path))
         said = "the block is up to date" if new == text else ("the block was written" if START not in text
                                                               else "the block was replaced")
-        if os.path.isfile(os.path.join(codex, "AGENTS.override.md")):
-            said += "; warning: AGENTS.override.md is there, and Codex reads it instead"
-        changes.append((path, None if new == text else new, said))
+        if os.path.isfile(os.path.join(codex_home(), OVERRIDE)):
+            said += "; warning: {} is there, and Codex reads it instead".format(OVERRIDE)
+        changes.append(Change("codex", path, None if new == text else new, said, False))
     return changes
 
 
 def project_files(settings):
-    """[(path, new text or None, what to say)] for AGENTS.md, AGENTS.local.md, CLAUDE.md and opencode.json."""
+    """[Change] for AGENTS.md, AGENTS.local.md, CLAUDE.md and opencode.json."""
     changes = []
     agents = os.path.join(PROJECT, "AGENTS.md")
     if os.path.isfile(agents):
         text = read(agents)
         new, moved = without_block(text)
-        changes.append((agents, new if moved else None, "the research-skills block was moved out; the project's "
-                        "own text is as it was" if moved else "the project's own text, unchanged"))
+        changes.append(Change("AGENTS.md", agents, new if moved else None, "the research-skills block was moved out; "
+                              "the project's own text is as it was" if moved else "the project's own text, unchanged",
+                              False))
     else:
-        changes.append((agents, TITLE + "\n", "made, for the project's own rules"))
+        changes.append(Change("AGENTS.md", agents, TITLE + "\n", "made, for the project's own rules", False))
     local = os.path.join(PROJECT, LOCAL)
     wanted = local_text(settings)
     current = read(local) if os.path.isfile(local) else None
-    changes.append((local, None if current == wanted else wanted,
-                    "up to date" if current == wanted else ("written" if current is None else "replaced")))
+    changes.append(Change(LOCAL, local, None if current == wanted else wanted,
+                          "up to date" if current == wanted else ("written" if current is None else "replaced"), False))
     claude = os.path.join(PROJECT, "CLAUDE.md")
     if os.path.islink(claude) and os.path.realpath(claude) == os.path.realpath(agents):
-        changes.append((claude, None, "it is a link to AGENTS.md, so Claude Code never reads AGENTS.local.md: make "
-                        "it a file with the lines '@AGENTS.md' and '@AGENTS.local.md'"))
+        changes.append(Change("CLAUDE.md", claude, None, "it is a link to AGENTS.md, so Claude Code never reads "
+                              "AGENTS.local.md: make it a file with the lines '@AGENTS.md' and '@AGENTS.local.md'",
+                              True))
     else:
         text = read(claude) if os.path.isfile(claude) else ""
         wanted_lines = [line for line, pattern in (("@AGENTS.md", BRINGS_IN), ("@" + LOCAL, BRINGS_IN_LOCAL))
                         if not pattern.search(text)]
         new, added = with_lines(text, wanted_lines)
         said = ("made with " if not text else "added ") + " and ".join(added) if added else "it imports AGENTS.md and " + LOCAL
-        changes.append((claude, new if added else None, said))
+        changes.append(Change("CLAUDE.md", claude, new if added else None, said, False))
     path = os.path.join(PROJECT, OPENCODE)
-    new, said = opencode_instructions(path, LOCAL, project=True)
-    changes.append((path, new, said))
+    changes.append(Change(OPENCODE, path, *opencode_instructions(path, LOCAL, project=True)))
     return changes
 
 
@@ -410,6 +442,283 @@ def with_language(settings, language):
     return settings, "the language was changed from {} to {}".format(recorded, language)
 
 
+# The audit: what an agent reads in the project, checked without writing anything.
+
+LIMIT = 200  # lines; an instruction file this long or longer is Context Bloat (docs/research/2026-12-19-auditing.md)
+FOSSIL_DAYS = 30
+SPAN = re.compile(r"`([^`\s]+)`")
+NOT_A_PATH = re.compile(r"[<>*?{}\[\]|$]|://")
+COMMENTS = re.compile(r"<!--.*?-->", re.S)
+OK, FINDING, UNCHECKED = "ok", "finding", "not checked"
+
+
+def instruction_files(project):
+    """The project's AGENTS.md and CLAUDE.md that exist, each once (CLAUDE.md may be a link to AGENTS.md)."""
+    found, seen = [], set()
+    for name in ("AGENTS.md", "CLAUDE.md"):
+        path = os.path.join(project, name)
+        if os.path.isfile(path) and os.path.realpath(path) not in seen:
+            seen.add(os.path.realpath(path))
+            found.append((name, path))
+    return found
+
+
+def check_length(project):
+    files = instruction_files(project)
+    if not files:
+        return [(UNCHECKED, "length", "neither AGENTS.md nor CLAUDE.md is there")]
+    counts = [(name, len(read(path).splitlines())) for name, path in files]
+    long = ["{} has {} lines".format(name, count) for name, count in counts if count >= LIMIT]
+    lines = lambda count: "{} line{}".format(count, "" if count == 1 else "s")
+    if long:
+        return [(FINDING, "length", "; ".join(long) + " ({} or more is too long: move procedure into a skill or a "
+                 "document the file points to)".format(LIMIT))]
+    return [(OK, "length", ", ".join("{} {}".format(name, lines(count)) for name, count in counts))]
+
+
+def check_block(project):
+    path = os.path.join(project, "AGENTS.md")
+    if not os.path.isfile(path):
+        return [(FINDING, "block", "AGENTS.md is missing; setup makes it")]
+    try:
+        found = markers(read(path), "AGENTS.md")
+    except Refusal as refusal:
+        return [(FINDING, "block", str(refusal))]
+    if found:
+        return [(FINDING, "block", "AGENTS.md still holds the research-skills block of an earlier version; "
+                 "setup moves it out")]
+    return [(OK, "block", "AGENTS.md holds the project's own text only")]
+
+
+def check_imports(project):
+    results = []
+    claude, agents = os.path.join(project, "CLAUDE.md"), os.path.join(project, "AGENTS.md")
+    if os.path.islink(claude) and os.path.realpath(claude) == os.path.realpath(agents):
+        results.append((FINDING, "imports", "CLAUDE.md is a link to AGENTS.md, so Claude Code never reads "
+                        "AGENTS.local.md: make it a file with the lines '@AGENTS.md' and '@AGENTS.local.md'"))
+    elif not os.path.isfile(claude):
+        results.append((FINDING, "imports", "CLAUDE.md is missing, so Claude Code never reads AGENTS.local.md; "
+                        "setup makes it"))
+    else:
+        text = read(claude)
+        missing = [line for line, pattern in (("@AGENTS.md", BRINGS_IN), ("@" + LOCAL, BRINGS_IN_LOCAL))
+                   if not pattern.search(text)]
+        results.append((FINDING, "imports", "CLAUDE.md does not import " + " and ".join(missing)) if missing
+                       else (OK, "imports", "CLAUDE.md imports AGENTS.md and " + LOCAL))
+    text, said, manual = opencode_instructions(os.path.join(project, OPENCODE), LOCAL, project=False)
+    if manual and said.startswith("it uses"):
+        results.append((UNCHECKED, "imports", "opencode.json: " + said))
+    elif manual or text is not None:
+        results.append((FINDING, "imports", "opencode.json does not list " + LOCAL if not manual else said))
+    else:
+        results.append((OK, "imports", "opencode.json lists " + LOCAL))
+    return results
+
+
+def check_local(project, settings):
+    results = []
+    path = os.path.join(project, LOCAL)
+    if not os.path.isfile(path):
+        results.append((FINDING, "local", LOCAL + " is missing; setup writes it"))
+    elif settings is None:
+        results.append((UNCHECKED, "local", "{} is not a JSON object, so the text {} should hold is not known".format(
+            SETTINGS, LOCAL)))
+    elif read(path) != local_text(settings):
+        results.append((FINDING, "local", LOCAL + " is out of date; setup writes it again"))
+    else:
+        results.append((OK, "local", LOCAL + " is up to date"))
+    if not os.path.isdir(os.path.join(project, ".git")):
+        results.append((UNCHECKED, "local", "the project is not a git repository, so whether git ignores {} is "
+                        "not known".format(LOCAL)))
+    elif subprocess.call(("git", "-C", project, "check-ignore", "-q", LOCAL)) != 0:
+        results.append((FINDING, "local", "git does not ignore {}, or it is committed: it must stay out of the "
+                        "repository (setup adds /{} to .gitignore)".format(LOCAL, LOCAL)))
+    return results
+
+
+def check_global(home):
+    if not home:
+        return [(UNCHECKED, "global", "--no-global")]
+    results = []
+    changes = home_changes()
+    rules = changes[0]
+    if rules.text is not None:
+        results.append((FINDING, "global", "{} {}; run setup again".format(shown(rules.path), "is missing"
+                        if rules.said == "written" else "differs from the rules of this harness (a project set up "
+                        "with another version may have written it)")))
+    else:
+        results.append((OK, "global", "{} is up to date".format(shown(rules.path))))
+    wired = changes[1:]
+    if not wired:
+        results.append((UNCHECKED, "global", "no agent's folder was found ({}, {}, {})".format(
+            shown(claude_home()), shown(os.path.join(config_home(), "opencode")), shown(codex_home()))))
+    for change in wired:
+        if change.manual and change.said.startswith("it uses"):
+            results.append((UNCHECKED, "global", "{}: {}".format(shown(change.path), change.said)))
+        elif change.manual or change.text is not None:
+            results.append((FINDING, "global", "{}: {}".format(shown(change.path), change.said if change.manual
+                            else "not wired to the rules, or out of date; run setup again")))
+        else:
+            results.append((OK, "global", "{} is wired to the rules".format(shown(change.path))))
+        if change.name == "codex" and os.path.isfile(os.path.join(codex_home(), OVERRIDE)):
+            results.append((FINDING, "global", "{} is there, and Codex reads it instead of {}".format(
+                shown(os.path.join(codex_home(), OVERRIDE)), shown(change.path))))
+    return results
+
+
+def harness_files(folder):
+    found = set()
+    for root, folders, names in os.walk(folder):
+        folders[:] = [name for name in folders if name != "__pycache__"]
+        found.update(os.path.relpath(os.path.join(root, name), folder) for name in names if not name.endswith(".pyc"))
+    return found
+
+
+def check_harness(project, installed):
+    copy = os.path.join(project, PLACE)
+    if not os.path.isdir(copy):
+        return [(FINDING, "harness", "{} is missing; run setup".format(PLACE))]
+    if installed is None or os.path.realpath(installed) == os.path.realpath(copy):
+        return [(UNCHECKED, "harness", "this is the project's own copy; call the installed setup_project.py with "
+                 "--audit --project <folder> to compare it")]
+    ours, theirs = harness_files(copy), harness_files(installed)
+    differ = sorted((ours ^ theirs) | set(name for name in ours & theirs if not same_bytes(
+        os.path.join(copy, name), os.path.join(installed, name))))
+    if differ:
+        return [(FINDING, "harness", "{} file{} differ{} from the installed skills in {} ({}); run setup again".format(
+            len(differ), "" if len(differ) == 1 else "s", "s" if len(differ) == 1 else "", shown(installed), ", ".join(differ[:3]) + (", ..." if len(differ) > 3 else "")))]
+    return [(OK, "harness", "the same as the installed skills in {}".format(shown(installed)))]
+
+
+def same_bytes(first, second):
+    with open(first, "rb") as one, open(second, "rb") as other:
+        return one.read() == other.read()
+
+
+def path_of(project, token):
+    """The path a backticked span names, or None when it does not look like a path."""
+    token = re.sub(r":\d+(:\d+)?$", "", token)
+    if "/" not in token or NOT_A_PATH.search(token) or token.startswith("-"):
+        return None
+    if token.startswith("~"):
+        return os.path.expanduser(token)
+    if os.path.isabs(token):
+        return token
+    first = token.split("/")[0]
+    if token.endswith("/") or token.startswith(".") or re.search(r"\.\w+$", token) or os.path.exists(
+            os.path.join(project, first)):
+        return os.path.join(project, token)
+    return None  # owner/repo and the like
+
+
+def check_paths(project):
+    files = instruction_files(project)
+    if not files:
+        return [(UNCHECKED, "paths", "neither AGENTS.md nor CLAUDE.md is there")]
+    dead, seen = [], 0
+    for name, path in files:
+        lines = read(path).splitlines()
+        try:
+            found = markers(read(path), name)
+        except Refusal:
+            found = None
+        for number, line in enumerate(lines):
+            if found and found[0] <= number <= found[1]:
+                continue
+            tokens = SPAN.findall(line)
+            if line.startswith("@") and line[1:].strip():
+                tokens.append(line[1:].strip() if "/" in line else "./" + line[1:].strip())
+            for token in tokens:
+                target = path_of(project, token)
+                if target is None:
+                    continue
+                seen += 1
+                if not os.path.lexists(target):
+                    dead.append("{}:{} {}".format(name, number + 1, token))
+    if dead:
+        return [(FINDING, "paths", "these paths do not exist: " + "; ".join(dead))]
+    return [(OK, "paths", "{} paths checked, all there".format(seen))]
+
+
+def own_lines(text):
+    """The lines that hold rules: no title, heading, import or comment."""
+    return [line for line in COMMENTS.sub("", text).splitlines()
+            if line.strip() and not line.startswith("#") and not line.startswith("@")]
+
+
+def check_fossil(project):
+    if not os.path.isdir(os.path.join(project, ".git")):
+        return [(UNCHECKED, "fossil", "the project is not a git repository")]
+    results = []
+    for name, path in instruction_files(project):
+        if not own_lines(read(path)):
+            continue
+        log = subprocess.run(("git", "-C", project, "log", "--follow", "--format=%ct", "--", name),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+        dates = log.stdout.split()
+        changed = subprocess.run(("git", "-C", project, "status", "--porcelain", "--", name),
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True).stdout.strip()
+        if log.returncode != 0 or not dates:
+            results.append((UNCHECKED, "fossil", "{} is not committed".format(name)))
+            continue
+        days = int((time.time() - int(dates[0])) // 86400)
+        if len(dates) == 1 and days > FOSSIL_DAYS and not changed:
+            results.append((FINDING, "fossil", "{} was committed once, {} days ago, and never changed since: check "
+                            "that its rules still hold".format(name, days)))
+        else:
+            results.append((OK, "fossil", "{}: {} commit{}, the last {} days ago".format(
+                name, len(dates), "" if len(dates) == 1 else "s", days)))
+    return results or [(UNCHECKED, "fossil", "no instruction file holds rules of its own")]
+
+
+def check_vault(project):
+    try:
+        settings = vault.settings(project)
+        folder = vault.vault_of(project)
+    except Exception as error:  # vault.Refusal: the settings are not a JSON object
+        return [(UNCHECKED, "vault", str(error))]
+    hidden = settings.get("hidden") if isinstance(settings.get("hidden"), dict) else {}
+    results = []
+    if not folder and not hidden:
+        results.append((UNCHECKED, "vault", "no vault and no hidden paper are recorded in " + SETTINGS))
+    else:
+        problems = []
+        if folder:
+            problems += vault.rule_problems(project, vault.deny_rules(vault.claude_pattern(folder)),
+                                            vault.opencode_rules(vault.home_relative(folder)),
+                                            "Put them back with vault.py init in the project folder.")
+        for name in sorted(hidden):
+            experiment = os.path.join(project, "experiments", name)
+            if os.path.isdir(experiment):
+                problems += [problem for problem in vault.permission_problems(experiment)[0]
+                             if problem not in problems]
+        results += [(FINDING, "vault", problem) for problem in problems] or [
+            (OK, "vault", "the deny rules of the vault and the hidden papers are in place")]
+    skips = vault.skip_warnings([project])
+    results += [(FINDING, "prompts", warning) for warning in skips] or [
+        (OK, "prompts", "no setting lets the agents skip their permission prompts")]
+    return results
+
+
+def audit(project, installed=None, home=True):
+    """Print one line per check of the project's instructions and return how many findings there are."""
+    global PROJECT
+    PROJECT = project
+    try:
+        settings = recorded_settings()
+    except Refusal:
+        settings = None
+    results = (check_length(project) + check_block(project) + check_imports(project) + check_local(project, settings)
+               + check_global(home) + check_harness(project, installed) + check_paths(project)
+               + check_fossil(project) + check_vault(project))
+    for state, name, message in results:
+        print("audit: {}: {}: {}".format(name, state, message))
+    findings = sum(1 for state, _, _ in results if state == FINDING)
+    unchecked = sum(1 for state, _, _ in results if state == UNCHECKED)
+    print("audit: {} finding{}, {} not checked".format(findings, "" if findings == 1 else "s", unchecked))
+    return findings
+
+
 def install(project):
     """Copy this harness into .agents/skills/harness of the project, and return the path of the copy's script."""
     project = os.path.realpath(project)
@@ -433,7 +742,7 @@ def install(project):
     return os.path.join(target, "setup_project.py")
 
 
-def setup_project(language=None, roadmap=None, home=True):
+def setup_project(language=None, roadmap=None, home=True, installed=None):
     repository = has_repository()
     link = link_is_missing()
     ignore = os.path.join(PROJECT, ".gitignore")
@@ -456,12 +765,12 @@ def setup_project(language=None, roadmap=None, home=True):
         made, message = git("init", "--quiet")
         if not made:
             raise Refusal("git could not make the repository:\n" + message)
-    for target, text, _ in files + homes:
-        if text is not None:
-            folder = os.path.dirname(target)
+    for change in files + homes:
+        if change.text is not None:
+            folder = os.path.dirname(change.path)
             if not os.path.isdir(folder):
                 os.makedirs(folder)
-            write(target, text)
+            write(change.path, change.text)
     if added:
         write(ignore, ignored_after)
     if link:
@@ -477,8 +786,8 @@ def setup_project(language=None, roadmap=None, home=True):
     later.initialize(PROJECT)
 
     print("git: the repository {}".format("was already there" if repository else "was made"))
-    for target, _, done in files:
-        print("{}: {}".format(os.path.relpath(target, PROJECT), done))
+    for change in files:
+        print("{}: {}".format(os.path.relpath(change.path, PROJECT), change.said))
     print(".gitignore: {}".format("{} lines added".format(added) if added else "nothing to add"))
     print(".claude/skills: the link {}".format("was made" if link else "was already there"))
     print("{}: {}".format(SETTINGS, said))
@@ -489,12 +798,29 @@ def setup_project(language=None, roadmap=None, home=True):
     if not home:
         print("global rules: not written (--no-global); {} is what to read".format(
             os.path.join(PLACE, "setup", "agents-block.md")))
-    for target, _, done in homes:
-        print("{}: {}".format(shown(target), done))
+    for change in homes:
+        print("{}: {}".format(shown(change.path), change.said))
     for folder in old_report_skills():
         print("warning: {} holds the old report skill, now experiment-report; delete that folder "
               "(this script deletes nothing)".format(folder))
+    audit(PROJECT, installed, home)  # findings are for the user to decide; they never fail the setup
     return 0
+
+
+def audit_main(project, installed, home):
+    """Audit a project set up by research-skills: exit 1 on findings, 0 without."""
+    if project is None:
+        if os.path.relpath(HERE, PROJECT) != PLACE:
+            raise Refusal("Call this with --project <folder>, or call the copy in .agents/skills/harness/ of the "
+                          "project.")
+        project = PROJECT
+    project = os.path.realpath(project)
+    if not os.path.isfile(os.path.join(project, SETTINGS)):
+        raise Refusal("{} holds no {}, so research-skills is not set up there: run the setup first.".format(
+            project, SETTINGS))
+    if installed is None and os.path.realpath(os.path.join(project, PLACE)) != HERE:
+        installed = HERE
+    return 1 if audit(project, installed, home) else 0
 
 
 def main():
@@ -503,16 +829,22 @@ def main():
     parser.add_argument("--language", choices=LANGUAGES, help="the language of the project's reports")
     parser.add_argument("--roadmap", choices=ROADMAPS, help="where the research roadmap is kept (first setup only)")
     parser.add_argument("--no-global", action="store_true", help="write nothing in the home folder")
+    parser.add_argument("--audit", action="store_true",
+                        help="check the project's instructions and write nothing; exit 1 on findings")
+    parser.add_argument("--installed", help=argparse.SUPPRESS)  # the installed harness, to compare the copy with
     options = parser.parse_args()
     try:
+        if options.audit:
+            return audit_main(options.project, options.installed, not options.no_global)
         if options.project and os.path.realpath(options.project) != PROJECT:
             script = install(options.project)
             sys.stdout.flush()
             command = [sys.executable, script] + (["--language", options.language] if options.language else [])
             command += ["--roadmap", options.roadmap] if options.roadmap else []
             command += ["--no-global"] if options.no_global else []
+            command += ["--installed", HERE]
             return subprocess.call(command)
-        return setup_project(options.language, options.roadmap, not options.no_global)
+        return setup_project(options.language, options.roadmap, not options.no_global, options.installed)
     except (Refusal, OSError) as refusal:
         print("setup_project: {}".format(refusal), file=sys.stderr)
         return 2

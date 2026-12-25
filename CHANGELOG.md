@@ -24,6 +24,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   PLAN Citations hint point to it; `doi:`/`arxiv:` keys of the reading queue
   and of an investigation's Papers go to it as they are.
 - **Upgrade:** re-run setup to copy the harness with `bibtex.py`.
+- `setup_project.py --audit [--project <folder>]` checks what agents read in a
+  project and writes nothing; it exits 1 on findings, and setup runs it at
+  its end, where findings never fail it. One line per check, `ok`, `finding`
+  or `not checked: <why>`: `AGENTS.md`/`CLAUDE.md` of 200 lines or more, a
+  research-skills block left in `AGENTS.md`, missing imports in `CLAUDE.md`
+  and `opencode.json`, `AGENTS.local.md` missing, out of date or not ignored,
+  the user's rules out of date or an installed agent not wired (and a Codex
+  `AGENTS.override.md`), the project's harness against the installed skills
+  (only from them), backticked paths that do not exist, an instruction file
+  committed once more than 30 days ago, the vault and hidden-paper deny rules,
+  and settings that skip permission prompts. The `research-setup` skill then
+  has a fresh agent (`references/instructions-review.md`) report conflicting
+  rules, skill leakage and lint leakage; it changes nothing, and the user
+  decides each finding.
 
 ### Changed
 
