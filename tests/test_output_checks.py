@@ -30,6 +30,10 @@ NORMAL = [
     -.234136956949, 1.579212815507, .767434729153, -.469474385935, .542560043586,
     -.463417692812, -.46572975357, .241962271566, -1.913280244658, -1.724917832513,
 ]
+# The suite scores 5,000 independent controls, 64 of them also by trend, shuffle and pairing (~0.4 s each).
+# RESEARCH_SLOW=1 runs the calibration before a tag: 100,000 controls, 512 of them by every matcher.
+SLOW = bool(os.environ.get("RESEARCH_SLOW"))
+CONTROLS, ADVANCED = (100_000, 512) if SLOW else (5_000, 64)
 UNIFORM = [
     .374540118847, .950714306410, .731993941811, .598658484197, .156018640442,
     .155994520336, .058083612168, .866176145775, .601115011743, .708072577796,
@@ -248,7 +252,7 @@ class OutputChecksTest(unittest.TestCase):
         random = np.random.Generator(np.random.Philox(7306721))
         bank = list(self.ref.bank(index.COMMON))
         search = output_checks.Search([])
-        for i in range(100_000):
+        for i in range(CONTROLS):
             n = (12, 15, 30, 64, 100)[i % 5]
             x = random.random(n)
             z = random.standard_normal(n)
@@ -256,7 +260,7 @@ class OutputChecksTest(unittest.TestCase):
                       z + .05 * np.arange(n), np.cumsum(z), np.exp(z), x)[i % 8]
             search.positions = n
             hits = list(match.ordered(sample, self.ref))
-            if i < 512:
+            if i < ADVANCED:
                 hits.extend((match.trend(sample, bank), match.shuffled(sample, bank),
                              match.paired(random.random(n), sample, bank)))
             for hit in hits:
