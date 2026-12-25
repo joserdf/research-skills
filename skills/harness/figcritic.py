@@ -520,8 +520,31 @@ def measured_findings(measured, limits, kind):
         off = [entry["colour"] for entry in measured.get("colours", [])
                if entry["colour"].upper() not in palette and not is_grey(entry["colour"].upper())]
         if off:
-            findings.append("colours outside the palette: {}".format(", ".join(off)))
+            findings.append("colours outside the palette: {}".format(", ".join(
+                "{} (nearest {})".format(colour, voice_module().nearest_colour(colour.upper(), palette))
+                for colour in off)))
     return findings
+
+
+def unmeasured(measured, limits, kind):
+    """What a figure round could not check, each with why: no input to measure, or nothing to hold it to."""
+    found = []
+    if measured.get("kind") == "raster":
+        found.append("text sizes and line weights: a raster image carries none to measure")
+        if not measured.get("dpi"):
+            found.append("resolution: no dpi was measured")
+    else:
+        if not measured.get("text_pt"):
+            found.append("text sizes: no text was found")
+        if not measured.get("line_pt"):
+            found.append("line weights: no lines were found")
+    if kind not in ("plot", "diagram"):
+        found.append("colours: a {} is not held to the palette".format(kind))
+    elif not limits.get("palette"):
+        found.append("colours: the profile defines no palette")
+    elif not measured.get("colours"):
+        found.append("colours: none were found")
+    return found
 
 
 def quoted(lines, most=3):
@@ -736,6 +759,10 @@ def round_lines(number, output, profile, found, more=None):
             "**Measured:** {}".format("pass" if not found else "{} failed".format(len(found)))]
 
 
+def not_checked_line(found):
+    return ["**Not checked:** {}".format("; ".join(found))] if found else []
+
+
 def finish_round(path, text, number, lines, found, measured, picture):
     lines += ["**Critic:** not yet", ""]
     lines += ["- M{} [measured] {} -- open".format(index, finding) for index, finding in enumerate(found, 1)]
@@ -767,8 +794,9 @@ def poster_round(output, critique, profile=None, more=None):
     picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), "poster.png")
     measured, error = measure(output, picture, layout=True)
     found = ["measurement failed: {}".format(error)] if error else poster_findings(measured, limits)
-    return finish_round(critique, text, number, round_lines(number, output, profile, found, more), found,
-                        None if error else measured, picture)
+    lines = round_lines(number, output, profile, found, more) + not_checked_line(
+        [] if error else ["colours: not measured against the profile's [colour] roles; judge them on the picture"])
+    return finish_round(critique, text, number, lines, found, None if error else measured, picture)
 
 
 def slides_round(output, critique, profile=None, more=None):
@@ -782,8 +810,9 @@ def slides_round(output, critique, profile=None, more=None):
     measured, error = measure(output, picture, layout=True, pages=True)
     found = ["measurement failed: {}".format(error)] if error else slides_findings(measured, limits)
     pictures = os.path.join(os.path.dirname(picture), "page-<n>.png, one per page")
-    return finish_round(critique, text, number, round_lines(number, output, profile, found, more), found,
-                        None if error else measured, pictures)
+    lines = round_lines(number, output, profile, found, more) + not_checked_line(
+        [] if error else ["colours: not measured against the profile's palette; judge them on the pictures"])
+    return finish_round(critique, text, number, lines, found, None if error else measured, pictures)
 
 
 def critique_round(output, profile=None, width_mm=None, more=None):
@@ -803,7 +832,8 @@ def critique_round(output, profile=None, width_mm=None, more=None):
     picture = os.path.join(tempfile.mkdtemp(prefix="figcritic-"), os.path.basename(stem) + ".png")
     measured, error = measure(output, picture, width_mm)
     found = ["measurement failed: {}".format(error)] if error else measured_findings(measured, limits, kind)
-    lines = round_lines(number, output, profile, found, more)
+    lines = round_lines(number, output, profile, found, more) + not_checked_line(
+        [] if error else unmeasured(measured, limits, kind))
     if kind == "structure":
         checked, problem = roundtrip(stem, output)
         if problem or checked is None:

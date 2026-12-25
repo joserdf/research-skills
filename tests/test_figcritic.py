@@ -233,8 +233,8 @@ class FigcriticTest(unittest.TestCase):
         found = figcritic.measured_findings(wide, limits, "plot")
         self.assertIn("200 mm wide, wider than the widest venue width, 190 mm", found)
         self.assertIn("lines of 0.1 pt, below 0.25 pt", found)
-        self.assertIn("colours outside the palette: #FF0000", found)
-        self.assertNotIn("colours outside the palette: #FF0000", figcritic.measured_findings(wide, limits, "render"))
+        self.assertIn("colours outside the palette: #FF0000 (nearest #D55E00)", found)
+        self.assertEqual([line for line in figcritic.measured_findings(wide, limits, "render") if "colours" in line], [])
         raster = {"kind": "raster", "width_mm": 80.0, "dpi": 150, "fonts": [], "text_pt": [], "line_pt": [], "colours": []}
         self.assertEqual(figcritic.measured_findings(raster, limits, "image"), ["150 dpi at its printed size, below 300"])
         unknown = dict(raster)
@@ -243,6 +243,26 @@ class FigcriticTest(unittest.TestCase):
         profile = dict(limits, venues={"thesis": {"width_mm": 150.0, "font_min_pt": 8.0}}, font_min_pt=8.0)
         found = figcritic.measured_findings(dict(GOOD, width_mm=160.0), profile, "plot")
         self.assertEqual(found, ["160 mm wide, wider than the widest venue width, 150 mm", "text of 7 pt, below 8 pt"])
+
+    def test_a_round_says_what_it_could_not_check(self):
+        limits = dict(figcritic.voice_module().BASELINE)
+        self.assertEqual(figcritic.unmeasured(GOOD, limits, "plot"), [])
+        bare = dict(GOOD, text_pt=[], line_pt=[], colours=[])
+        self.assertEqual(figcritic.unmeasured(bare, limits, "diagram"), [
+            "text sizes: no text was found", "line weights: no lines were found", "colours: none were found"])
+        self.assertEqual(figcritic.unmeasured(GOOD, dict(limits, palette=[]), "plot"),
+                         ["colours: the profile defines no palette"])
+        raster = {"kind": "raster", "width_mm": 80.0, "fonts": [], "text_pt": [], "line_pt": [], "colours": []}
+        self.assertEqual(figcritic.unmeasured(raster, limits, "image"), [
+            "text sizes and line weights: a raster image carries none to measure", "resolution: no dpi was measured",
+            "colours: a image is not held to the palette"])
+        output = self.plot()
+        self.measured = dict(GOOD, line_pt=[])
+        figcritic.critique_round(output, None)
+        text = read("figures/curve.critique.md")
+        self.assertIn("**Measured:** pass\n**Not checked:** line weights: no lines were found\n", text)
+        self.judge(output)
+        self.assertEqual(figcritic.problems([output]), [])
 
     def test_the_command_line_checks_figures(self):
         output = self.plot()

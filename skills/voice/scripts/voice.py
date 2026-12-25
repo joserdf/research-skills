@@ -473,6 +473,16 @@ def limits(text):
     return result
 
 
+def nearest_colour(colour, palette):
+    """The colour of the palette closest to colour (#RRGGBB), by distance in RGB, or None for an empty palette."""
+    def rgb(value):
+        return [int(value[index:index + 2], 16) for index in (1, 3, 5)]
+    if not palette:
+        return None
+    wanted = rgb(colour)
+    return min(sorted(palette), key=lambda other: sum((a - b) ** 2 for a, b in zip(rgb(other), wanted)))
+
+
 def poster_limits(text=None):
     """What the poster critic measures against: the poster profile's, or the type floors alone."""
     if text is None:

@@ -40,6 +40,7 @@ Standard library only, so it runs on Python 3.6.
 """
 
 import collections
+import difflib
 import json
 import os
 import re
@@ -737,8 +738,14 @@ def draft(samples, target):
 
 # --- the check against a profile ------------------------------------------------------
 
+def nearest_name(font, names):
+    """The profile font whose name is most like font."""
+    return max(names, key=lambda other: difflib.SequenceMatcher(None, font_key(font), font_key(other)).ratio())
+
+
 def drift(samples, text):
-    """What in the samples is off the profile, one line each."""
+    """What in the samples is off the profile, one line each, and what the profile does not define, so that it
+    could not be checked: (found, unchecked)."""
     parser = voice.settings(text)
     limits = voice.limits(text)
     poster = voice.target_of(text) == "poster"
@@ -747,27 +754,43 @@ def drift(samples, text):
     if parser.has_section("colour"):
         allowed |= set(colour.upper() for colour in voice.colour_roles(parser).values())
     size_pt = voice.number(parser, "font", "size_pt")
-    found = []
+    found, unchecked = [], []
+
+    def skip(kind, why):
+        line = "{}: {}".format(kind, why)
+        if line not in unchecked:
+            unchecked.append(line)
+
     for sample in samples:
         name = base_name(sample)
+        if sample["fonts"] and not names:
+            skip("fonts", "the profile lists no [font] names")
         for font in sorted(sample["fonts"]):
             if names and not same_font(font, names):
-                found.append("{}: the font {} is not one of the profile's ({})".format(name, font, ", ".join(names)))
+                found.append("{}: the font {} is not one of the profile's ({}){}".format(
+                    name, font, ", ".join(names), "; nearest {}".format(nearest_name(font, names))
+                    if len(names) > 1 else ""))
         sizes = sample["sizes"]
         if sizes and poster:
             measured = type_sizes(sizes)
             for key in ("title_pt", "body_pt"):
                 wanted = limits["type"].get(key)
-                if wanted and abs(measured[key] - wanted) > SIZE_TOLERANCE_PT:
+                if not wanted:
+                    skip("{} size".format(key[:-3]), "the profile has no [type] {}".format(key))
+                elif abs(measured[key] - wanted) > SIZE_TOLERANCE_PT:
                     found.append("{}: {} is {} pt, the profile's {} pt".format(
                         name, key[:-3], number_text(measured[key]), number_text(wanted)))
-            floor = min(limits["type"].get("caption_pt", 0), limits["type"].get("footer_pt", 1e9))
-            if min(sizes) < floor - SIZE_TOLERANCE_PT:
+            floors = [limits["type"][key] for key in ("caption_pt", "footer_pt") if limits["type"].get(key)]
+            if not floors:
+                skip("the smallest text", "the profile has no [type] caption_pt or footer_pt")
+            elif min(sizes) < min(floors) - SIZE_TOLERANCE_PT:
                 found.append("{}: text of {} pt, below the profile's {} pt".format(
-                    name, number_text(min(sizes)), number_text(floor)))
+                    name, number_text(min(sizes)), number_text(min(floors))))
         elif sizes:
             main = most_common(sizes)
-            if size_pt and abs(main - size_pt) > SIZE_TOLERANCE_PT:
+            if not size_pt:
+                skip("the main text size", "the profile has no [font] size_pt")
+            elif abs(main - size_pt) > SIZE_TOLERANCE_PT:
                 found.append("{}: the main text size is {} pt, the profile's {} pt".format(
                     name, number_text(main), number_text(size_pt)))
             if min(sizes) < limits["font_min_pt"] - 0.05:
@@ -777,22 +800,32 @@ def drift(samples, text):
             found.append("{}: lines of {} pt, below the profile's {} pt".format(
                 name, number_text(min(sample["lines"])), number_text(limits["line_min_pt"])))
         used = sample["text"] + sample["stroke"] + sample["fill"]
-        off = sorted(colour for colour in used if colour not in allowed and not is_grey(colour))
+        colours = sorted(colour for colour in used if not is_grey(colour))
+        if colours and not allowed:
+            skip("colours", "the profile defines no palette and no colour roles")
+        off = [colour for colour in colours if allowed and colour not in allowed]
         if off:
-            found.append("{}: colours outside the profile's palette and roles: {}".format(name, ", ".join(off)))
+            found.append("{}: colours outside the profile's palette and roles: {}".format(name, ", ".join(
+                "{} (nearest {})".format(colour, voice.nearest_colour(colour, allowed)) for colour in off)))
         page = sample["page_mm"]
         if page and poster:
             wanted = (limits["page"].get("width_mm"), limits["page"].get("height_mm"))
-            if any(abs(have - want) > PAGE_TOLERANCE_MM for have, want in zip(page, wanted) if want):
+            if not any(wanted):
+                skip("the page size", "the profile has no [page] width_mm or height_mm")
+            elif any(abs(have - want) > PAGE_TOLERANCE_MM for have, want in zip(page, wanted) if want):
                 found.append("{}: the page is {} x {} mm, the profile's {} x {} mm".format(
                     name, number_text(page[0]), number_text(page[1]), number_text(wanted[0]), number_text(wanted[1])))
-        elif page and sample["kind"] == "pdf" and limits["venues"]:
+        elif page and sample["kind"] == "pdf":
             widths = [value for venue in limits["venues"].values() for key, value in venue.items()
                       if key in ("width_mm", "double_width_mm")]
-            if widths and not any(abs(page[0] - width) <= PAGE_TOLERANCE_MM for width in widths):
-                found.append("{}: {} mm wide, none of the profile's widths ({} mm)".format(
-                    name, number_text(page[0]), ", ".join(number_text(width) for width in sorted(widths))))
-    return found
+            if not widths:
+                skip("the page width", "the profile has no [venue.*] width_mm or double_width_mm")
+            elif not any(abs(page[0] - width) <= PAGE_TOLERANCE_MM for width in widths):
+                nearest = min(widths, key=lambda width: abs(width - page[0]))
+                found.append("{}: {} mm wide, none of the profile's widths ({} mm){}".format(
+                    name, number_text(page[0]), ", ".join(number_text(width) for width in sorted(widths)),
+                    "; nearest {} mm".format(number_text(nearest)) if len(set(widths)) > 1 else ""))
+    return found, unchecked
 
 
 def main(options):
@@ -807,12 +840,14 @@ def main(options):
     try:
         with open(options.against, encoding="utf-8") as handle:
             text = handle.read()
-        found = drift(samples, text)
+        found, unchecked = drift(samples, text)
     except (OSError, ValueError, KeyError) as error:
         print("voice: cannot check against {}: {}".format(options.against, error), file=sys.stderr)
         return 2
     for line in found:
         print("voice: off the profile: " + line)
+    for line in unchecked:
+        print("voice: not checked: " + line)
     if not found:
         print("voice: {} keep the profile {}.".format(", ".join(base_name(sample) for sample in samples),
                                                       options.against))

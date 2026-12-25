@@ -38,6 +38,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   has a fresh agent (`references/instructions-review.md`) report conflicting
   rules, skill leakage and lint leakage; it changes nothing, and the user
   decides each finding.
+- `voice.py extract --against` and the figure critic's rounds say what they
+  could not check: `voice: not checked: <kind>: <why>` lines for what the
+  profile leaves undefined (fonts without `[font] names`, sizes without
+  `size_pt`, colours without a palette or roles, widths without venues, a
+  poster's page and type keys), which are no longer flagged as off; and a
+  `**Not checked:**` line in `figcritic.py` rounds (no text or lines found, a
+  raster, a kind not held to the palette, a poster's or deck's colours). Each
+  value off the profile names the nearest one it has: a font, a colour
+  (`#FF0101 (nearest #FF0000)`, by RGB distance) or a venue width.
 
 ### Changed
 

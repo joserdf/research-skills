@@ -186,9 +186,13 @@ profile below).
 7. **Try it.** Run `python3 scripts/voice.py figures <folder> --profile
    <file>`, draw one of the samples again with the result, and run
    `python3 scripts/voice.py extract <redrawn PDF> --against <file>`: it
-   lists each font, size, line width, colour or page that is off the profile
-   and exits 1 when anything is. What is off is a value the profile missed or
-   a script that does not apply it; fix that and draw again until it passes.
+   lists each font, size, line width, colour or page that is off the profile,
+   with the nearest value the profile has, and exits 1 when anything is. A
+   `voice: not checked:` line names what the profile leaves undefined (no
+   `[font] names`, no palette, no venue widths): nothing is measured against
+   it, so fill it in or accept that. What is off is a value the profile
+   missed or a script that does not apply it; fix that and draw again until
+   it passes.
    Then show the author both figures, and adjust the profile until they
    accept it.
 

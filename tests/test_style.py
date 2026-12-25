@@ -206,6 +206,30 @@ class StyleTest(unittest.TestCase):
                         "35.28 mm wide, none of the profile's widths (85 mm)"):
             self.assertIn(message, off.stdout)
 
+    def test_drift_says_what_the_profile_does_not_define_and_the_nearest_value(self):
+        sys.path.insert(0, SCRIPTS)
+        import style_extract
+        sample = style_extract.empty("figure.pdf", "pdf")
+        sample["page_mm"] = (100.0, 60.0)
+        sample["fonts"].update(["Helvetica"])
+        sample["sizes"].update([7.0, 7.0])
+        sample["fill"].update(["#FF0101", "#808080"])
+        bare = "# Figures\n\n## Settings\n\n```ini\n[font]\nfamily = sans-serif\n```\n"
+        found, unchecked = style_extract.drift([sample], bare)
+        self.assertEqual(found, [])
+        self.assertEqual(unchecked, [
+            "fonts: the profile lists no [font] names", "the main text size: the profile has no [font] size_pt",
+            "colours: the profile defines no palette and no colour roles",
+            "the page width: the profile has no [venue.*] width_mm or double_width_mm"])
+        full = PROFILE.format(width=85, font_min=5, names="Times, Helvetics", size=7, cycle="#FF0000, #0000FF")
+        full = full.replace("line_min_pt = 0.25\n", "line_min_pt = 0.25\n\n[venue.wide]\nwidth_mm = 170\n")
+        found, unchecked = style_extract.drift([sample], full)
+        self.assertEqual(unchecked, [])
+        self.assertEqual(found, [
+            "figure.pdf: the font Helvetica is not one of the profile's (Times, Helvetics); nearest Helvetics",
+            "figure.pdf: colours outside the profile's palette and roles: #FF0101 (nearest #FF0000)",
+            "figure.pdf: 100 mm wide, none of the profile's widths (85, 170 mm); nearest 85 mm"])
+
     def test_a_measured_poster_gives_its_type_grid_and_colours(self):
         sys.path.insert(0, SCRIPTS)
         import style_extract

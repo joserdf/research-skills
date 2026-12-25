@@ -14,7 +14,9 @@ files.
 - the style it must keep: the author's figure profile, or the baseline
   (`figure-baseline.md` of the `voice` skill);
 - the critique file, whose last round holds the measured findings (`M1`,
-  `M2`, ...);
+  `M2`, ...) and, on a `**Not checked:**` line, what no measurement could
+  reach (a raster's text sizes, colours outside the palette's kinds, a
+  profile without a palette);
 - the kept findings (`figcritic.py ledger`): findings of earlier rounds that
   the user decided to keep as they are, each with their reason.
 
@@ -49,7 +51,8 @@ figure must show before you see what it does show.
    against the profile or the baseline, never against your own taste.
 
 The measured findings already cover sizes, fonts, line widths, the palette
-and resolution. Do not repeat them; add what a measurement cannot see.
+and resolution. Do not repeat them; add what a measurement cannot see, and
+judge each thing on the `**Not checked:**` line on the picture.
 
 ## A whole poster
 
@@ -69,7 +72,9 @@ or the baseline, in place of a plan. The axes read:
    or the baseline's, the same in every block.
 
 The measured findings cover the page, the type sizes, the margins, the
-gutters, overlapping text, image resolution and fonts.
+gutters, overlapping text, image resolution and fonts. Colours are not
+measured: judge them, and the rest of the `**Not checked:**` line, on the
+picture.
 
 ## A whole deck
 
@@ -92,7 +97,8 @@ the slides profile or the baseline, in place of a plan. The axes read:
 
 The measured findings cover the page shape, the type sizes, the margins,
 overlapping text, the bullets and words on a frame, image resolution and
-fonts.
+fonts. Colours are not measured: judge them, and the rest of the
+`**Not checked:**` line, on the pictures.
 
 ## Your answer
 
