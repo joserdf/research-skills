@@ -452,9 +452,16 @@ opencode 2.2.5).
 
 The scripts have tests, for those who want to change them:
 
-    uv run --with 'numpy>=1.24,<3' python -m unittest discover -s tests
+    uv run --with 'numpy>=1.24,<3' python tests/run.py
 
-The full suite needs git and Python 3.9 or later.
+`tests/run.py` runs each test module in its own process, in parallel, and
+takes module names to run only some (`python tests/run.py claimcheck paper`).
+Plain `python -m unittest discover -s tests` runs the same tests one after
+another. `RESEARCH_SLOW=1` adds the long calibration (100,000 random controls
+against the RNG index instead of 5,000, and 512 instead of 64 through the
+trend, shuffle and pairing matchers, about 4 minutes), worth a run before a
+release. The
+full suite needs git and Python 3.9 or later.
 
 It includes an [offline seeded-error benchmark](tests/seeded_errors/README.md):
 clean synthetic projects must pass, independently planted errors must fail

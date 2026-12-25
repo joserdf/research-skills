@@ -98,6 +98,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Tests: `tests/run.py` runs the modules in parallel processes (the suite
+  went from about 7 minutes to about 75 seconds on 12 cores) and takes module
+  names to run only some. The RNG false-match test scores 5,000 controls (64
+  of them through trend, shuffle and pairing); `RESEARCH_SLOW=1` restores the
+  100,000 (512) calibration. The check_experiment tests share the user's RNG
+  index cache instead of rebuilding it, and the evals workspace test builds
+  only the two cases it inspects.
 - The research-skills rules (`harness/setup/agents-block.md`) shrink from 449
   to under 200 lines, the bloat line of the instruction-file study
   (`docs/research/2026-12-19-auditing.md`); a test holds them there. They keep
