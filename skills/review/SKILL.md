@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review an experiment's plan or report, or a paper, with a panel of fresh reviewer agents, one per role the user picks (methods, statistician, domain expert, hostile reader, plan readiness, cold reader), and record every finding with the user's decision. Use when the user asks for a review, and whenever the experiment, report or paper skills call for one.
+description: Review an experiment's plan or report, or a paper, with a panel of fresh reviewer agents, one per role the user picks (methods, statistician, domain expert, hostile reader, plan readiness, formalisation fidelity, cold reader), and record every finding with the user's decision. Use when the user asks for a review, and whenever the experiment, report or paper skills call for one.
 ---
 
 # Review by a panel

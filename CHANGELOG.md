@@ -66,6 +66,14 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   report's Limits names the gap between that model and the code that ran.
   `check_experiment.py` reports a formal measurement in a plan that declares
   no lean validator.
+- Fidelity gate for lean validators: by blind back-translation, a fresh agent
+  that never saw the plan writes what the challenge states, and the user
+  compares it with the plan's claim. `vault.py add` refuses a lean validator
+  whose `VALIDATOR.md` lacks `## Statement in words`, the user's
+  `**Signed off:**` line, or a reason for each axiom beyond the standard
+  three. New review role: formalisation fidelity, recommended for a plan with
+  a lean validator. The execute skill treats an unprovable statement as a
+  blocker, never a change to the challenge.
 
 ### Changed
 

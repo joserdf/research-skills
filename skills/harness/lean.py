@@ -28,7 +28,12 @@ lean-template/, comparator.json, lean.json (the project's path in the
 experiment), sealed/ (the trusted files) and a VALIDATOR.md to complete.
 The permitted axioms are propext, Classical.choice and Quot.sound, and each
 --axiom adds one; sorryAx and native evaluation are never permitted.
-Then `vault.py add V<n> --from <folder>` seals it.
+Then `vault.py add V<n> --from <folder>` seals it, once VALIDATOR.md holds
+the fidelity sign-off: `## Statement in words` (what the challenge states, as
+a fresh agent that never saw the plan read it), each extra axiom with its
+reason under `## Extra axioms`, and below them
+`**Signed off:** YYYY-MM-DD by user: <their words>`, the user's word that the
+statement says what the plan claims.
 """
 
 import argparse
@@ -51,6 +56,9 @@ TRUSTED = ["lake-manifest.json", "lean-toolchain"]
 RELEASE = re.compile(r"^\s*leanprover/lean4:v(\d+)\.(\d+)\.(\d+)(?:-rc\d+)?\s*$")
 MODULE = re.compile(r"^[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*$")
 REQUIRED = ["challenge_module", "solution_module", "theorem_names", "permitted_axioms"]
+WORDS = "## Statement in words"
+EXTRAS = "## Extra axioms"
+SIGNED = re.compile(r"^\*\*Signed off:\*\* *\d{4}-\d{2}-\d{2} by user: *[^<\s]", flags=re.MULTILINE)
 
 
 class Refusal(Exception):
@@ -168,6 +176,9 @@ def bundle_problems(source):
         problems.append("lean.json must name the project's folder in the experiment")
     elif os.path.isabs(place["project"]) or ".." in place["project"].replace("\\", "/").split("/"):
         problems.append("lean.json: the project must be a folder inside the experiment")
+    if isinstance(config, dict) and not config_problems(config):
+        problems += fidelity_problems(read_or_empty(os.path.join(source, "VALIDATOR.md")),
+                                      config["permitted_axioms"])
     sealed = os.path.join(source, "sealed")
     if not any(os.path.isfile(os.path.join(sealed, name)) for name in LAKEFILES):
         problems.append("sealed/ needs lakefile.toml or lakefile.lean")
@@ -176,6 +187,48 @@ def bundle_problems(source):
         challenge = module_path(config["challenge_module"])
         if not os.path.isfile(os.path.join(sealed, challenge)):
             problems.append("sealed/ needs the challenge module {}".format(challenge))
+    return problems
+
+
+def read_or_empty(path):
+    return read(path) if os.path.isfile(path) else ""
+
+
+def section(text, heading):
+    """The body of a Markdown section, without HTML comments, or None when the heading is missing."""
+    lines = text.splitlines()
+    if heading not in [line.strip() for line in lines]:
+        return None
+    start = [line.strip() for line in lines].index(heading) + 1
+    body = []
+    for line in lines[start:]:
+        if line.startswith("#") or line.startswith("**Signed off:**"):
+            break
+        body.append(line)
+    return re.sub(r"<!--.*?-->", "", "\n".join(body), flags=re.DOTALL).strip()
+
+
+def fidelity_problems(text, axioms):
+    """What a lean VALIDATOR.md lacks of the fidelity sign-off: the statement in words, the user's
+    sign-off, and a reason for each axiom beyond the standard three, above the sign-off."""
+    problems = []
+    words = section(text, WORDS)
+    if not words:
+        problems.append("VALIDATOR.md needs '{}' with what the challenge states, written by a fresh agent "
+                        "that never saw the plan".format(WORDS))
+    signed = SIGNED.search(text)
+    if not signed:
+        problems.append("VALIDATOR.md needs '**Signed off:** YYYY-MM-DD by user: <their words>', the user's word "
+                        "that the statement in words says what the plan claims")
+    extras = [name for name in axioms if name not in STANDARD]
+    if extras:
+        above = text[:signed.start()] if signed else text
+        listed = section(above, EXTRAS) or ""
+        reasons = dict(re.findall(r"(?m)^- *`?([^`:\s]+)`?: *([^<\s].*)$", listed))
+        missing = [name for name in extras if name not in reasons]
+        if missing:
+            problems.append("VALIDATOR.md must give, under '{}' above the sign-off, the reason for each axiom "
+                            "beyond the standard three: {}".format(EXTRAS, ", ".join(missing)))
     return problems
 
 
@@ -209,7 +262,8 @@ def bundle(target, project, theorems, challenge="Challenge", solution="Solution"
     write(os.path.join(target, "comparator.json"), json.dumps(config, indent=2) + "\n")
     write(os.path.join(target, "lean.json"), json.dumps({"project": os.path.relpath(project, experiment)}, indent=2) + "\n")
     write(os.path.join(target, "VALIDATOR.md"), validator_text(config, os.path.relpath(project, experiment)))
-    return ("Wrote {}. Complete its VALIDATOR.md, then seal it with vault.py add V<n> --from {}.".format(target, target))
+    return ("Wrote {}. Complete its VALIDATOR.md (the statement in words and the user's sign-off), then seal it "
+            "with vault.py add V<n> --from {}.".format(target, target))
 
 
 def experiment_of(path):
@@ -225,6 +279,7 @@ def experiment_of(path):
 
 
 def validator_text(config, project):
+    extras = [name for name in config["permitted_axioms"] if name not in STANDARD]
     return "\n".join([
         "# Lean validator", "",
         "**Kind:** lean", "",
@@ -234,7 +289,15 @@ def validator_text(config, project):
             config["solution_module"], project, config["challenge_module"]), "",
         "**Theorems:** " + ", ".join(config["theorem_names"]),
         "**Permitted axioms:** " + ", ".join(config["permitted_axioms"]), "",
-        "<!-- Say what each theorem stands for in the experiment's question. -->", ""])
+        "<!-- Say what each theorem stands for in the experiment's question. -->", "",
+        WORDS, "",
+        "<!-- What the challenge states, as written by a fresh agent that read only the challenge module, never "
+        "the plan. -->", ""] + ([
+        EXTRAS, "",
+        "<!-- Why the user allows each axiom beyond propext, Classical.choice and Quot.sound. -->"] + [
+        "- {}: <why the user allows it>".format(name) for name in extras] + [""] if extras else []) + [
+        "**Signed off:** <YYYY-MM-DD> by user: <their words, after comparing the statement in words with the "
+        "plan's claim>", ""])
 
 
 def main():

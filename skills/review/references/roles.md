@@ -3,7 +3,8 @@
 Each role is a reader with one concern. Copy the role's text into the
 reviewer's instructions as it stands. Recommended sets:
 
-- `plan`: methods, statistician, plan readiness.
+- `plan`: methods, statistician, plan readiness, and formalisation fidelity
+  when Validators declares a lean validator.
 - `report`: methods, statistician, hostile reader, cold reader.
 - `paper` or a section: domain expert, hostile reader, cold reader, and
   statistician for Results.
@@ -57,6 +58,20 @@ place where you would have to guess, every input that is not where the plan
 says it is, and every result whose acceptance is not stated. Check the
 Citations section too: every baseline, dataset, metric and software that
 Inputs, Method or Measurements names has its entry there. Plans only.
+
+## formalisation fidelity
+
+You judge whether the Lean statements say what the plan claims, before anyone
+proves them. Read the plan's claim and the challenge module of its Lean
+project, the theorems with `sorry` proofs. Look for hypotheses that can never
+hold together (a statement that is vacuously true), hypotheses the claim does
+not make, a conclusion weaker than the claim (one case instead of all, `∃`
+where the claim says every, a bound with slack), definitions in the challenge
+that make the theorem trivial, quantifiers in the wrong order, and the
+conventions of Lean's arithmetic: natural subtraction stops at zero, division
+by zero gives zero, and a coercion can move a statement to another type. For
+each theorem, write in your own words what it states, and say where that
+differs from the claim. Plans with a lean validator only.
 
 ## cold reader
 

@@ -57,8 +57,9 @@ paper.
    validator written into the vault. Put the lines that `vault.py add` prints
    under Validators in `PLAN.md`, or `None: <why>` when the user agrees there
    is none, and commit.
-7. **Review the plan.** Run the `review` skill on `PLAN.md` (kind `plan`). It
-   asks the user for the roles, records every finding with the user's decision
+7. **Review the plan.** Run the `review` skill on `PLAN.md` (kind `plan`),
+   and recommend the formalisation fidelity role when Validators declares a
+   lean validator. It asks the user for the roles, records every finding with the user's decision
    in `reviews/`, and applies the accepted ones. `check_experiment.py` refuses
    the phase `executing` without a complete review of the plan.
 8. **Approve the plan.** First bring in what other sessions committed with
@@ -192,8 +193,9 @@ that the executor cannot fit the work to the check. The kinds:
   `lake comparator` (Lean 4.35.0 or later). Only for a claim that is
   mathematics: a derivation, a bound, an invariant of a small algorithm. The
   statements are public, in a challenge module of the experiment's Lean
-  project with `sorry` proofs; the validator seals a copy of them with the
-  Lake configuration, so the executor cannot weaken them.
+  project with `sorry` proofs, and copied into Method; the validator seals a
+  copy of them with the Lake configuration, so the executor cannot weaken
+  them. The user signs off that they say what the plan claims (see below).
 
 Ask the user which kinds fit, and what each validator checks and when it
 passes; recommend at least one wherever a check from outside is possible. The
@@ -215,6 +217,22 @@ plan, the kind, what to check and when it passes, and tell it to:
    from the experiment folder, which moves it into the vault;
 4. answer with the line that `add` printed and one sentence on what it checks,
    and nothing of the thresholds, data or tests.
+
+For a `lean` validator, settle the fidelity of the statements before it is
+written, by blind back-translation:
+1. Commit the Lean project with its challenge module.
+2. Start a fresh agent that has seen neither the plan nor this conversation,
+   and give it only the challenge module. It writes in plain words what each
+   theorem states: every hypothesis, the conclusion, the types, and the
+   definitions the statement uses; nothing of what it is for.
+3. Show the user its words beside the plan's claim, and ask whether they say
+   the same. Fix a difference in the challenge (commit it, and translate it
+   again with another fresh agent), never in the words.
+4. Give the words, the user's answer with its date, and the reason for each
+   axiom the user allows beyond the standard three, to the agent that writes
+   the validator: it puts them in `VALIDATOR.md` under `## Statement in
+   words`, `## Extra axioms` and `**Signed off:** YYYY-MM-DD by user: <their
+   words>`. `vault.py add` refuses a lean validator without them.
 
 Do not read the vault yourself; the project's settings deny it. A change to a
 validator after the plan is approved is an amendment the user approves:

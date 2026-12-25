@@ -53,6 +53,15 @@ def plan(validators):
             "## Citations\n\nNone.\n\n## Validators\n\n{}\n\n## Amendments\n\nNone.\n".format(validators))
 
 
+def sign(path):
+    """Fill the fidelity sections that lean.py bundle leaves to complete."""
+    text = read(path)
+    text = text.replace("## Statement in words\n\n", "## Statement in words\n\nFor every natural number n, n < n + 1.\n")
+    text = text.replace("<why the user allows it>", "the choice lemma needs it")
+    text = text.replace(text[text.index("**Signed off:**"):], "**Signed off:** 2026-12-20 by user: same bound.\n")
+    write(path, text)
+
+
 class LeanTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -98,10 +107,12 @@ class LeanTest(unittest.TestCase):
         return subprocess.run([sys.executable, script] + list(arguments), cwd=options.get("cwd", self.experiment),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=environment)
 
-    def bundle(self, *extra):
-        target = os.path.join(self.home, "v-lean")
+    def bundle(self, *extra, **options):
+        target = os.path.join(self.home, options.get("name", "v-lean"))
         made = self.call(LEAN, "bundle", target, "--project", self.lean, "--theorem", "bound", *extra)
         self.assertEqual(made.returncode, 0, made.stderr)
+        if options.get("signed", True):
+            sign(os.path.join(target, "VALIDATOR.md"))
         return target
 
     def test_check_says_what_the_machine_lacks(self):
@@ -143,7 +154,7 @@ class LeanTest(unittest.TestCase):
         added = self.call(VAULT, "add", "V1", "--from", target, session="planner")
         self.assertEqual(added.returncode, 0, added.stderr)
         self.assertRegex(added.stdout, r"^- V1 \(lean\) sha256:[0-9a-f]{64}: ")
-        forged = self.bundle()
+        forged = self.bundle(name="v-forged")
         config["permitted_axioms"].append("Lean.ofReduceBool")
         write(os.path.join(forged, "comparator.json"), json.dumps(config))
         write(os.path.join(forged, "lean.json"), '{"project": "../elsewhere"}')
@@ -151,6 +162,29 @@ class LeanTest(unittest.TestCase):
         self.assertEqual(refused.returncode, 2)
         self.assertIn("Lean.ofReduceBool is never a permitted axiom", refused.stderr)
         self.assertIn("a folder inside the experiment", refused.stderr)
+
+    def test_vault_add_refuses_a_lean_validator_without_the_fidelity_sign_off(self):
+        target = self.bundle("--axiom", "Bounds.choice", signed=False)
+        text = read(os.path.join(target, "VALIDATOR.md"))
+        for heading in ("## Statement in words", "## Extra axioms", "- Bounds.choice: <why the user allows it>",
+                        "**Signed off:** <YYYY-MM-DD> by user:"):
+            self.assertIn(heading, text)
+        refused = self.call(VAULT, "add", "V1", "--from", target, session="planner")
+        self.assertEqual(refused.returncode, 2)
+        self.assertEqual(len(refused.stderr.strip().splitlines()), 1)
+        for problem in ("needs '## Statement in words'", "needs '**Signed off:** YYYY-MM-DD by user:",
+                        "beyond the standard three: Bounds.choice"):
+            self.assertIn(problem, refused.stderr)
+        sign(os.path.join(target, "VALIDATOR.md"))
+        late = read(os.path.join(target, "VALIDATOR.md")).replace("- Bounds.choice: the choice lemma needs it\n", "")
+        write(os.path.join(target, "VALIDATOR.md"), late + "\n## Extra axioms\n\n- Bounds.choice: after the sign-off\n")
+        self.assertIn("Bounds.choice", self.call(VAULT, "add", "V1", "--from", target, session="planner").stderr)
+        plain = self.bundle(name="v-plain", signed=False)
+        sign(os.path.join(plain, "VALIDATOR.md"))
+        self.assertEqual(self.call(VAULT, "add", "V1", "--from", plain, session="planner").returncode, 0)
+        sealed = read(os.path.join(self.vault, NAME, "V1", "VALIDATOR.md"))
+        self.assertIn("**Signed off:** 2026-12-20 by user: same bound.", sealed)
+        self.assertNotIn("## Extra axioms", sealed)
 
     def ready_to_run(self):
         line = self.call(VAULT, "add", "V1", "--from", self.bundle(), session="planner").stdout.strip()

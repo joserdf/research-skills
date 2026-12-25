@@ -145,6 +145,11 @@ the time you expect, and ask for approval of the waves.
 - After every finished run, read `extra.checks.rng` in its `run.json` and tell
   the user about matches and gaps that affect a result
   ([runs](references/runs.md)).
+- With a lean validator, write the proofs in the solution module only. Its
+  check uses a sealed copy of the challenge module and the Lake files, so an
+  edit to them changes nothing. A statement you cannot prove, or one you find
+  false, is a blocker for the user: an amendment of the plan, never a change
+  to the challenge.
 
 ## Acceptance
 
