@@ -38,7 +38,9 @@ venue/CHECKLIST.md has every item ticked, and reviews/ holds a complete review
 of kind paper that covers paper.tex and supplement.tex as they are now, and,
 for each of them that cites notes, its claims file (paper.claims.md,
 supplement.claims.md) gives every citing sentence a verdict and none is
-unsupported or from the wrong source (claimcheck.py of the harness).
+unsupported or from the wrong source (claimcheck.py of the harness); final
+prints claimcheck's notices too (partial verdicts, [uncertain] marks and
+sentences that state a fact and cite nothing) without refusing on them.
 After LaTeX, build and final read each build/<name>.log with latexlog.py of
 the harness and print what it lists; final also refuses while it lists an
 undefined reference or citation, a pending rerun, a BibTeX or Biber error or a
@@ -458,7 +460,10 @@ def final_problems():
     claimcheck = harness_module("claimcheck")
     for name in SOURCES:
         if os.path.isfile(name):
-            problems += claimcheck.problems(name)
+            found, notices = claimcheck.review(name)
+            problems += found
+            for notice in notices:  # partial verdicts, [uncertain] marks and uncited sentences: never a refusal
+                print(notice)
     paths, scaled = included()
     problems += scaled + harness_module("figcritic").problems(paths)
     return problems

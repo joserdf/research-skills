@@ -57,13 +57,13 @@ fixture output.
 
 ## Coverage
 
-There are 56 cases: 7 clean fixtures, 35 seeded errors, 9 warning-only
-controls and 5 other passing controls.
+There are 60 cases: 7 clean fixtures, 35 seeded errors, 11 warning-only
+controls and 7 other passing controls.
 
 | CLI family | Seeded errors | Passing controls beyond the clean fixture |
 |---|---|---|
 | Experiment | Missing measurement type or plan review; changed recorded input or output; unaccepted wave; stale run table | Stall warning |
-| Claims | Missing claims file; changed source note; unsupported or wrong-source verdict | Partial verdict; uncertain source notice |
+| Claims | Missing claims file; changed source note; unsupported or wrong-source verdict | Partial verdict; uncertain source notice; uncited number and finding cue (Portuguese); own result and plain prose with no uncited notice |
 | Paper | Unreported number; open source experiment; steps completed out of order; inline TikZ | Comment-only number ignored |
 | LaTeX | Undefined reference or citation; pending rerun; missing glyph; Biber error | Overfull box; substituted font shape |
 | Citations | Missing note; mismatched BibTeX key; missing identifier or BibTeX block | Eprint identifier; comment-only citation ignored |

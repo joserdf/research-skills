@@ -18,7 +18,9 @@ then writes report/report.pdf, the PDF for the reader, but only when reviews/
 of the experiment holds a complete review of kind report whose Covers line
 matches report/report.tex as it is now (reviews.py of the harness), and, when
 the report cites notes, report/report.claims.md gives every citing sentence a
-verdict and none is unsupported or from the wrong source (claimcheck.py).
+verdict and none is unsupported or from the wrong source (claimcheck.py); final
+prints claimcheck's notices too (partial verdicts, [uncertain] marks and
+sentences that state a fact and cite nothing) without refusing on them.
 final also requires a current direction checkpoint and user decision (or an
 explicit still-current legacy closure exemption); drafts remain available.
 After LaTeX, both read report/build/report.log with latexlog.py of the
@@ -351,7 +353,10 @@ def build(final=False):
         except (OSError, ValueError, direction.worktrees.Refusal) as error:
             problems.append("direction: " + str(error))
         problems += review_problems()
-        problems += harness_module("claimcheck").problems("report/report.tex")
+        found, notices = harness_module("claimcheck").review("report/report.tex")
+        problems += found
+        for notice in notices:  # partial verdicts, [uncertain] marks and uncited sentences: to know, not to stop
+            print(notice)
         problems += harness_module("figcritic").problems(included(re.sub(r"(?<!\\)%.*", "", text)))
     if problems:
         print("report: not built. Fix these first:", file=sys.stderr)

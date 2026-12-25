@@ -40,7 +40,17 @@ date, a verdict missing, and every unsupported or wrong-source verdict. Fix the
 sentence (say only what the note says, cite the note that says it, or drop
 the claim), run pairs and have the new entries judged. Partial verdicts and
 [uncertain] marks are listed but do not stop the text. A text that cites no
-note needs no claims file. experiment_report.py final, paper.py final, searches.py check
+note needs no claims file.
+
+check also lists, as notices that never stop the text, the sentences that
+cite nothing and still state a fact (a pilot, in the style of FActScore): a
+number by the rule above, or a cue of a finding from elsewhere (shown,
+reported, studies, previous work; mostrou, relatado, estudos, trabalhos
+anteriores). A sentence that points at the text's own work is not listed: a
+\ref, a run id, a figure or table by number, or a cue such as we, our, this
+experiment (nós, nosso, este experimento, obtivemos). Tables, figures,
+displayed equations and code are not read for it. Texts that cite nothing are
+read too. experiment_report.py final, paper.py final, searches.py check
 and investigate.py check use this module.
 """
 
@@ -66,6 +76,29 @@ TEX_CITE = citations.CITE
 UNCHECKED = re.compile(r"^## +(?:Sources|Papers to read)\s*\n.*?(?=^## |\Z)", flags=re.MULTILINE | re.DOTALL)
 TEX_COMMENT = re.compile(r"(?<!\\)%[^\n]*")
 TEX_REFERENCE = re.compile(r"\\(?:label|ref|eqref|autoref|cref|Cref|pageref)\{[^}]*\}")
+TEX_POINTER = re.compile(r"\\(?:ref|eqref|autoref|cref|Cref|pageref)\{[^}]*\}")
+POINTER = "<ref>"  # what a \ref becomes in the text the uncited check reads: shorter than any \ref{}, so offsets keep
+TEX_SET_APART = re.compile(r"\\begin\{(figure|table|tabular|tabularx|longtable|equation|align|gather|multline|"
+                           r"verbatim|lstlisting|minted)(\*?)\}.*?\\end\{\1\2\}", flags=re.DOTALL)
+TEX_STRUCTURE = re.compile(r"\\(?:begin|end)\{[^}]*\}|\\(?:part|chapter|(?:sub)*section|(?:sub)?paragraph|caption)"
+                           r"\*?(?:\[[^\]]*\])?\{[^}]*\}|\\(?:maketitle|tableofcontents|item)\b")
+MD_SET_APART = re.compile(r"^[ \t]*```.*?^[ \t]*```[^\n]*|^[ \t]*\|[^\n]*", flags=re.MULTILINE | re.DOTALL)
+RUN_ID = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}Z-[a-z0-9]+")
+FINDING = re.compile(
+    r"\b(?:shown|showed|demonstrated|reported|reports that|found that|is known|are known|well[- ]known|studies|"
+    r"previous(?:ly| work)|prior work|the literature|according to|established|state[- ]of[- ]the[- ]art|"
+    r"widely used|mostrou|mostraram|demonstrou|demonstraram|relatou|relataram|relatad[oa]s?|estudos|"
+    r"trabalhos anteriores|anteriormente|na literatura|sabe-se|[ée] conhecid[oa]|s[ãa]o conhecid[oa]s|"
+    r"bem conhecid[oa]s?|de acordo com|estado da arte|amplamente (?:usad|utilizad)[oa]s?)\b", flags=re.IGNORECASE)
+OWN = re.compile(
+    r"\b(?:we|our|ours|us|here|n[óo]s|noss[oa]s?|aqui|obtivemos|medimos|usamos|utilizamos|observamos|encontramos|"
+    r"mostramos|executamos|rodamos|testamos|comparamos|propomos)\b|"
+    r"\b(?:this|these|n?est[ea]s?) (?:experiments?|study|report|paper|work|runs?|waves?|search|investigation|review|"
+    r"section|experimentos?|estudos?|relat[óo]rio|artigo|trabalho|execu[çc][ãa]o|execu[çc][õo]es|onda|busca|"
+    r"investiga[çc][ãa]o|revis[ãa]o|se[çc][ãa]o)\b|"
+    r"\b(?:figures?|figs?\.|tables?|equations?|eqs?\.|sections?|appendix|figuras?|tabelas?|equa[çc][ãa]o|"
+    r"se[çc][ãa]o|ap[êe]ndice)\s*~?\s*\d", flags=re.IGNORECASE)
+SHORTEST = 4  # words: a shorter piece is a label or a fragment, not a sentence
 HTML_COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 MD_HEADING = re.compile(r"^[ \t]*#{1,6}[ \t][^\n]*", flags=re.MULTILINE)
 DOCUMENT = re.compile(r"\\begin\{document\}(.*)\\end\{document\}", flags=re.DOTALL)
@@ -120,10 +153,18 @@ def keep_only(text, match):
     return outside.sub(" ", text[:start]) + text[start:end] + outside.sub(" ", text[end:])
 
 
-def masked(text_path, text):
-    """The text to check, of the same length as the file: what is not checked is blanked. Also its citation pattern."""
+def pointer(match):
+    return POINTER + " " * (len(match.group(0)) - len(POINTER))
+
+
+def masked(text_path, text, pointers=False):
+    """The text to check, of the same length as the file: what is not checked is blanked. Also its citation pattern.
+    With pointers, each \\ref becomes <ref> instead of blanks, for the uncited check."""
     if text_path.endswith(".tex"):
-        text = TEX_REFERENCE.sub(blank, TEX_COMMENT.sub(blank, text))
+        text = TEX_COMMENT.sub(blank, text)
+        if pointers:
+            text = TEX_POINTER.sub(pointer, text)
+        text = TEX_REFERENCE.sub(blank, text)
         if DOCUMENT.search(text):
             text = keep_only(text, DOCUMENT.search(text))
         return text, TEX_CITE
@@ -163,6 +204,11 @@ def numbers_in(text, years=False):
 def sentences(text_path, text):
     """(line, sentence, cited note names) of every sentence of the text that cites a note."""
     checked, pattern = masked(text_path, text)
+    return [found for found in pieces_of(checked, pattern) if found[2]]
+
+
+def pieces_of(checked, pattern):
+    """(line, sentence, cited names) of every sentence of a masked text, cited or not."""
     found = []
     for block in BLOCK.finditer(checked):
         start = block.start()
@@ -172,10 +218,38 @@ def sentences(text_path, text):
             position = block.group(0).find(piece, offset)
             offset = position + len(piece)
             names = cited_in(piece, pattern)
-            if names and piece.strip():
+            if piece.strip():
                 line = checked.count("\n", 0, start + position + len(piece) - len(piece.lstrip())) + 1
                 found.append((line, " ".join(piece.split()), names))
     return found
+
+
+def uncited(text_path):
+    """(line, sentence) of each sentence that cites nothing and states a fact: a number or a cue of a finding from
+    elsewhere, and no cue of the text's own work. Warnings only (a pilot)."""
+    checked, pattern = masked(text_path, read(text_path), pointers=True)
+    if text_path.endswith(".tex"):
+        checked = TEX_STRUCTURE.sub(blank, TEX_SET_APART.sub(blank, checked))
+    else:
+        checked = MD_SET_APART.sub(blank, checked)
+    found = []
+    for line, sentence, names in pieces_of(checked, pattern):
+        if names or len(sentence.split()) < SHORTEST or POINTER in sentence or RUN_ID.search(sentence):
+            continue
+        if OWN.search(sentence):
+            continue
+        if numbers_in(sentence) or FINDING.search(sentence):
+            found.append((line, sentence))
+    return found
+
+
+def uncited_notices(text_path):
+    name = os.path.basename(text_path)
+    return ["{} line {}: uncited: \"{}\"".format(name, line, short(sentence)) for line, sentence in uncited(text_path)]
+
+
+def short(sentence):
+    return sentence if len(sentence) <= 90 else sentence[:87] + "..."
 
 
 def note_texts(text_path, names):
@@ -321,12 +395,19 @@ def write_pairs(text_path):
 
 
 def review(text_path):
-    """(problems, notices) of one text: what stops it, and what to know."""
+    """(problems, notices) of one text: what stops it, and what to know (the uncited sentences last)."""
     name = os.path.basename(text_path)
     try:
         entries = pairs_of(text_path)
     except OSError:
         return ["{}: there is no such file".format(name)], []
+    problems, notices = checked(text_path, entries)
+    return problems, notices + uncited_notices(text_path)
+
+
+def checked(text_path, entries):
+    """(problems, notices) of the entries a text needs, against its claims file."""
+    name = os.path.basename(text_path)
     if not entries:
         return [], []
     target = claims_path(text_path)
@@ -344,7 +425,7 @@ def review(text_path):
     for entry in entries:
         verdict = written.get(entry["id"], {}).get("Verdict", "")
         word = verdict_word(verdict)
-        short = entry["sentence"] if len(entry["sentence"]) <= 90 else entry["sentence"][:87] + "..."
+        brief = short(entry["sentence"])
         if entry["id"] not in written:
             continue
         if not verdict:
@@ -353,9 +434,9 @@ def review(text_path):
             problems.append("{}: entry {} has the verdict '{}'; use one of {}".format(
                 name, entry["id"], verdict, ", ".join(VERDICTS)))
         elif word in OPEN:
-            problems.append("{} line {}: {}: \"{}\" ({})".format(name, entry["line"], verdict, short, entry["id"]))
+            problems.append("{} line {}: {}: \"{}\" ({})".format(name, entry["line"], verdict, brief, entry["id"]))
         elif word == "partial":
-            notices.append("{} line {}: {}: \"{}\"".format(name, entry["line"], verdict, short))
+            notices.append("{} line {}: {}: \"{}\"".format(name, entry["line"], verdict, brief))
         if entry["uncertain"] != "none":
             notices.append("{} line {}: uncertain: {}".format(name, entry["line"], entry["uncertain"]))
     if waiting:

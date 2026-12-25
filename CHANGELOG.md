@@ -82,6 +82,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   validator: whether this machine can run it, from each Lean project in the
   experiment (`lean.py check`). It reads only `PLAN.md`, never the vault, and
   skips finished and abandoned experiments.
+- Uncited-sentence notices (a pilot, in the style of FActScore): `claimcheck.py
+  check` lists `<file> line N: uncited: "..."` for each sentence that cites
+  nothing and still states a fact, by a number (the claims rule) or a cue of
+  a finding from elsewhere in English or Portuguese ("shown", "studies",
+  "well known"; "mostraram", "estudos"). A sentence that points at the
+  text's own work is left out: a `\ref`, a run id, a figure or table by
+  number, or "we", "our", "this experiment" ("nós", "obtivemos", "neste
+  experimento"). Tables, figures, displayed equations and code are not read,
+  and texts that cite nothing are read too. The notices never refuse;
+  `experiment_report.py final` and `paper.py final` print them (with the
+  partial and uncertain notices), as the search and investigation checks
+  already did. Seeded benchmark: four new claims cases (60 in all).
+- **Upgrade:** re-run setup to copy the harness with the new `claimcheck.py`.
 
 ### Changed
 

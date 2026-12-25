@@ -251,6 +251,11 @@ def append(key, text):
     return lambda fixture: write(fixture.files[key], read(fixture.files[key]) + text)
 
 
+def uncited(sentence):
+    """A sentence with no citation, put before the end of the claims fixture's text."""
+    return replace("text", "\\end{document}", sentence + "\n\\end{document}")
+
+
 def claim_uncertain(fixture):
     fixture.replace("note", "The synthetic score was 0.85.",
                     "The synthetic score was 0.85 [uncertain: synthetic notice fixture].")
@@ -321,6 +326,12 @@ CASES += [
     case("partial-verdict-notice", "claims", replace("claims", "**Verdict:** supported", "**Verdict:** partial: synthetic qualification"),
          notices=["partial: synthetic qualification"]),
     case("uncertain-note-notice", "claims", claim_uncertain, notices=["uncertain: " + KEY]),
+    case("uncited-number-notice", "claims", uncited("Other tools reach a recall of 95\\% on this benchmark."),
+         notices=["uncited: \"Other tools reach a recall of 95\\%"]),
+    case("uncited-finding-cue-notice", "claims", uncited("Estudos anteriores mostraram que a água importa no sítio."),
+         notices=["uncited: \"Estudos anteriores mostraram"]),
+    case("uncited-own-result-ignored", "claims", uncited("Our synthetic run gave a score of 0.91 on the same set.")),
+    case("uncited-plain-prose-ignored", "claims", uncited("The method is described in the next section in detail.")),
     case("paper-unreported-number", "paper", replace("paper", "0.85", "0.91"),
          ["experiments: 0.91. Quote each as its report gives it"]),
     case("paper-open-source-experiment", "paper", replace("state", "`closed`", "`executing`"),
@@ -411,7 +422,7 @@ def diagnostics(gate, stdout, stderr):
             continue
         if gate == "claims" and line.endswith(": every claim is backed by its notes"):
             continue
-        if gate == "claims" and re.search(r" line [0-9]+: (partial:|uncertain:)", line):
+        if gate == "claims" and re.search(r" line [0-9]+: (partial:|uncertain:|uncited:)", line):
             notices.append(line)
         elif gate == "latex" and line.startswith(("stop: ", "error: ")):
             errors.append(line.split(": ", 1)[1])
