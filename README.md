@@ -61,7 +61,8 @@ project, the agent keeps four habits:
   ends its turn.
 - **It checks an experiment with validators its executor never sees.** While
   planning, a fresh agent writes each check (a script, held-out data, hidden
-  tests or a checklist) into a vault outside the project, and the plan records
+  tests, a checklist, or Lean theorems judged by `lake comparator`) into a
+  vault outside the project, and the plan records
   its sha256. Another session executes the plan, a third runs the validators
   and learns only pass or fail, and the full results are revealed in the
   report.

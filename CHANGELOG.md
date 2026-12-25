@@ -47,6 +47,20 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   raster, a kind not held to the palette, a poster's or deck's colours). Each
   value off the profile names the nearest one it has: a font, a colour
   (`#FF0101 (nearest #FF0000)`, by RGB distance) or a venue width.
+- Validator kind `lean`: Lean theorems an experiment must prove, judged by
+  `lake comparator` (Lean core since 4.35.0): each named theorem of the
+  solution module states exactly what the challenge module states, the
+  kernel accepts its proof, and it uses only the permitted axioms (propext,
+  Classical.choice, Quot.sound, plus any the user approves; never sorryAx or
+  native evaluation). Harness `lean.py bundle` writes the validator from the
+  experiment's Lean project: comparator trusts the challenge, the Lake
+  configuration, the manifest and the toolchain, so the validator seals its
+  own copies of them, and its `run.py` (from `lean-template/`) puts them over
+  a clean copy of the project before it runs `lake comparator --json`.
+  `lean.py check` tells whether a machine can run it (lake on the PATH, a
+  release toolchain of 4.35.0 or later, bubblewrap on Linux or sandbox-exec
+  on macOS); `vault.py run` refuses a lean validator on a machine that
+  cannot, and records nothing.
 
 ### Changed
 

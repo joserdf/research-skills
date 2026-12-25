@@ -3,7 +3,8 @@
 
 A validator checks an experiment from outside, with something its executor
 never sees: a script over the run outputs, held-out data with a scorer, hidden
-tests against the code, or a checklist for a person. The vault is a private git
+tests against the code, a checklist for a person, or Lean theorems the
+experiment must prove (lean.py). The vault is a private git
 repository of the project, outside the project folder (by default
 ~/research-vaults/<project>/). Its path is "vault" in .agents/research.json,
 and the project's .claude/settings.json and opencode.json deny the agents'
@@ -23,9 +24,11 @@ From inside an experiment folder:
     vault.py reveal                                at the phase reporting: write VALIDATION.md
 
 A validator folder holds VALIDATOR.md, with a **Kind:** line (script,
-held-out, tests or checklist), what it checks and when it passes, and either
-run.py, called as `python3 run.py <experiment folder>` (exit code 0 means it
-passed), or CHECKLIST.md for the kind checklist. add copies the folder into
+held-out, tests, checklist or lean), what it checks and when it passes, and
+either run.py, called as `python3 run.py <experiment folder>` (exit code 0
+means it passed), or CHECKLIST.md for the kind checklist. A lean validator is
+written by lean.py bundle, and run refuses it, recording nothing, on a machine
+that cannot run lake comparator (lean.py check). add copies the folder into
 <vault>/<experiment>/<V>/, deletes the source, commits, and records the
 session that added it (CLAUDE_CODE_SESSION_ID, or RESEARCH_SESSION_ID when set).
 guard exits 2 in a session that added validators to this experiment and 3 when
@@ -61,10 +64,11 @@ import tempfile
 
 sys.dont_write_bytecode = True  # no __pycache__ in the project's committed harness
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lean  # noqa: E402
 import worktrees  # noqa: E402
 from worktrees import Refusal  # noqa: E402
 
-KINDS = ["script", "held-out", "tests", "checklist"]
+KINDS = ["script", "held-out", "tests", "checklist", "lean"]
 DECISIONS = {
     "result": "the failure is a result, reported as it is",
     "reopen-new": "back to executing, with new validators (a plan amendment)",
@@ -515,6 +519,8 @@ def bundle_problems(source):
     kind = KIND.search(read(os.path.join(source, "VALIDATOR.md")))
     if not kind or kind.group(1) not in KINDS:
         return ["VALIDATOR.md needs a line **Kind:** with one of {}.".format(", ".join(KINDS))]
+    if kind.group(1) == "lean":
+        return lean.bundle_problems(source)
     if kind.group(1) == "checklist":
         checklist = os.path.join(source, "CHECKLIST.md")
         if not os.path.isfile(checklist) or not re.search(r"(?m)^- \[ \] +\S", read(checklist)):
@@ -625,6 +631,12 @@ def run(names):
     refuse_insiders(folder)
     wanted, known = checked_names(experiment, folder, names)
     require_direction(experiment)
+    for name in wanted:
+        if known[name][1] == "lean":
+            problems = lean.prerequisite_problems(os.path.join(folder, name, "sealed"))
+            if problems:
+                raise Refusal("{} is a lean validator, and this machine cannot run it: {}. Nothing was run "
+                              "(lean.py check).".format(name, "; ".join(problems)))
     lines = []
     for name in wanted:
         kind, digest = known[name][1], known[name][2]

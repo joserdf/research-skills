@@ -186,7 +186,13 @@ that the executor cannot fit the work to the check. The kinds:
   through an interface. Write that interface in `PLAN.md`, Validators or
   Method: what the code must offer, never the data;
 - `tests`: hidden tests against the code;
-- `checklist`: points a person checks by hand.
+- `checklist`: points a person checks by hand;
+- `lean`: Lean theorems the experiment must prove, judged by
+  `lake comparator` (Lean 4.35.0 or later). Only for a claim that is
+  mathematics: a derivation, a bound, an invariant of a small algorithm. The
+  statements are public, in a challenge module of the experiment's Lean
+  project with `sorry` proofs; the validator seals a copy of them with the
+  Lake configuration, so the executor cannot weaken them.
 
 Ask the user which kinds fit, and what each validator checks and when it
 passes; recommend at least one wherever a check from outside is possible. The
@@ -197,7 +203,12 @@ plan, the kind, what to check and when it passes, and tell it to:
 1. write the folder outside the project (in its scratch folder): `VALIDATOR.md`
    with a `**Kind:** <kind>` line, what it checks and when it passes; and
    `run.py`, called as `python3 run.py <experiment folder>`, exiting 0 when the
-   experiment passes (or `CHECKLIST.md` with `- [ ]` items for a checklist);
+   experiment passes (or `CHECKLIST.md` with `- [ ]` items for a checklist).
+   For a `lean` validator, commit the experiment's Lean project with its
+   challenge module first, then write the folder with
+   `python3 ../../.agents/skills/harness/lean.py bundle <folder> --project <lean project> --theorem <name>`
+   (one `--theorem` each; `--axiom` only for an axiom the user approved) and
+   complete its `VALIDATOR.md`;
 2. try `run.py` on a made-up experiment folder, never on this one;
 3. run `python3 ../../.agents/skills/harness/vault.py add V<n> --from <folder>`
    from the experiment folder, which moves it into the vault;

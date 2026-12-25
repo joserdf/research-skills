@@ -63,7 +63,9 @@ line each, as vault.py add prints it, with what it checks:
 `- V1 (script) sha256:<hex>: <what it checks>`. Kinds: script (over the run
 outputs), held-out (held-out data and a scorer; say here the interface the
 code must offer), tests (hidden tests against the code), checklist (a person
-checks). An experiment without one says why: `None: <why>`. -->
+checks), lean (Lean theorems proved, judged by lake comparator; name the Lean
+project and its challenge module here). An experiment without one says why:
+`None: <why>`. -->
 
 ## Amendments
 
