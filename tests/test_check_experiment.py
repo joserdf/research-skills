@@ -16,6 +16,8 @@ from direction_fixture import checkpoint
 
 TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "harness")
 SCRIPT = os.path.join(TOOLS, "check_experiment.py")
+# The RNG index is a verified cache: share the user's, so a temporary HOME does not rebuild it (~20 s).
+CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
 
 
 def write(path, text):
@@ -76,7 +78,7 @@ class CheckExperimentTest(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
-            env=dict(os.environ, HOME=self.home),
+            env=dict(os.environ, HOME=self.home, XDG_CACHE_HOME=CACHE),
         )
 
     def change(self, path, old, new):
