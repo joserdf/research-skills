@@ -114,9 +114,10 @@ or `not checked` with the reason: the length of `AGENTS.md` and `CLAUDE.md`
 `AGENTS.md`, the imports of `CLAUDE.md` and `opencode.json`, `AGENTS.local.md`
 (up to date, ignored by git), the user's rules and each installed agent's
 wiring, the harness, backticked paths that do not exist, an instruction file
-committed once more than 30 days ago, the vault's deny rules, and settings
-that let agents skip their permission prompts. A finding is for the user to
-decide; the setup never fails on one.
+committed once more than 30 days ago, the vault's deny rules, settings that
+let agents skip their permission prompts, and, where a plan declares a lean
+validator, whether this machine can run it (see Lean). A finding is for the
+user to decide; the setup never fails on one.
 
 ## Lean (optional)
 

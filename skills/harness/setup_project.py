@@ -66,8 +66,10 @@ left in AGENTS.md, the imports of CLAUDE.md and opencode.json, AGENTS.local.md
 (up to date, ignored by git), the user's rules and each installed agent's
 wiring, the harness against the installed skills (only when called from them),
 backticked paths that do not exist, an instruction file committed once more
-than 30 days ago, the vault's deny rules (vault.py), and settings that skip
-permission prompts. Findings never fail the setup.
+than 30 days ago, the vault's deny rules (vault.py), settings that skip
+permission prompts, and, where a plan declares a lean validator, whether this
+machine can run it (lean.py check on each Lean project of the experiment).
+Findings never fail the setup.
 
 A CLAUDE.md that is a link to AGENTS.md is not changed: the script says how to
 make it a file, since otherwise Claude Code never reads AGENTS.local.md.
@@ -89,6 +91,7 @@ sys.path.insert(0, HERE)
 import stop_gate  # noqa: E402
 import capture  # noqa: E402
 import later  # noqa: E402
+import lean  # noqa: E402
 import vault  # noqa: E402
 
 PLACE = os.path.join(".agents", "skills", "harness")
@@ -700,6 +703,55 @@ def check_vault(project):
     return results
 
 
+CLOSED = ("finished", "abandoned")
+
+
+def lean_projects(folder):
+    """The Lean projects under an experiment folder: each folder with a lean-toolchain, not looking inside one."""
+    found = []
+    for root, folders, names in os.walk(folder):
+        if "lean-toolchain" in names:
+            found.append(root)
+            folders[:] = []
+        else:
+            folders[:] = sorted(name for name in folders if not name.startswith("."))
+    return found
+
+
+def check_lean(project):
+    """Whether this machine can run the lean validators that the experiments' plans declare (PLAN.md only:
+    the audit never reads the vault). No line when no plan declares one."""
+    root = os.path.join(project, "experiments")
+    results, closed = [], []
+    for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        folder = os.path.join(root, name)
+        plan = os.path.join(folder, "PLAN.md")
+        if not os.path.isfile(plan) or not any(entry[1] == "lean" for entry in vault.declared(read(plan))[0]):
+            continue
+        readme = os.path.join(folder, "README.md")
+        status = re.search(r"(?m)^\*\*Status:\*\* `(\w+)`", read(readme)) if os.path.isfile(readme) else None
+        if status and status.group(1) in CLOSED:
+            closed.append(name)
+            continue
+        projects = lean_projects(folder)
+        if not projects:
+            results.append((FINDING, "lean", "{}: Validators declares a lean validator, and the experiment holds no "
+                                             "Lean project (no lean-toolchain)".format(name)))
+        for path in projects:
+            where = os.path.relpath(path, project)
+            problems = lean.prerequisite_problems(path)
+            if problems:
+                results.append((FINDING, "lean", "this machine cannot run the lean validators of {}: {}".format(
+                    where, "; ".join(problems))))
+            else:
+                results.append((OK, "lean", "{}: lake, Lean {} and {} are here".format(
+                    where, lean.version_text(lean.toolchain(path)[0]), lean.sandbox())))
+    if closed and not results:
+        results.append((UNCHECKED, "lean", "the lean validators are in finished or abandoned experiments only ({})"
+                        .format(", ".join(closed))))
+    return results
+
+
 def audit(project, installed=None, home=True):
     """Print one line per check of the project's instructions and return how many findings there are."""
     global PROJECT
@@ -710,7 +762,7 @@ def audit(project, installed=None, home=True):
         settings = None
     results = (check_length(project) + check_block(project) + check_imports(project) + check_local(project, settings)
                + check_global(home) + check_harness(project, installed) + check_paths(project)
-               + check_fossil(project) + check_vault(project))
+               + check_fossil(project) + check_vault(project) + check_lean(project))
     for state, name, message in results:
         print("audit: {}: {}: {}".format(name, state, message))
     findings = sum(1 for state, _, _ in results if state == FINDING)

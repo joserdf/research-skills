@@ -47,6 +47,7 @@ class SetupProjectTest(unittest.TestCase):
         self.agents = os.path.join(self.project, "AGENTS.md")
         self.ignore = os.path.join(self.project, ".gitignore")
         self.link = os.path.join(self.project, ".claude", "skills")
+        self.environment = {}  # extra variables for the scripts, such as a PATH with a fake lake
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -59,8 +60,8 @@ class SetupProjectTest(unittest.TestCase):
         return subprocess.run(
             command,
             cwd=folder,
-            env=dict(((key, value) for key, value in os.environ.items() if key not in UNSET), HOME=self.home,
-                     **IDENTITY),
+            env=dict(dict(((key, value) for key, value in os.environ.items() if key not in UNSET), HOME=self.home,
+                          **IDENTITY), **self.environment),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
@@ -575,6 +576,40 @@ class SetupProjectTest(unittest.TestCase):
         self.assertIn("lacks the deny rules Read(", result.stdout)
         self.assertIn("audit: prompts: finding: ", result.stdout)
         self.assertIn("sets defaultMode bypassPermissions", result.stdout)
+
+    def test_the_audit_says_whether_this_machine_can_run_the_lean_validators(self):
+        self.assert_set_up(self.setup_project())
+        self.assertNotIn("audit: lean:", self.audit().stdout)
+        tools = os.path.join(os.path.dirname(self.project), "bin")
+        os.makedirs(tools)
+        for name in ("lake", "fake-bwrap"):
+            write(os.path.join(tools, name), "#!/bin/sh\n")
+            os.chmod(os.path.join(tools, name), 0o755)
+        self.environment = {"PATH": tools + os.pathsep + os.path.dirname(shutil.which("git")),
+                            "COMPARATOR_BWRAP": "fake-bwrap"}
+        experiments = os.path.join(self.project, "experiments")
+        line = "- V1 (lean) sha256:{}: the bound holds\n".format("0" * 64)
+        for name, status in (("2026-12-01-bounds", "active"), ("2026-11-01-old", "finished")):
+            os.makedirs(os.path.join(experiments, name))
+            write(os.path.join(experiments, name, "PLAN.md"), "# Plan\n\n## Validators\n\n" + line)
+            write(os.path.join(experiments, name, "README.md"), "# X\n\n**Status:** `{}`\n".format(status))
+        result = self.audit()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("audit: lean: finding: 2026-12-01-bounds: Validators declares a lean validator, and the "
+                      "experiment holds no Lean project", result.stdout)
+        self.assertNotIn("2026-11-01-old", result.stdout)
+        toolchain = os.path.join(experiments, "2026-12-01-bounds", "lean", "lean-toolchain")
+        os.makedirs(os.path.dirname(toolchain))
+        write(toolchain, "leanprover/lean4:v4.36.0\n")
+        result = self.audit()
+        self.assertIn("audit: lean: ok: experiments/2026-12-01-bounds/lean: lake, Lean 4.36.0 and fake-bwrap are here",
+                      result.stdout)
+        write(toolchain, "leanprover/lean4:v4.30.0\n")
+        self.assertIn("audit: lean: finding: this machine cannot run the lean validators of "
+                      "experiments/2026-12-01-bounds/lean: lean-toolchain asks for Lean 4.30.0", self.audit().stdout)
+        shutil.rmtree(os.path.join(experiments, "2026-12-01-bounds"))
+        self.assertIn("audit: lean: not checked: the lean validators are in finished or abandoned experiments only "
+                      "(2026-11-01-old)", self.audit().stdout)
 
     def test_the_installed_copy_compares_the_project_harness_with_itself(self):
         self.assert_set_up(self.setup_project())

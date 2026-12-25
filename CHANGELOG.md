@@ -78,6 +78,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   need (elan, Lean 4.35.0 or later, bubblewrap) and points to lean-lsp-mcp
   and lean4-skills as optional MIT installs, copied into nothing. The execute
   pre-flight runs `lean.py check` when the plan has a lean validator.
+- `setup_project.py --audit` prints a `lean` line where a plan declares a lean
+  validator: whether this machine can run it, from each Lean project in the
+  experiment (`lean.py check`). It reads only `PLAN.md`, never the vault, and
+  skips finished and abandoned experiments.
 
 ### Changed
 
