@@ -74,6 +74,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   three. New review role: formalisation fidelity, recommended for a plan with
   a lean validator. The execute skill treats an unprovable statement as a
   blocker, never a change to the challenge.
+- Lean setup pointer: the `research-setup` skill lists what lean validators
+  need (elan, Lean 4.35.0 or later, bubblewrap) and points to lean-lsp-mcp
+  and lean4-skills as optional MIT installs, copied into nothing. The execute
+  pre-flight runs `lean.py check` when the plan has a lean validator.
 
 ### Changed
 

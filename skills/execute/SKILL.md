@@ -115,6 +115,9 @@ rather than assuming it:
 - the inputs: each file the runs read exists, and has the hash an earlier run
   recorded, where one did;
 - credentials, licences, quotas and disk space;
+- with a `V<n> (lean)` entry under Validators, the machine that runs the
+  validators: `python3 ../../.agents/skills/harness/lean.py check <lean project>`.
+  A refusal is a blocker: `vault.py run` refuses the same machine later;
 - the time and the cost of the waves, from the plan and from earlier runs;
 - runs the plan does not describe. Those need an amendment before they start,
   which the user approves.

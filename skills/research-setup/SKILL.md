@@ -118,6 +118,24 @@ committed once more than 30 days ago, the vault's deny rules, and settings
 that let agents skip their permission prompts. A finding is for the user to
 decide; the setup never fails on one.
 
+## Lean (optional)
+
+Only for a project with claims that are mathematics, checked by `lean`
+validators (the `experiment` skill). Tell the user what the machine that
+runs the validators needs; install nothing yourself:
+- elan, which installs Lean and Lake (https://lean-lang.org/install/);
+- a Lean release of 4.35.0 or later in the Lean project's `lean-toolchain`,
+  the first with `lake comparator`;
+- the sandbox comparator runs in: bubblewrap (`bwrap`) on Linux, or the one
+  named by `COMPARATOR_BWRAP`; macOS has `sandbox-exec`.
+
+`python3 .agents/skills/harness/lean.py check <lean project>` says whether the
+machine can run them. For writing the proofs, the user may install, under
+their MIT licences: lean-lsp-mcp (https://github.com/oOo0oOo/lean-lsp-mcp),
+an MCP server over Lean's language server, and lean4-skills
+(https://github.com/cameronfreer/lean4-skills), proving workflows. The setup
+copies neither.
+
 ## Rules of the project
 
 The research-skills rules belong to this skill: the user's
