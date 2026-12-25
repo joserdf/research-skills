@@ -16,7 +16,7 @@ and the harness script `investigate.py` keeps them; its docstring describes
 each file. Paths that start with `references/` are inside this skill's folder.
 The harness is the project's `.agents/skills/harness/`. Work in the project
 folder, also when this session works in the worktree of an experiment: the
-investigation is a shared file (see Parallel work in `AGENTS.md`).
+investigation is a shared file (see Parallel work in the research-skills rules).
 
 Every question to the user goes through the user-question tool:
 `AskUserQuestion` in Claude Code, the question tool of other agents, plain chat

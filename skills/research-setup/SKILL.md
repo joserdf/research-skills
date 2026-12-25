@@ -34,9 +34,16 @@ an answer the user did not give.
    and a GitHub remote), or Plane work items (needs the Plane tools). A
    recorded backend stays; to change it, use the `roadmap` skill, which moves
    the questions.
+   **Home.** Where `~/.config/research-skills/AGENTS.md` does not exist yet,
+   ask whether the setup may write the research-skills rules there once for
+   the user and wire each installed agent to them: an import line in
+   `~/.claude/CLAUDE.md`, an entry in OpenCode's global `opencode.json`, a
+   marked block in `~/.codex/AGENTS.md` (recommended: yes; the rules then load
+   in every session, and apply only in research-skills projects). If the user
+   says no, pass `--no-global`.
 2. Run the setup script, with `--language en` or `--language pt` when the
-   user chose one, and `--roadmap files`, `github` or `plane` when the user
-   chose a backend:
+   user chose one, `--roadmap files`, `github` or `plane` when the user
+   chose a backend, and `--no-global` when the user declined the home files:
    - where the skills are copied into the project:
      `python3 .agents/skills/harness/setup_project.py`;
    - where they are installed for the user, the script beside this skill's
@@ -44,12 +51,17 @@ an answer the user did not give.
      `python3 <skills folder>/harness/setup_project.py --project .`, which first
      copies the harness into `.agents/skills/harness/` and then runs that copy.
 
-   It makes the git repository if there is none, writes the rules for agents
-   into `AGENTS.md` between two marker lines, adds the lines that `.gitignore`
-   lacks, makes `.claude/skills` a link to `.agents/skills`, and records the
-   language and the roadmap backend in `.agents/research.json`, and adds the
-   stop gate (a Claude Code Stop hook that reminds the agent of open waves) to
-   `.claude/settings.json`. It prints one line for each. If it refuses, tell the user what it said and stop. With
+   It makes the git repository if there is none, leaves `AGENTS.md` to the
+   project's own rules (an old research-skills block is moved out of it),
+   writes `AGENTS.local.md` (ignored by git: the project follows research-skills,
+   its language, roadmap and vault, and where the rules are), makes
+   `CLAUDE.md` import `@AGENTS.md` and `@AGENTS.local.md`, lists
+   `AGENTS.local.md` in `opencode.json`, adds the lines that `.gitignore`
+   lacks, makes `.claude/skills` a link to `.agents/skills`, records the
+   language and the roadmap backend in `.agents/research.json`, adds the stop
+   gate (a Claude Code Stop hook that reminds the agent of open waves) to
+   `.claude/settings.json`, and writes the home files. It prints one line for
+   each. If it refuses, tell the user what it said and stop. With
    GitHub or Plane, the Roadmap item is made later by the `roadmap` skill, the
    first time it is used.
    **Vault.** Where `.agents/research.json` records no vault, ask where the
@@ -61,27 +73,33 @@ an answer the user did not give.
    `opencode.json`. Tell the user that this is friction, not a lock: a script
    can still read it. To keep it elsewhere too, the user adds a private remote
    to it.
-3. If it printed that `CLAUDE.md` does not bring `AGENTS.md` in, add the line
-   `@AGENTS.md` at the end of `CLAUDE.md`. Without that line Claude Code does
-   not read the rules.
-4. Read `AGENTS.md` from the top, and work by it from here on. Where a rule
-   outside the marker lines contradicts one between them, show the user both
-   and ask which one holds (see Rules of the project).
+3. If it printed a change it did not make (a `CLAUDE.md` that is a link to
+   `AGENTS.md`, an OpenCode `opencode.jsonc`, an `AGENTS.override.md` that
+   Codex reads instead), show the line to the user and do what they decide.
+4. Read the research-skills rules (`~/.config/research-skills/AGENTS.md`, or
+   `.agents/skills/harness/setup/agents-block.md`) and the project's
+   `AGENTS.md`, and work by them from here on. Where a rule of the project
+   contradicts one of the research-skills rules, show the user both and ask
+   which one holds (see Rules of the project).
 5. See to the `README.md` of the project (see README).
-6. Commit `.agents/`, `.claude/skills`, `.claude/settings.json`, `opencode.json`, `AGENTS.md`, `.gitignore`, and
-   `README.md` and `CLAUDE.md` if you changed them. Commit nothing else that
+6. Commit `.agents/`, `.claude/skills`, `.claude/settings.json`,
+   `opencode.json`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, and `README.md` if
+   you changed it. Never commit `AGENTS.local.md`; commit nothing else that
    the project may hold uncommitted.
-7. Tell the user in a few lines what was put in place. On an update, say what
-   changed in the rules, from `git diff` of `AGENTS.md`.
+7. Tell the user in a few lines what was put in place, in the project and in
+   the home folder. On an update, say what changed in the rules, from
+   `git diff` of `.agents/skills/harness/setup/agents-block.md`.
 
 Leave what the project already holds as it is. Experiments and literature
 notes that were made before the setup are not converted.
 
 ## Rules of the project
 
-The text between the two marker lines in `AGENTS.md` belongs to this skill. The
-script replaces it on every update, so never edit it. The project's own rules
-are the text outside the marker lines, and the script never changes them.
+The research-skills rules belong to this skill: the user's
+`~/.config/research-skills/AGENTS.md`, the marked block in `~/.codex/AGENTS.md`
+and the project's `AGENTS.local.md`. The script replaces them on every update,
+so never edit them. The project's own rules are its `AGENTS.md`, which the
+script never changes, beyond moving out the block an earlier version wrote.
 
 A rule of the project that only adds to the conventions stays as it is, such as
 a folder that must not be written to. A rule that contradicts them cannot stay

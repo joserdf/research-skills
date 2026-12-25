@@ -268,8 +268,10 @@ start one by itself when your request plainly asks for it.
 The rest of the work needs no skill. To start a run, to send it to a cluster
 and follow it there, or to close an experiment, you ask in your own words, for
 example "run the pilot on the GPU machine". The agent knows how to do each of
-these because the setup writes the rules into a file named `AGENTS.md`, which
-Claude Code and Codex both read at the start of a session.
+these because the setup writes the rules once for your user, in
+`~/.config/research-skills/AGENTS.md`, and wires Claude Code, opencode and
+Codex to read them at the start of every session. They apply only in a project
+set up by research-skills.
 
 ## How one experiment goes
 
@@ -306,7 +308,9 @@ skills too when they were copied into the project rather than installed for
 your user.
 
     my-project/
-      AGENTS.md          the rules for agents: your own, and a part that the setup writes
+      AGENTS.md          your own rules for agents (the setup leaves them alone)
+      AGENTS.local.md    ignored by git: says the project follows research-skills, and where the rules are
+      CLAUDE.md          imports AGENTS.md and AGENTS.local.md
       README.md          what the project wants to find out
       .agents/skills/    the shared harness, and the skills when they are copied into the project
       .agents/research.json  the project's settings, such as the language of its reports
@@ -352,12 +356,13 @@ give the agent the address of this page and ask it to install `research-skills`
 in your project, and it will run the four lines itself.
 
 The setup skill does the rest. It turns the folder into a git repository if it
-is not one yet, writes its rules into `AGENTS.md`, and asks you what the
-project wants to find out, so that it can write a first `README.md`.
+is not one yet, writes its rules for your user (after asking you once) and a
+short `AGENTS.local.md` in the project, and asks you what the project wants to
+find out, so that it can write a first `README.md`.
 
 In a project that already holds work, the setup is careful with what is there.
-Its rules go into a marked part of `AGENTS.md`, and your own rules in that file
-stay as they are. Where one of your rules contradicts the conventions, the
+Its rules stay out of `AGENTS.md`, which holds only your own rules; a marked
+part that an earlier version wrote there is moved out. Where one of your rules contradicts the conventions, the
 agent shows you both and asks which one holds. It does not rewrite a README
 that exists, and it does not convert experiments or notes that were made
 before.
@@ -377,8 +382,10 @@ The `rm` line also removes `.agents/skills/report`, the folder the
 `experiment-report` skill had before v0.4.0. For an install for your user,
 delete `~/.claude/skills/report` by hand before copying.
 
-Then call `research-setup` again in each project. It replaces the marked part of `AGENTS.md`
-and tells you what changed in the rules. A project that you do not update keeps
+Then call `research-setup` again in each project. It refreshes the rules for
+your user and the project's `AGENTS.local.md`, and tells you what changed in
+the rules. The rules for your user are those of the last project you set up:
+update every project to the same version. A project that you do not update keeps
 working with the version it has. If `/tmp/research-skills` is gone, as it is
 after a restart, clone it again with the first line of the installation.
 

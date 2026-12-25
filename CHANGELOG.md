@@ -37,6 +37,24 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `remote.py`, the watchdog, wave queues and the stop gate; the `retro` skill
   gains a Close step (status, `finish_experiment.py`, routed lists, roadmap,
   reopening).
+- The rules leave the project's `AGENTS.md`, which now holds only the
+  project's own rules. Setup writes them once for the user, in
+  `~/.config/research-skills/AGENTS.md` (`$XDG_CONFIG_HOME` when set), guarded
+  to apply only where `.agents/research.json` exists, and wires each installed
+  agent to them: an `@~/...` import in `~/.claude/CLAUDE.md`, an entry in the
+  instructions of OpenCode's global `opencode.json` (a `.jsonc` is not edited;
+  the line to add is printed), and a marked block in `~/.codex/AGENTS.md`
+  (Codex has no imports; an `AGENTS.override.md` there is warned about). In
+  the project it writes `AGENTS.local.md`, ignored by git (the project follows
+  research-skills, its language, roadmap and vault, and where the rules are),
+  makes `CLAUDE.md` import `@AGENTS.md` and `@AGENTS.local.md`, and lists
+  `AGENTS.local.md` in `opencode.json`. `new_experiment.py` and
+  `sync_worktree.py` copy `AGENTS.local.md` into the worktree. `--no-global`
+  writes nothing in the home folder.
+- **Upgrade:** re-run setup in each project. It moves the old marked block out
+  of `AGENTS.md` and says so; commit `AGENTS.md`, `CLAUDE.md`, `opencode.json`
+  and `.gitignore`. The user's rules are those of the last project set up, so
+  bring every project to the same version.
 
 ## [0.4.0] - 2026-12-23
 

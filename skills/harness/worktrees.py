@@ -102,6 +102,20 @@ def worktree_of(project, name=None):
     raise Refusal("Name the experiment, or call this from inside its worktree.")
 
 
+def copy_local(project, worktree):
+    """Copy the project folder's AGENTS.local.md into a worktree where git ignores it. Return whether it was copied.
+
+    The file is ignored, so a fresh checkout lacks it; OpenCode and Codex read only the worktree's own files."""
+    source = os.path.join(project, "AGENTS.local.md")
+    if not os.path.isfile(source) or not git(worktree, "check-ignore", "--quiet", "AGENTS.local.md")[0]:
+        return False
+    with open(source, encoding="utf-8") as handle:
+        text = handle.read()
+    with open(os.path.join(worktree, "AGENTS.local.md"), "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return True
+
+
 def is_shared(path):
     """Whether a path, relative to the project folder, is one of the shared files."""
     path = path.replace(os.sep, "/")

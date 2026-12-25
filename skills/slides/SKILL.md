@@ -6,7 +6,7 @@ description: Make a talk - a 16:9 Beamer deck for pdflatex with speaker notes - 
 # Slides
 
 A talk reports closed experiments, as a paper does. It lives in
-`slides/<slug>/` of the project folder, a shared folder (`AGENTS.md`): write it
+`slides/<slug>/` of the project folder, a shared folder (the research-skills rules): write it
 in the project folder, never in a worktree, and commit it with `shared.py`. It
 holds:
 - `talk.tex`, a 16:9 Beamer deck for pdflatex, from the template in English

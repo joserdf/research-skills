@@ -3,7 +3,7 @@
 Each question is `roadmap/<slug>.md` in the project folder. The folder itself
 is the Roadmap item. The files are shared: write them in the project folder,
 also when this session works in the worktree of an experiment, and commit them
-there at once with `shared.py` (see Parallel work in `AGENTS.md`).
+there at once with `shared.py` (see Parallel work in the research-skills rules).
 
 | Step | Command |
 |---|---|

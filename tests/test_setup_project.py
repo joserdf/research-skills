@@ -19,6 +19,8 @@ IDENTITY = {
     "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.org",
 }
 OWN_RULES = "# Rules of my project\n\nNever write to /storage/shared.\n"
+TITLE = "# Instructions for agents\n"
+UNSET = ("XDG_CONFIG_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME")  # the real ones must never be written
 
 
 def read(path):
@@ -57,7 +59,8 @@ class SetupProjectTest(unittest.TestCase):
         return subprocess.run(
             command,
             cwd=folder,
-            env=dict(os.environ, HOME=self.home, **IDENTITY),
+            env=dict(((key, value) for key, value in os.environ.items() if key not in UNSET), HOME=self.home,
+                     **IDENTITY),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             universal_newlines=True,
@@ -97,14 +100,25 @@ class SetupProjectTest(unittest.TestCase):
         result = self.setup_project()
         self.assert_set_up(result)
         self.assertTrue(os.path.isdir(os.path.join(self.project, ".git")))
-        self.assertEqual(read(self.agents), "# Instructions for agents\n\n" + BLOCK + "\n")
+        self.assertEqual(read(self.agents), TITLE)
+        self.assertEqual(read(os.path.join(self.project, "CLAUDE.md")), "@AGENTS.md\n@AGENTS.local.md\n")
+        self.assertEqual(json.loads(read(os.path.join(self.project, "opencode.json")))["instructions"],
+                         ["AGENTS.local.md"])
+        self.assertIn("Reports: written in English.", read(os.path.join(self.project, "AGENTS.local.md")))
+        rules = read(os.path.join(self.home, ".config", "research-skills", "AGENTS.md"))
+        self.assertIn("apply only in a project whose folder holds `.agents/research.json`", rules)
+        self.assertIn("## Questions to the user", rules)
+        self.assertNotIn(START, rules)
         self.assertEqual(read(self.ignore), IGNORED)
         self.assertTrue(os.path.islink(self.link))
         self.assertEqual(os.readlink(self.link), os.path.join("..", ".agents", "skills"))
         self.assertTrue(os.path.isfile(os.path.join(self.link, "experiment", "SKILL.md")))
         expected = [
             "git: the repository was made",
-            "AGENTS.md: made",
+            "AGENTS.md: made, for the project's own rules",
+            "AGENTS.local.md: written",
+            "CLAUDE.md: made with @AGENTS.md and @AGENTS.local.md",
+            "opencode.json: AGENTS.local.md was added to its instructions",
             ".gitignore: {} lines added".format(len(IGNORED.splitlines())),
             ".claude/skills: the link was made",
             ".agents/research.json: the language was set to en",
@@ -112,6 +126,7 @@ class SetupProjectTest(unittest.TestCase):
             ".claude/settings.json: the stop gate was added",
             "capture lists: initialized in .agents/; existing entries preserved",
             "reading queue: literature/later.md; existing entries preserved",
+            "~/.config/research-skills/AGENTS.md: written",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -123,7 +138,10 @@ class SetupProjectTest(unittest.TestCase):
         self.assertEqual((read(self.agents), read(self.ignore)), before)
         expected = [
             "git: the repository was already there",
-            "AGENTS.md: the block is up to date",
+            "AGENTS.md: the project's own text, unchanged",
+            "AGENTS.local.md: up to date",
+            "CLAUDE.md: it imports AGENTS.md and AGENTS.local.md",
+            "opencode.json: it lists AGENTS.local.md",
             ".gitignore: nothing to add",
             ".claude/skills: the link was already there",
             ".agents/research.json: the language is en",
@@ -131,6 +149,7 @@ class SetupProjectTest(unittest.TestCase):
             ".claude/settings.json: the stop gate is in place",
             "capture lists: initialized in .agents/; existing entries preserved",
             "reading queue: literature/later.md; existing entries preserved",
+            "~/.config/research-skills/AGENTS.md: up to date",
         ]
         self.assertEqual(result.stdout.splitlines(), expected)
 
@@ -166,23 +185,26 @@ class SetupProjectTest(unittest.TestCase):
         through_link = os.path.join(self.link, "harness", "setup_project.py")
         result = self.setup_project(script=through_link, folder=os.path.dirname(self.project))
         self.assert_set_up(result)
-        self.assertEqual(read(self.agents), "# Instructions for agents\n\n" + BLOCK + "\n")
+        self.assertEqual(read(self.agents), TITLE)
 
-    def test_in_a_project_with_rules_of_its_own_it_adds_the_block_after_them(self):
+    def test_in_a_project_with_rules_of_its_own_agents_md_keeps_only_them(self):
         write(self.agents, OWN_RULES)
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(read(self.agents), OWN_RULES + "\n" + BLOCK + "\n")
-        self.assertIn("AGENTS.md: the block was added at the end, after the text that was there", result.stdout)
+        self.assertEqual(read(self.agents), OWN_RULES)
+        self.assertIn("AGENTS.md: the project's own text, unchanged", result.stdout)
 
-    def test_an_update_replaces_the_block_and_nothing_else(self):
+    def test_an_update_moves_an_old_block_out_and_keeps_the_rest(self):
         below = "\n## More rules of mine\n\nAsk before using a GPU.\n"
         write(self.agents, OWN_RULES + "\n" + START + "\n## Experiments\n\nAn older text.\n" + END + "\n" + below)
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(read(self.agents), OWN_RULES + "\n" + BLOCK + "\n" + below)
-        self.assertNotIn("An older text.", read(self.agents))
-        self.assertIn("AGENTS.md: the block was replaced", result.stdout)
+        self.assertEqual(read(self.agents), OWN_RULES + "\n" + below.lstrip("\n"))
+        self.assertIn("AGENTS.md: the research-skills block was moved out; the project's own text is as it was",
+                      result.stdout)
+        write(self.agents, START + "\nonly the block\n" + END + "\n")
+        self.assert_set_up(self.setup_project())
+        self.assertEqual(read(self.agents), TITLE)
 
     def test_it_adds_only_the_ignore_lines_that_are_not_there(self):
         write(self.ignore, "*.pdb\n.worktrees/\n/outputs/")
@@ -219,29 +241,78 @@ class SetupProjectTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(worktree, PLACE, "record_run.py")))
         self.assertTrue(os.path.isfile(os.path.join(worktree, ".claude", "skills", "experiment-report", "SKILL.md")))
         self.assertEqual(read(os.path.join(worktree, "AGENTS.md")), read(self.agents))
+        local = os.path.join(worktree, "AGENTS.local.md")
+        self.assertEqual(read(local), read(os.path.join(self.project, "AGENTS.local.md")))
+        self.assertEqual(self.git("status", "--porcelain", folder=worktree), "")
+        os.remove(local)
+        synced = self.run_in(worktree, [sys.executable, os.path.join(self.project, PLACE, "sync_worktree.py")])
+        self.assertEqual(synced.returncode, 0, synced.stderr)
+        self.assertTrue(os.path.isfile(local))
 
-    def test_it_says_when_a_claude_file_does_not_bring_the_rules_in(self):
+    def test_a_claude_file_gets_the_imports_it_lacks(self):
         claude = os.path.join(self.project, "CLAUDE.md")
         write(claude, "# Notes for Claude\n\nPrefer short answers.\n")
         result = self.setup_project()
         self.assert_set_up(result)
-        self.assertEqual(len(result.stdout.splitlines()), 10)
-        self.assertTrue(os.path.isfile(os.path.join(self.project, "literature", "later.md")))
-        self.assertIn("CLAUDE.md: it does not bring AGENTS.md in", result.stdout)
-        self.assertIn("Add the line '@AGENTS.md' to it.", result.stdout)
-        self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n")
+        self.assertIn("CLAUDE.md: added @AGENTS.md and @AGENTS.local.md", result.stdout)
+        self.assertEqual(read(claude), "# Notes for Claude\n\nPrefer short answers.\n@AGENTS.md\n@AGENTS.local.md\n")
+        write(claude, "See @./AGENTS.md for the rules.\n")
+        self.assertIn("CLAUDE.md: added @AGENTS.local.md", self.setup_project().stdout)
 
-    def test_it_accepts_a_claude_file_that_brings_the_rules_in(self):
+    def test_a_claude_file_that_links_to_agents_md_is_left_with_a_note(self):
         claude = os.path.join(self.project, "CLAUDE.md")
-        for text in ("Prefer short answers.\n\n@AGENTS.md\n", "See @./AGENTS.md for the rules.\n"):
-            with self.subTest(text):
-                write(claude, text)
-                self.assertIn("CLAUDE.md: it brings AGENTS.md in", self.setup_project().stdout)
-        os.remove(claude)
+        write(self.agents, OWN_RULES)
         os.symlink("AGENTS.md", claude)
         result = self.setup_project()
-        self.assertIn("CLAUDE.md: it brings AGENTS.md in", result.stdout)
-        self.assertNotIn("@AGENTS.md", read(self.agents))
+        self.assert_set_up(result)
+        self.assertIn("CLAUDE.md: it is a link to AGENTS.md, so Claude Code never reads AGENTS.local.md", result.stdout)
+        self.assertEqual(read(self.agents), OWN_RULES)
+
+    def test_each_installed_agent_is_wired_to_the_user_rules(self):
+        for folder in (".claude", ".codex", os.path.join(".config", "opencode")):
+            os.makedirs(os.path.join(self.home, folder))
+        write(os.path.join(self.home, ".claude", "CLAUDE.md"), "Mine.\n")
+        write(os.path.join(self.home, ".codex", "AGENTS.md"), "My Codex rules.\n")
+        write(os.path.join(self.home, ".config", "opencode", "opencode.json"), '{"model": "m", "instructions": ["a.md"]}')
+        result = self.setup_project()
+        self.assert_set_up(result)
+        self.assertEqual(read(os.path.join(self.home, ".claude", "CLAUDE.md")),
+                         "Mine.\n@~/.config/research-skills/AGENTS.md\n")
+        codex = read(os.path.join(self.home, ".codex", "AGENTS.md"))
+        self.assertTrue(codex.startswith("My Codex rules.\n\n" + START + "\n"))
+        self.assertIn("## Questions to the user", codex)
+        opencode = json.loads(read(os.path.join(self.home, ".config", "opencode", "opencode.json")))
+        self.assertEqual((opencode["model"], opencode["instructions"]), ("m", ["a.md", "~/.config/research-skills/AGENTS.md"]))
+        for line in ("~/.claude/CLAUDE.md: the import @~/.config/research-skills/AGENTS.md was added",
+                     "~/.config/opencode/opencode.json: ~/.config/research-skills/AGENTS.md was added to its instructions",
+                     "~/.codex/AGENTS.md: the block was written"):
+            self.assertIn(line, result.stdout)
+        before = [read(os.path.join(self.home, name)) for name in (".claude/CLAUDE.md", ".codex/AGENTS.md")]
+        again = self.setup_project()
+        self.assertEqual([read(os.path.join(self.home, name)) for name in (".claude/CLAUDE.md", ".codex/AGENTS.md")],
+                         before)
+        self.assertIn("~/.codex/AGENTS.md: the block is up to date", again.stdout)
+        write(os.path.join(self.home, ".codex", "AGENTS.override.md"), "x\n")
+        os.remove(os.path.join(self.home, ".config", "opencode", "opencode.json"))
+        write(os.path.join(self.home, ".config", "opencode", "opencode.jsonc"), "// mine\n{}\n")
+        result = self.setup_project()
+        self.assert_set_up(result)
+        self.assertIn("Codex reads it instead", result.stdout)
+        self.assertIn("uses opencode.jsonc, which this script does not edit", result.stdout)
+        self.assertEqual(read(os.path.join(self.home, ".config", "opencode", "opencode.jsonc")), "// mine\n{}\n")
+
+    def test_no_global_writes_nothing_in_the_home_folder(self):
+        os.makedirs(os.path.join(self.home, ".claude"))
+        result = self.setup_project(None, None, "--no-global")
+        self.assert_set_up(result)
+        self.assertEqual(os.listdir(self.home), [".claude"])
+        self.assertEqual(os.listdir(os.path.join(self.home, ".claude")), [])
+        self.assertIn("global rules: not written (--no-global)", result.stdout)
+
+    def test_a_project_opencode_file_that_is_not_an_object_is_refused_before_writes(self):
+        write(os.path.join(self.project, "opencode.json"), "[1]\n")
+        self.assert_refused(self.setup_project(), "is not a JSON object with an instructions list")
+        self.assertFalse(os.path.exists(self.agents))
 
     def test_it_warns_about_the_old_report_skill_and_deletes_nothing(self):
         old = "---\nname: report\ndescription: Write the PDF report of one experiment in a research project that " \
@@ -357,7 +428,7 @@ class SetupProjectTest(unittest.TestCase):
         result = self.setup_project(script, None, "--project", project, "--language", "pt")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines()[0], "harness: copied to .agents/skills/harness")
-        self.assertIn("AGENTS.md: made", result.stdout)
+        self.assertIn("AGENTS.md: made, for the project's own rules", result.stdout)
         harness = os.path.join(project, PLACE)
         for name in ("record_run.py", "setup/agents-block.md", "experiment-template/STATE.md"):
             self.assertTrue(os.path.isfile(os.path.join(harness, name)), name)

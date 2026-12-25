@@ -7,7 +7,7 @@ description: Run the whole approved plan of an experiment in a research project 
 
 This skill carries out every run that an approved `PLAN.md` describes and
 checks the result against the plan. It follows the rules for runs in
-`AGENTS.md` (`record_run.py`, `list_runs.py`) and their detail in
+the research-skills rules (`record_run.py`, `list_runs.py`) and their detail in
 [runs](references/runs.md) (outputs, `remote.py`, the watchdog, wave queues,
 the stop gate), and adds to them
 three habits: plan the runs as waves, keep looking for what can run in
@@ -140,7 +140,7 @@ the time you expect, and ask for approval of the waves.
 - Give self-contained work that would fill this conversation (writing a job
   script, inspecting a large log, analysing the outputs of one run) to a fresh
   subagent where you can start one. Give it the paths, the rules it needs from
-  `AGENTS.md` and the exact result to return. Keep this conversation for
+  the research-skills rules and the exact result to return. Keep this conversation for
   coordination, so that it stays clear over a long execution.
 - After every finished run, read `extra.checks.rng` in its `run.json` and tell
   the user about matches and gaps that affect a result

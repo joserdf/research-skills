@@ -15,10 +15,24 @@ into .agents/skills/ of the project instead, call the copy that is there:
 The project is the folder that holds .agents/. The script does the following:
 
 - It makes the project a git repository, if it is not one.
-- It writes the rules for agents into AGENTS.md, between two marker lines. It
-  makes the file, or adds the block at the end of the file that is there, or
-  replaces the block that an earlier call wrote. It never changes the text
-  outside the marker lines.
+- It writes the research-skills rules (setup/agents-block.md) once for the
+  user, in ~/.config/research-skills/AGENTS.md ($XDG_CONFIG_HOME when set), and
+  wires every agent that is installed to that file: an @ import in
+  ~/.claude/CLAUDE.md (or $CLAUDE_CONFIG_DIR), an entry in the instructions of
+  OpenCode's global opencode.json, and a block between two marker lines in
+  ~/.codex/AGENTS.md (or $CODEX_HOME), since Codex has no imports. An agent
+  whose folder is missing is left alone; an OpenCode .jsonc or unreadable
+  config is not edited, and the line to add is printed. --no-global writes
+  nothing in the home folder.
+- It leaves AGENTS.md to the project's own rules. A research-skills block that
+  an earlier version wrote between two marker lines is moved out of it; the
+  text outside the marker lines never changes. It makes AGENTS.md, with a
+  title only, when there is none.
+- It writes AGENTS.local.md, which git ignores: a few lines that say the
+  project follows research-skills, with its language, roadmap and vault, and
+  where the rules are. CLAUDE.md imports AGENTS.md and AGENTS.local.md (the
+  script adds the lines it lacks, or makes the file), and opencode.json lists
+  AGENTS.local.md among its instructions. Codex reads the global block.
 - It adds to .gitignore the lines of setup/gitignore that are not in it.
 - It makes .claude/skills a link to .agents/skills, which is where Claude Code
   looks for the skills.
@@ -41,9 +55,8 @@ It warns, deleting nothing, when a folder named report still holds the report
 skill of an earlier version (renamed experiment-report in v0.4.0), in the
 project's .agents/skills/ or in ~/.claude/skills/.
 
-Where the project has a CLAUDE.md, Claude Code reads that file and not
-AGENTS.md. The script then prints one more line, which says whether CLAUDE.md
-brings AGENTS.md in. It does not change CLAUDE.md.
+A CLAUDE.md that is a link to AGENTS.md is not changed: the script says how to
+make it a file, since otherwise Claude Code never reads AGENTS.local.md.
 """
 
 import argparse
@@ -74,6 +87,44 @@ LINK = os.path.join(".claude", "skills")
 CLAUDE_SETTINGS = os.path.join(".claude", "settings.json")
 TARGET = os.path.join("..", ".agents", "skills")
 BRINGS_IN = re.compile(r"@(\./)?AGENTS\.md\b")
+BRINGS_IN_LOCAL = re.compile(r"@(\./)?AGENTS\.local\.md\b")
+LOCAL = "AGENTS.local.md"
+OPENCODE = "opencode.json"
+LANGUAGE_NAMES = {"en": "English", "pt": "Portuguese"}
+ROADMAP_NAMES = {"files": "files in roadmap/", "github": "GitHub issues", "plane": "Plane work items"}
+GUARD = """# research-skills
+
+These rules apply only in a project whose folder holds `.agents/research.json`,
+a project set up by research-skills. Elsewhere, ignore them.
+"""
+WRITTEN = """<!-- Written by the research-skills setup (setup_project.py) and replaced on
+every setup. Do not edit it: put your own rules in your agent's own file. -->
+"""
+WRITTEN_BLOCK = """<!-- The research-skills setup writes the text between the two marker lines
+and replaces it on every setup. Put your own rules outside them. -->
+"""
+
+
+def config_home():
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+
+
+def global_rules():
+    """The path of the user's research-skills rules."""
+    return os.path.join(config_home(), "research-skills", "AGENTS.md")
+
+
+def shown(path):
+    """A path as the user would write it: ~/... under the home folder."""
+    home = os.path.expanduser("~")
+    return "~/" + os.path.relpath(path, home) if path.startswith(home + os.sep) else path
+
+
+def block_body():
+    """The rules without their marker lines and the comment that follows the first one."""
+    lines = read(os.path.join(ASSETS, "agents-block.md")).strip().splitlines()[1:-1]
+    text = "\n".join(lines).strip()
+    return re.sub(r"^<!--.*?-->\s*", "", text, flags=re.S)
 
 
 class Refusal(Exception):
@@ -143,16 +194,153 @@ def old_report_skills():
     return found
 
 
-def with_block(text, block):
-    """The text of AGENTS.md with the block in it. Only what is between the marker lines changes."""
+def markers(text, name):
+    """The line numbers of the start and end marker lines, or None when there are none."""
     lines = text.splitlines()
     starts = [number for number, line in enumerate(lines) if line.strip() == START]
     ends = [number for number, line in enumerate(lines) if line.strip() == END]
     if not starts and not ends:
-        return (text.rstrip() + "\n\n" if text.strip() else TITLE + "\n\n") + block + "\n"
+        return None
     if len(starts) != 1 or len(ends) != 1 or starts[0] > ends[0]:
-        raise Refusal("AGENTS.md needs one line '{}' followed by one line '{}', or neither.".format(START, END))
-    return "\n".join(lines[: starts[0]] + [block] + lines[ends[0] + 1 :]) + "\n"
+        raise Refusal("{} needs one line '{}' followed by one line '{}', or neither.".format(name, START, END))
+    return starts[0], ends[0]
+
+
+def with_block(text, block, name="AGENTS.md"):
+    """The text with the block in it. Only what is between the marker lines changes."""
+    found = markers(text, name)
+    if found is None:
+        return (text.rstrip() + "\n\n" if text.strip() else TITLE + "\n\n") + block + "\n"
+    lines = text.splitlines()
+    return "\n".join(lines[: found[0]] + [block] + lines[found[1] + 1 :]) + "\n"
+
+
+def without_block(text, name="AGENTS.md"):
+    """The text with the block between the marker lines taken out, and whether there was one."""
+    found = markers(text, name)
+    if found is None:
+        return text, False
+    lines = text.splitlines()
+    before, after = "\n".join(lines[: found[0]]).rstrip(), "\n".join(lines[found[1] + 1 :]).strip("\n")
+    joined = before + ("\n\n" + after if before and after else after)
+    return (joined.rstrip() + "\n" if joined.strip() else TITLE + "\n"), True
+
+
+def with_lines(text, lines):
+    """The text with the lines it lacks added at the end, and the lines added."""
+    missing = [line for line in lines if line not in text.splitlines()]
+    if not missing:
+        return text, []
+    return text + ("\n" if text and not text.endswith("\n") else "") + "\n".join(missing) + "\n", missing
+
+
+def local_text(settings):
+    vault = "recorded in `.agents/research.json`" if settings.get("vault") else "not set up yet"
+    roadmap = (settings.get("roadmap") or {}).get("backend", "files")
+    return """# research-skills in this project
+
+<!-- Written by the research-skills setup and replaced on every setup. Git
+ignores it: put the project's own rules in AGENTS.md. -->
+
+This project follows the research-skills conventions.
+
+- Reports: written in {}.
+- Research questions: kept as {}.
+- Vault: {}.
+
+The research-skills rules are in your global instructions, from
+`{}`. If they are not there, read
+`.agents/skills/harness/setup/agents-block.md` before any work, and follow it.
+""".format(LANGUAGE_NAMES.get(settings.get("language"), "English"), ROADMAP_NAMES.get(roadmap, roadmap), vault,
+           shown(global_rules()))
+
+
+def opencode_instructions(path, entry, project):
+    """(new text or None, what to say) for an opencode config that should list entry among its instructions."""
+    if os.path.isfile(path[:-len(".json")] + ".jsonc"):
+        return None, "it uses opencode.jsonc, which this script does not edit: add \"{}\" to its instructions".format(entry)
+    found = {}
+    if os.path.isfile(path):
+        try:
+            found = json.loads(read(path))
+        except ValueError:
+            found = None
+    if not isinstance(found, dict) or not isinstance(found.get("instructions", []), list):
+        message = "{} is not a JSON object with an instructions list".format(shown(path))
+        if project:
+            raise Refusal(message + ". Fix it first.")
+        return None, message + ": add \"{}\" to its instructions".format(entry)
+    if entry in found.get("instructions", []):
+        return None, "it lists {}".format(entry)
+    found.setdefault("$schema", "https://opencode.ai/config.json")
+    found["instructions"] = found.get("instructions", []) + [entry]
+    return json.dumps(found, indent=2) + "\n", "{} was added to its instructions".format(entry)
+
+
+def home_changes():
+    """[(path, new text or None, what to say)] for the user's rules file and each installed agent's wiring."""
+    rules = global_rules()
+    wanted = WRITTEN + "\n" + GUARD + "\n" + block_body() + "\n"
+    current = read(rules) if os.path.isfile(rules) else None
+    changes = [(rules, None if current == wanted else wanted,
+                "up to date" if current == wanted else ("written" if current is None else "replaced"))]
+    claude = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    if os.path.isdir(claude):
+        path = os.path.join(claude, "CLAUDE.md")
+        text = read(path) if os.path.isfile(path) else ""
+        line = "@" + shown(rules)
+        new, added = with_lines(text, [line])
+        changes.append((path, new if added else None, "the import {} {}".format(line, "was added" if added else "is there")))
+    opencode = os.path.join(config_home(), "opencode")
+    if os.path.isdir(opencode):
+        path = os.path.join(opencode, OPENCODE)
+        new, said = opencode_instructions(path, shown(rules), project=False)
+        changes.append((path, new, said))
+    codex = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
+    if os.path.isdir(codex):
+        path = os.path.join(codex, "AGENTS.md")
+        text = read(path) if os.path.isfile(path) else ""
+        block = START + "\n" + WRITTEN_BLOCK + "\n" + GUARD + "\n" + block_body() + "\n" + END
+        new = with_block(text, block, shown(path))
+        said = "the block is up to date" if new == text else ("the block was written" if START not in text
+                                                              else "the block was replaced")
+        if os.path.isfile(os.path.join(codex, "AGENTS.override.md")):
+            said += "; warning: AGENTS.override.md is there, and Codex reads it instead"
+        changes.append((path, None if new == text else new, said))
+    return changes
+
+
+def project_files(settings):
+    """[(path, new text or None, what to say)] for AGENTS.md, AGENTS.local.md, CLAUDE.md and opencode.json."""
+    changes = []
+    agents = os.path.join(PROJECT, "AGENTS.md")
+    if os.path.isfile(agents):
+        text = read(agents)
+        new, moved = without_block(text)
+        changes.append((agents, new if moved else None, "the research-skills block was moved out; the project's "
+                        "own text is as it was" if moved else "the project's own text, unchanged"))
+    else:
+        changes.append((agents, TITLE + "\n", "made, for the project's own rules"))
+    local = os.path.join(PROJECT, LOCAL)
+    wanted = local_text(settings)
+    current = read(local) if os.path.isfile(local) else None
+    changes.append((local, None if current == wanted else wanted,
+                    "up to date" if current == wanted else ("written" if current is None else "replaced")))
+    claude = os.path.join(PROJECT, "CLAUDE.md")
+    if os.path.islink(claude) and os.path.realpath(claude) == os.path.realpath(agents):
+        changes.append((claude, None, "it is a link to AGENTS.md, so Claude Code never reads AGENTS.local.md: make "
+                        "it a file with the lines '@AGENTS.md' and '@AGENTS.local.md'"))
+    else:
+        text = read(claude) if os.path.isfile(claude) else ""
+        wanted_lines = [line for line, pattern in (("@AGENTS.md", BRINGS_IN), ("@" + LOCAL, BRINGS_IN_LOCAL))
+                        if not pattern.search(text)]
+        new, added = with_lines(text, wanted_lines)
+        said = ("made with " if not text else "added ") + " and ".join(added) if added else "it imports AGENTS.md and " + LOCAL
+        changes.append((claude, new if added else None, said))
+    path = os.path.join(PROJECT, OPENCODE)
+    new, said = opencode_instructions(path, LOCAL, project=True)
+    changes.append((path, new, said))
+    return changes
 
 
 def with_ignored(text, wanted):
@@ -162,16 +350,6 @@ def with_ignored(text, wanted):
     if not missing:
         return text, 0
     return text + ("\n" if text and not text.endswith("\n") else "") + "\n".join(missing) + "\n", len(missing)
-
-
-def claude_file():
-    """What to say about CLAUDE.md, or None where the project has none."""
-    path = os.path.join(PROJECT, "CLAUDE.md")
-    if not os.path.isfile(path):
-        return None
-    if os.path.realpath(path) == os.path.join(PROJECT, "AGENTS.md") or BRINGS_IN.search(read(path)):
-        return "it brings AGENTS.md in"
-    return "it does not bring AGENTS.md in, so Claude Code will not read the rules. Add the line '@AGENTS.md' to it."
 
 
 def recorded_settings():
@@ -255,19 +433,18 @@ def install(project):
     return os.path.join(target, "setup_project.py")
 
 
-def setup_project(language=None, roadmap=None):
+def setup_project(language=None, roadmap=None, home=True):
     repository = has_repository()
     link = link_is_missing()
-    agents = os.path.join(PROJECT, "AGENTS.md")
     ignore = os.path.join(PROJECT, ".gitignore")
-    before = read(agents) if os.path.isfile(agents) else None
-    after = with_block(before or "", read(os.path.join(ASSETS, "agents-block.md")).strip())
     ignored = read(ignore) if os.path.isfile(ignore) else ""
     ignored_after, added = with_ignored(ignored, read(os.path.join(ASSETS, "gitignore")))
     recorded = recorded_settings()
     settings, said = with_language(recorded, language)
     settings, said_roadmap = with_roadmap(settings, roadmap)
     claude, gate = claude_settings()
+    files = project_files(settings)
+    homes = home_changes() if home else []
     problems = capture.initialization_problems(PROJECT)
     path = later.queue_path(PROJECT)
     if os.path.lexists(path) and (os.path.islink(path) or not os.path.isfile(path)):
@@ -279,8 +456,12 @@ def setup_project(language=None, roadmap=None):
         made, message = git("init", "--quiet")
         if not made:
             raise Refusal("git could not make the repository:\n" + message)
-    if after != before:
-        write(agents, after)
+    for target, text, _ in files + homes:
+        if text is not None:
+            folder = os.path.dirname(target)
+            if not os.path.isdir(folder):
+                os.makedirs(folder)
+            write(target, text)
     if added:
         write(ignore, ignored_after)
     if link:
@@ -295,16 +476,9 @@ def setup_project(language=None, roadmap=None):
     capture.initialize(PROJECT)
     later.initialize(PROJECT)
 
-    if before is None:
-        done = "made"
-    elif after == before:
-        done = "the block is up to date"
-    elif START in before:
-        done = "the block was replaced"
-    else:
-        done = "the block was added at the end, after the text that was there"
     print("git: the repository {}".format("was already there" if repository else "was made"))
-    print("AGENTS.md: {}".format(done))
+    for target, _, done in files:
+        print("{}: {}".format(os.path.relpath(target, PROJECT), done))
     print(".gitignore: {}".format("{} lines added".format(added) if added else "nothing to add"))
     print(".claude/skills: the link {}".format("was made" if link else "was already there"))
     print("{}: {}".format(SETTINGS, said))
@@ -312,8 +486,11 @@ def setup_project(language=None, roadmap=None):
     print("{}: the stop gate {}".format(CLAUDE_SETTINGS, "was added" if gate else "is in place"))
     print("capture lists: initialized in .agents/; existing entries preserved")
     print("reading queue: {}; existing entries preserved".format(later.QUEUE))
-    if claude_file():
-        print("CLAUDE.md: {}".format(claude_file()))
+    if not home:
+        print("global rules: not written (--no-global); {} is what to read".format(
+            os.path.join(PLACE, "setup", "agents-block.md")))
+    for target, _, done in homes:
+        print("{}: {}".format(shown(target), done))
     for folder in old_report_skills():
         print("warning: {} holds the old report skill, now experiment-report; delete that folder "
               "(this script deletes nothing)".format(folder))
@@ -325,6 +502,7 @@ def main():
     parser.add_argument("--project", help="the project folder, when this script is not inside it")
     parser.add_argument("--language", choices=LANGUAGES, help="the language of the project's reports")
     parser.add_argument("--roadmap", choices=ROADMAPS, help="where the research roadmap is kept (first setup only)")
+    parser.add_argument("--no-global", action="store_true", help="write nothing in the home folder")
     options = parser.parse_args()
     try:
         if options.project and os.path.realpath(options.project) != PROJECT:
@@ -332,8 +510,9 @@ def main():
             sys.stdout.flush()
             command = [sys.executable, script] + (["--language", options.language] if options.language else [])
             command += ["--roadmap", options.roadmap] if options.roadmap else []
+            command += ["--no-global"] if options.no_global else []
             return subprocess.call(command)
-        return setup_project(options.language, options.roadmap)
+        return setup_project(options.language, options.roadmap, not options.no_global)
     except (Refusal, OSError) as refusal:
         print("setup_project: {}".format(refusal), file=sys.stderr)
         return 2

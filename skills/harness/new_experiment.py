@@ -25,6 +25,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import capture  # noqa: E402
+import worktrees  # noqa: E402
 
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*$")
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "experiment-template")
@@ -72,6 +73,7 @@ def new_experiment(slug):
     made, message = git(project, "worktree", "add", "--quiet", "-b", name, worktree, "HEAD")
     if not made:
         raise Refusal("git could not make the branch and the worktree:\n" + message)
+    worktrees.copy_local(project, worktree)
     shutil.copytree(TEMPLATE, os.path.join(worktree, "experiments", name))
     git(worktree, "add", experiment)
     committed, message = git(worktree, "commit", "--quiet", "-m", "Start experiment " + name)

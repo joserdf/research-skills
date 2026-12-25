@@ -6,7 +6,7 @@ description: Make a conference poster in LaTeX (beamerposter with the gemini the
 # Poster
 
 A poster reports closed experiments, as a paper does. It lives in
-`posters/<slug>/` of the project folder, a shared folder (`AGENTS.md`): write
+`posters/<slug>/` of the project folder, a shared folder (the research-skills rules): write
 it in the project folder, never in a worktree, and commit it with
 `shared.py`. It holds:
 - `poster.tex`, from a three-column template in English or Portuguese whose

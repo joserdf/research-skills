@@ -39,6 +39,7 @@ def sync(project, name, path):
         raise Refusal("Commit these files in the worktree {} first:\n{}".format(path, uncommitted))
     behind = git(path, "rev-list", "--count", "HEAD.." + target)[1]
     if behind in ("", "0"):
+        worktrees.copy_local(project, path)
         return 0
     merged, message = git(path, "merge", "--no-ff", "--no-edit", "-m", "Merge {} into {}".format(target, name), target)
     if not merged:
@@ -49,6 +50,7 @@ def sync(project, name, path):
                 target, name, "\n".join("  " + line for line in conflicted.splitlines()) or message, path
             )
         )
+    worktrees.copy_local(project, path)  # after the merge, which brings the line that ignores it
     return int(behind)
 
 

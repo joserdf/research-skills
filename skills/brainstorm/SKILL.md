@@ -21,7 +21,7 @@ writes them there with the `roadmap` skill.
 
 The record is `brainstorms/<date>-<slug>.md` in the project folder. It is a
 shared file: write it there, also from the worktree of an experiment, and
-commit it with `shared.py` (see Parallel work in `AGENTS.md`). The harness is
+commit it with `shared.py` (see Parallel work in the research-skills rules). The harness is
 `.agents/skills/harness/`.
 
 Every question to the user goes through the user-question tool:

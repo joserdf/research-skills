@@ -6,7 +6,7 @@ description: Write a scientific paper in LaTeX from one or more closed experimen
 # Paper
 
 A paper reports closed experiments. It lives in `papers/<slug>/` of the
-project folder, a shared folder (`AGENTS.md`): write it in the project folder,
+project folder, a shared folder (the research-skills rules): write it in the project folder,
 never in a worktree, and commit it with `shared.py`. It holds:
 - `paper.tex` and `supplement.tex`, from a generic article template in
   English or Portuguese;
