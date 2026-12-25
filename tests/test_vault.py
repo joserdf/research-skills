@@ -1,6 +1,5 @@
 """Tests for skills/harness/vault.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import json
 import os
 import re
@@ -444,9 +443,6 @@ class VaultTest(unittest.TestCase):
         self.assertEqual(vault.overriding([rule, broad, unrelated], 0, rule), broad)
         restored = dict(rule, resource="/va?lt/*", effect="deny")
         self.assertIsNone(vault.overriding([rule, broad, restored], 0, rule))
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

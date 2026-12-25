@@ -1,7 +1,6 @@
 """Tests for voice.py extract and measure (style_extract.py, prose_stats.py). Standard library only, so they
 also run on Python 3.6; the PDF tests need uv and PyMuPDF (fetched by uv) and skip without them."""
 
-import ast
 import configparser
 import os
 import re
@@ -297,11 +296,6 @@ class StyleTest(unittest.TestCase):
         self.assertIn("11 words, 2 sentences, 2 paragraphs", word)
         refused = self.run_voice("measure", self.path("data.csv", "a,b\n"))
         self.assertEqual(refused.returncode, 2)
-
-    def test_the_scripts_use_only_syntax_that_python_3_6_has(self):
-        for name in ("style_extract.py", "prose_stats.py", "voice.py"):
-            with open(os.path.join(SCRIPTS, name), encoding="utf-8") as handle:
-                ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

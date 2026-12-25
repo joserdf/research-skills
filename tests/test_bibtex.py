@@ -1,6 +1,5 @@
 """Tests for skills/harness/bibtex.py. Standard library only, so they also run on Python 3.6. No network."""
 
-import ast
 import datetime
 import io
 import os
@@ -232,9 +231,6 @@ class BibtexTest(unittest.TestCase):
             outside.cleanup()
         self.assertEqual(alone.returncode, 2)
         self.assertIn("not inside a git repository", alone.stderr)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

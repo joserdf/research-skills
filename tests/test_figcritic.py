@@ -4,7 +4,6 @@ The measurement (PyMuPDF) and the structure round trip (RDKit) run through uv;
 the tests that need them skip when uv or their packages are not available.
 """
 
-import ast
 import io
 import os
 import shutil
@@ -73,10 +72,6 @@ class FigcriticTest(unittest.TestCase):
         path = stem + ".plan.md"
         text = read(path).replace("**Approved:** never", "**Approved:** 2026-12-17")
         write(path, text.replace("(<TeX Live year>)", "(TeX Live 2023)"))
-
-    def test_the_scripts_are_python_3_6(self):
-        for name in ("figcritic.py",):
-            ast.parse(read(os.path.join(TOOLS, name)), feature_version=(3, 6))
 
     def test_plan_writes_a_diagram_its_style_and_the_plan(self):
         figcritic.plan("figures/flow", "diagram")

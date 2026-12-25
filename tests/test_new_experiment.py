@@ -1,6 +1,5 @@
 """Tests for skills/harness/new_experiment.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import json
 import os
@@ -174,10 +173,6 @@ class NewExperimentTest(unittest.TestCase):
         self.commit("An earlier experiment")
         self.assert_refused(self.new_experiment(), "The experiment {} already exists".format(self.name))
         self.assertFalse(os.path.exists(self.worktree))
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

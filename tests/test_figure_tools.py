@@ -50,12 +50,6 @@ def png(path, width, height):
                      + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def frontmatter(path):
-    text = read(path)
-    match = re.match(r"---\n(.*?)\n---\n", text, flags=re.DOTALL)
-    return dict(re.findall(r"^(\w+): (.*)$", match.group(1), flags=re.MULTILINE)) if match else {}
-
-
 class LayoutTest(unittest.TestCase):
     def test_every_kind_has_a_reference_that_the_skill_names(self):
         skill = read(os.path.join(FIGURES, "SKILL.md"))
@@ -64,12 +58,6 @@ class LayoutTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(path), path)
             self.assertTrue(read(path).startswith("# Kind: {}\n".format(kind)), path)
             self.assertIn("`references/{}.md`".format(kind), skill)
-
-    def test_new_skills_have_their_name_and_a_description(self):
-        for name in ("molrender", "blender", "images"):
-            found = frontmatter(os.path.join(SKILLS, name, "SKILL.md"))
-            self.assertEqual(found.get("name"), name)
-            self.assertIn("Use when", found.get("description", ""))
 
     def test_the_readme_installs_and_lists_the_new_skills(self):
         readme = read(os.path.join(HERE, "..", "README.md"))
@@ -80,12 +68,6 @@ class LayoutTest(unittest.TestCase):
                 self.assertIn(".agents/skills/{} ".format(name), removed[0] + " ")
         for name in ("molrender", "blender", "images"):
             self.assertIn("| `{}` |".format(name), readme)
-
-    def test_relative_paths_in_the_references_exist(self):
-        for kind in figcritic.KINDS:
-            text = read(os.path.join(FIGURES, "references", kind + ".md"))
-            for path in re.findall(r"`((?:\.\./|vendor/|assets/)[^`\s]+\.(?:md|py))`", text):
-                self.assertTrue(os.path.isfile(os.path.join(FIGURES, path)), "{}: {}".format(kind, path))
 
 
 class VendorTest(unittest.TestCase):

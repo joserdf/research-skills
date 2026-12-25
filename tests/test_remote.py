@@ -3,7 +3,6 @@
 The machine is a folder on this one, so no test opens a connection.
 """
 
-import ast
 import datetime
 import json
 import os
@@ -501,10 +500,6 @@ class RemoteTest(unittest.TestCase):
         self.assert_refused(self.remote("wait", "machine", "--job", "12; ls"), "is not the number of a job")
         self.assert_refused(self.remote("wait", "machine", "--process", "12_3"), "is not the number of a process")
         self.assertEqual(self.remote("wait", "machine").returncode, 2)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

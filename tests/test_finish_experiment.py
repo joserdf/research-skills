@@ -1,6 +1,5 @@
 """Tests for skills/harness/finish_experiment.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import json
 import os
@@ -354,10 +353,6 @@ class FinishExperimentTest(unittest.TestCase):
 
     def test_it_refuses_an_experiment_without_a_worktree(self):
         self.assert_refused(self.finish(name="2026-01-01-other"), "There is no worktree")
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

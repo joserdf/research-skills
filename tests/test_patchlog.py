@@ -1,6 +1,5 @@
 """Tests for skills/harness/patchlog.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import os
 import shutil
 import subprocess
@@ -219,10 +218,6 @@ class PatchlogTest(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("only the statuses were judged", result.stderr)
-
-    def test_runs_on_python_3_6(self):
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

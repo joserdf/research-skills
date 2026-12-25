@@ -1,6 +1,5 @@
 """Tests for the parallel-work scripts: shared.py, claim.py, status.py and sync_worktree.py. Standard library only."""
 
-import ast
 import datetime
 import json
 import os
@@ -235,15 +234,13 @@ class ParallelTest(unittest.TestCase):
         listed = self.run_in(self.worktree, [sys.executable, os.path.join(harness, "list_notes.py")])
         self.assertIn("2024-silva-docking", listed.stdout + listed.stderr)
 
-    def test_the_scripts_leave_no_bytecode_and_use_python_3_6_syntax(self):
+    def test_the_scripts_leave_no_bytecode(self):
         harness = os.path.join(self.temporary.name, "harness")
         shutil.copytree(TOOLS, harness, ignore=shutil.ignore_patterns("__pycache__"))
         for script in ("status.py", "sync_worktree.py", "claim.py"):
             self.run_in(self.worktree, [sys.executable, os.path.join(harness, script), "--help"])
         self.run_in(self.worktree, [sys.executable, os.path.join(harness, "status.py")])
         self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
-        for script in SCRIPTS:
-            ast.parse(read(os.path.join(TOOLS, script)), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 """Tests for skills/harness/mark_dead.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import json
 import os
 import re
@@ -78,10 +77,9 @@ class MarkDeadTest(unittest.TestCase):
     def test_it_refuses_outside_an_experiment_folder(self):
         self.assert_refused(self.mark(RUN, folder=os.path.dirname(self.experiment)), "inside an experiment folder")
 
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
+    def test_the_script_imports_only_the_standard_library(self):
         with open(SCRIPT) as handle:
             source = handle.read()
-        ast.parse(source, feature_version=(3, 6))
         imported = set(re.findall(r"(?m)^(?:import|from) (\w+)", source))
         self.assertEqual(imported, {"argparse", "json", "os", "sys", "datetime"})
 

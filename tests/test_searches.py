@@ -1,6 +1,5 @@
 """Tests for skills/harness/searches.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import os
 import re
@@ -172,9 +171,6 @@ class SearchesTest(unittest.TestCase):
         problems = self.problems()
         self.assertIn("the title line still reads TITLE", problems)
         self.assertIn("the section Question is empty", problems)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

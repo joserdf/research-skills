@@ -1,6 +1,5 @@
 """Tests for skills/harness/stop_gate.py and the stall warning of check_experiment.py. Standard library only."""
 
-import ast
 import json
 import os
 import subprocess
@@ -95,10 +94,6 @@ class StopGateTest(unittest.TestCase):
         self.assertIn("a blocker took 4 attempts", found[0])
         pending = "2026-12-15: drop the run or move it to the cluster?"
         self.assertEqual(check_experiment.stall_warnings(state("", blockers=blocker.format(5), pending=pending)), [])
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(os.path.join(TOOLS, "stop_gate.py"), encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 """Tests for skills/harness/revisions.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import io
 import os
 import subprocess
@@ -182,9 +181,6 @@ class RevisionsTest(unittest.TestCase):
         self.assertEqual(unwritable.returncode, 2, unwritable.stderr)
         self.assertIn("revisions: cannot write", unwritable.stderr)
         self.assertNotIn("Traceback", unwritable.stderr)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

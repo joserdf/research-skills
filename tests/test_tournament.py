@@ -1,6 +1,5 @@
 """Tests for skills/harness/tournament.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import os
 import re
@@ -140,9 +139,6 @@ class TournamentTest(unittest.TestCase):
                         "match 3: matches are numbered", "match 3: a match is between two hypotheses of one question",
                         "the Roadmap names q5-h1, which is not a hypothesis", "the Roadmap row of q5-h1 names no item"):
             self.assertIn(message, problems)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

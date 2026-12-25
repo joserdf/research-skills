@@ -1,6 +1,5 @@
 """End-to-end checks on output formats, including fixed reference draws."""
 
-import ast
 import gzip
 import json
 import os
@@ -427,10 +426,6 @@ class OutputChecksTest(unittest.TestCase):
         self.assertEqual(report["status"], "match")
         hit, = report["files"]["data.json"]["matches"]
         self.assertEqual((hit["kind"], hit["seed"]), ("rounded", 8765432))
-
-    def test_harness_syntax(self):
-        for script in list((TOOLS / "rng").glob("*.py")) + [TOOLS / "output_checks.py"]:
-            ast.parse(script.read_text(), feature_version=(3, 9))
 
 
 if __name__ == "__main__":

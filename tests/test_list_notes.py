@@ -1,6 +1,5 @@
 """Tests for skills/harness/list_notes.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import os
 import re
 import shutil
@@ -127,11 +126,6 @@ class ListNotesTest(unittest.TestCase):
         text = note(key="2024-silva-docking").replace("doi = {10.1000/xyz}", "eprint = {2401.00001}")
         self.write("2024-silva-docking.md", text)
         self.assertEqual(self.list_notes().returncode, 0)
-
-    def test_the_scripts_use_only_syntax_that_python_3_6_has(self):
-        for name in ("list_notes.py", "citations.py"):
-            with open(os.path.join(TOOLS, name)) as handle:
-                ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

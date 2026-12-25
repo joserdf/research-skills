@@ -1,6 +1,5 @@
 """Tests for skills/harness/check_experiment.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import hashlib
 import json
 import os
@@ -420,10 +419,6 @@ class CheckExperimentTest(unittest.TestCase):
         subprocess.run([sys.executable, os.path.join(harness, "check_experiment.py")], cwd=self.experiment,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, HOME=self.home))
         self.assertFalse(os.path.exists(os.path.join(harness, "__pycache__")))
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

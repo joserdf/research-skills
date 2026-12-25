@@ -1,6 +1,5 @@
 """Shared capture lists, strict parsing, routing and source-scoped closure gates."""
 
-import ast
 import os
 import subprocess
 import sys
@@ -204,10 +203,6 @@ class CaptureTest(unittest.TestCase):
             "**Target:** L1\n**Approval:** 2026-12-19 by user: Keep for future plans.\n")))
         result = self.cli("check")
         self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_scripts_use_python_3_6_syntax(self):
-        for script in ("capture.py", "retro.py", "new_experiment.py", "setup_project.py"):
-            ast.parse(capture.read(os.path.join(TOOLS, script)), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

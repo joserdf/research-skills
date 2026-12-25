@@ -1,6 +1,5 @@
 """Real-CLI seeded-error cases and negative tests of their oracle. Stdlib only."""
 
-import ast
 import contextlib
 import importlib.util
 import io
@@ -120,11 +119,6 @@ class OracleTests(unittest.TestCase):
                 with contextlib.redirect_stdout(io.StringIO()) as output:
                     self.assertEqual(benchmark.main([]), 1)
                 self.assertIn("setup or execution error: synthetic setup failure", output.getvalue())
-
-    def test_benchmark_and_tests_use_python_3_6_syntax(self):
-        for path in (SCRIPT, os.path.abspath(__file__)):
-            with open(path, encoding="utf-8") as handle:
-                ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

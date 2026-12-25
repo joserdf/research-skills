@@ -1,6 +1,5 @@
 """Integration tests for skills/harness/wave_queue.py. Standard library only."""
 
-import ast
 import json
 import os
 import re
@@ -180,10 +179,6 @@ class QueueTest(unittest.TestCase):
         refused = self.call("slurm", ordered)
         self.assertEqual(refused.returncode, 2)
         self.assertIn("after comes after another job", refused.stderr)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

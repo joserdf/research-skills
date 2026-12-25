@@ -104,7 +104,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   of them through trend, shuffle and pairing); `RESEARCH_SLOW=1` restores the
   100,000 (512) calibration. The check_experiment tests share the user's RNG
   index cache instead of rebuilding it, and the evals workspace test builds
-  only the two cases it inspects.
+  only the two cases it inspects. `tests/test_conventions.py` replaces 39
+  per-module Python 3.6 syntax tests with one parse of every script and test,
+  and checks that every skill description says "Use when"; tests that only
+  repeated a linter check (name, description, relative paths) are gone.
 - The research-skills rules (`harness/setup/agents-block.md`) shrink from 449
   to under 200 lines, the bloat line of the instruction-file study
   (`docs/research/2026-12-19-auditing.md`); a test holds them there. They keep

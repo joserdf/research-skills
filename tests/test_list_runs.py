@@ -1,6 +1,5 @@
 """Tests for skills/harness/list_runs.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import json
 import os
 import subprocess
@@ -143,11 +142,6 @@ class ListRunsTest(unittest.TestCase):
     def test_it_refuses_outside_an_experiment_folder(self):
         result = self.list_runs(cwd=os.path.dirname(self.experiment))
         self.assertEqual(result.returncode, 2)
-
-    @unittest.skipIf(sys.version_info < (3, 8), "the syntax check needs Python 3.8 or later")
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

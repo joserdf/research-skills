@@ -1,6 +1,5 @@
 """Integration tests for skills/harness/record_run.py."""
 
-import ast
 import hashlib
 import json
 import os
@@ -401,11 +400,6 @@ class RecordRunTest(unittest.TestCase):
         self.assertEqual((record["status"], record["exit_code"]), ("cancelled", -signal.SIGTERM))
         self.assertIsNotNone(record["ended_at"])
         self.assertIn("started", record["outputs"])
-
-    @unittest.skipIf(sys.version_info < (3, 8), "the syntax check needs Python 3.8 or later")
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

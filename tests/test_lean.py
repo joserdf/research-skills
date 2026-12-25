@@ -4,7 +4,6 @@ Standard library only, so they also run on Python 3.6. No Lean toolchain is need
 PATH records what comparator would have judged.
 """
 
-import ast
 import json
 import os
 import shutil
@@ -217,10 +216,6 @@ class LeanTest(unittest.TestCase):
         self.assertIn("V1 is a lean validator, and this machine cannot run it: lake is not on the PATH", refused.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.vault, NAME, "results")))
         self.assertFalse(os.path.exists(self.log))
-
-    def test_the_scripts_use_only_syntax_that_python_3_6_has(self):
-        for path in (LEAN, os.path.join(TOOLS, "lean-template", "run.py")):
-            ast.parse(read(path), path, feature_version=(3, 6))
 
 
 if __name__ == "__main__":

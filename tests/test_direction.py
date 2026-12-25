@@ -1,5 +1,4 @@
 """Direction checkpoint: CLI, closed inventories, transition gates and privacy."""
-import ast
 import json
 import os
 import subprocess
@@ -449,8 +448,7 @@ class DirectionTest(unittest.TestCase):
         self.assertEqual(len(json.loads(direction.read(journal))["events"]), 2)
         self.assertEqual([name for name in os.listdir(self.folder) if name.startswith(".direction-")], [])
 
-    def test_python_36_and_no_bytecode(self):
-        ast.parse(direction.read(SCRIPT), feature_version=(3, 6))
+    def test_approval_leaves_no_bytecode(self):
         self.approved()
         self.assertFalse(os.path.exists(os.path.join(TOOLS, "__pycache__")))
 

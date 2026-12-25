@@ -1,6 +1,5 @@
 """Lesson evidence: references, distinct-experiment counts, verified retirements, consolidation drafts."""
 
-import ast
 import os
 import subprocess
 import sys
@@ -222,10 +221,6 @@ class LessonsTest(unittest.TestCase):
         self.assertIn("- L1: never confirmed by another experiment.", draft)
         self.put(lesson(1, title="Record seeds", text="Write every random seed.", applies="A run draws numbers."))
         self.assertIn("None at word overlap 0.50 or more.", self.cli("consolidate").stdout)
-
-    def test_scripts_use_python_3_6_syntax(self):
-        for script in ("lessons.py", "retro.py"):
-            ast.parse(capture.read(os.path.join(TOOLS, script)), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 """Tests for skills/paper/scripts/paper.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import os
 import shutil
 import subprocess
@@ -308,9 +307,6 @@ class PaperTest(unittest.TestCase):
         self.assertEqual(pushed.strip(), "Overleaf")
         checked = self.run_script("check")
         self.assertEqual(checked.returncode, 0, checked.stderr)  # the experiments are found from the submodule
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

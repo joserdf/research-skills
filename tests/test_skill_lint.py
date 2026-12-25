@@ -1,6 +1,5 @@
 """Tests for skills/skill-evals/scripts/skill_lint.py. Standard library only."""
 
-import ast
 import os
 import shutil
 import subprocess
@@ -140,10 +139,6 @@ class LintTest(unittest.TestCase):
         asked = subprocess.run([sys.executable, SCRIPT, "--help"], stdout=subprocess.PIPE, universal_newlines=True)
         self.assertEqual(asked.returncode, 0)
         self.assertIn("skill_lint.py", asked.stdout)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

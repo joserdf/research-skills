@@ -1,7 +1,6 @@
 """Tests for skills/poster/scripts/poster.py. Standard library only, so they also run on Python 3.6; the
 build test needs latexmk, LuaLaTeX and the Raleway and Lato fonts, and the critic round uv and PyMuPDF."""
 
-import ast
 import os
 import shutil
 import subprocess
@@ -208,10 +207,8 @@ class PosterTest(unittest.TestCase):
         self.assertEqual(final.returncode, 0, final.stderr)
         self.assertTrue(os.path.isfile(os.path.join(self.poster, "poster.pdf")))
 
-    def test_the_skill_names_itself_and_every_command(self):
+    def test_the_skill_names_every_command(self):
         skill = read(os.path.join(SKILL, "SKILL.md"))
-        self.assertTrue(skill.startswith("---\nname: poster\ndescription: "))
-        self.assertIn("Use when", skill.split("\n---\n")[0])
         for command in ("start", "check", "build", "round", "final"):
             self.assertIn("scripts/poster.py " + command, skill)
 
@@ -225,9 +222,6 @@ class PosterTest(unittest.TestCase):
             shutil.rmtree(alone)
         self.assertEqual(done.returncode, 2, done.stderr)
         self.assertIn("poster: the paper skill was not found beside this skill", done.stderr)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 """Tests for skills/harness/waves.py and the evaluation types of check_experiment.py. Standard library only."""
 
-import ast
 import json
 import os
 import subprocess
@@ -113,10 +112,6 @@ class WavesTest(unittest.TestCase):
         self.assertEqual(check_experiment.measurement_problems(plan(formal + validators)), [])
         script = validators.replace("(lean)", "(script)")
         self.assertEqual(len(check_experiment.measurement_problems(plan(formal + script))), 1)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(os.path.join(TOOLS, "waves.py"), encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

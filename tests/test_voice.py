@@ -321,11 +321,6 @@ class VoiceTest(unittest.TestCase):
         documents = typed.replace("# Figures: slides\n", "# Figures\n", 1)
         self.assertIn("The Settings block has an unknown section [type].", voice.problems(documents))
 
-    def test_the_script_keeps_to_python_3_6(self):
-        import ast
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
-
 
 if __name__ == "__main__":
     unittest.main()

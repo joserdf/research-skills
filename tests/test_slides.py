@@ -1,7 +1,6 @@
 """Tests for skills/slides/scripts/slides.py. Standard library only, so they also run on Python 3.6; the
 build test needs latexmk and pdflatex, and the critic round uv and PyMuPDF."""
 
-import ast
 import os
 import shutil
 import subprocess
@@ -360,10 +359,8 @@ class SlidesTest(unittest.TestCase):
         self.assertIn("the last rehearsal took 4:40: about 66 s a content frame; the timing used 60 s (baseline)",
                       final.stderr)
 
-    def test_the_skill_names_itself_and_every_command(self):
+    def test_the_skill_names_every_command(self):
         skill = read(os.path.join(SKILL, "SKILL.md"))
-        self.assertTrue(skill.startswith("---\nname: slides\ndescription: "))
-        self.assertIn("Use when", skill.split("\n---\n")[0])
         for command in ("start", "check", "sync", "titles", "timing", "build", "round", "final"):
             self.assertIn("scripts/slides.py " + command, skill)
 
@@ -389,9 +386,6 @@ class SlidesTest(unittest.TestCase):
             shutil.rmtree(alone)
         self.assertEqual(done.returncode, 2, done.stderr)
         self.assertIn("slides: the paper skill was not found beside this skill", done.stderr)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

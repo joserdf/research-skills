@@ -1,6 +1,5 @@
 """Tests for skills/harness/claimcheck.py and fence.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import os
 import re
 import subprocess
@@ -134,10 +133,6 @@ class ClaimCheckTest(unittest.TestCase):
         self.assertEqual(claimcheck.numbers_in("In 2019, 12 of 3 runs gave 0{,}85 and 7\\% at 1.5x."),
                          ["12", "0.85", "7", "1.5"])
         self.assertEqual(claimcheck.numbers_in("Since 2019.", years=True), ["2019"])
-
-    def test_the_scripts_use_only_syntax_that_python_3_6_has(self):
-        for path in (SCRIPT, FENCE):
-            ast.parse(read(path), feature_version=(3, 6))
 
 
 UNCITED_TEX = r"""\documentclass{article}

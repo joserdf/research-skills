@@ -1,6 +1,5 @@
 """Tests for skills/harness/questionnaire.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import os
 import shutil
@@ -124,9 +123,6 @@ class QuestionnaireTest(unittest.TestCase):
         for message in ("the status line must read", "Q2 lacks the line '_Why it matters:_",
                         "Q2 lacks an answer line", "numbered Q1, Q2, ... in order", "Q4 lacks an answer line"):
             self.assertIn(message, problems)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

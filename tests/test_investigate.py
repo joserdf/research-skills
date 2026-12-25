@@ -1,6 +1,5 @@
 """Tests for skills/harness/investigate.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import os
 import subprocess
@@ -236,9 +235,6 @@ class InvestigateTest(unittest.TestCase):
                       "literature/research/{}-free-docking/.".format(TODAY), text)
         self.assertIn("- web: free docking software\n-->\n\n| id | database | query |", text)
         self.assertTrue(os.path.isfile(search[:-3] + ".csv"))
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

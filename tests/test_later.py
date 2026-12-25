@@ -1,6 +1,5 @@
 """Tests for skills/harness/later.py, the reading queue. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import os
 import subprocess
@@ -357,9 +356,6 @@ class LaterTest(unittest.TestCase):
         self.assertTrue(added.stdout.startswith(self.queue + "\n"))
         self.assertIn(KEY, read(self.queue))
         self.assertNotIn(KEY, read(os.path.join(tree, "literature", "later.md")))
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

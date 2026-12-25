@@ -1,6 +1,5 @@
 """Tests for skills/skill-evals/scripts/evals.py and the repository's eval cases. Standard library only."""
 
-import ast
 import json
 import os
 import shutil
@@ -400,11 +399,6 @@ class RunTest(unittest.TestCase):
         drift = self.evals("drift", old, self.out).stdout
         self.assertIn("| pick-colour | codex | 1/1 | 0/1 | REGRESSION |", drift)
         self.assertIn("| pick-colour | codex (no skill) | 1/1 | 0/1 | REGRESSION |", drift)
-
-    def test_the_scripts_use_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
-        ast.parse(read(os.path.join(ROOT, "evals", "fixtures", "setup_case.py")), feature_version=(3, 6))
-        ast.parse(read(os.path.join(SCRIPTS, "claude_sdk.py")))
 
 
 class BaselineAndTriggerTest(unittest.TestCase):

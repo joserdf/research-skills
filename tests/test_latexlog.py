@@ -3,7 +3,6 @@
 The log lines below are copied from TeX Live 2024 builds (pdfTeX, XeTeX, BibTeX, Biber 2.19).
 """
 
-import ast
 import os
 import shutil
 import subprocess
@@ -147,13 +146,9 @@ class ParseTest(unittest.TestCase):
 
 
 class LayoutTest(unittest.TestCase):
-    def test_the_script_is_python_3_6_and_the_skill_names_what_exists(self):
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
+    def test_the_skill_names_what_exists(self):
         with open(os.path.join(HERE, "..", "skills", "latex", "SKILL.md"), encoding="utf-8") as handle:
             skill = handle.read()
-        self.assertTrue(skill.startswith("---\nname: latex\ndescription: "))
-        self.assertIn("Use when", skill.split("---")[1])
         self.assertIn("../harness/latexlog.py", skill)
         figures = os.path.join(HERE, "..", "skills", "figures")
         self.assertTrue(os.path.isfile(os.path.join(

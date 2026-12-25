@@ -1,6 +1,5 @@
 """Tests for skills/harness/watchdog.py. Standard library only."""
 
-import ast
 import json
 import os
 import socket
@@ -112,10 +111,6 @@ class WatchdogTest(unittest.TestCase):
             time.sleep(0.1)
         self.assertIsNone(watchdog.daemon_pid())
         self.assertIn("no longer watching", self.call("remove", ".").stdout)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

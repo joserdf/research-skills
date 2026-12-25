@@ -1,6 +1,5 @@
 """Tests for skills/harness/reviews.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import hashlib
 import os
 import subprocess
@@ -184,10 +183,6 @@ class ReviewsTest(unittest.TestCase):
         result = self.run_script("check", self.path)
         self.assertEqual(result.returncode, 1)
         self.assertIn("finding 1 lacks Decision", result.stderr)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(SCRIPT) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

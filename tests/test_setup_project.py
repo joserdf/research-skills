@@ -1,6 +1,5 @@
 """Tests for skills/harness/setup_project.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import json
 import os
@@ -628,10 +627,6 @@ class SetupProjectTest(unittest.TestCase):
         os.makedirs(folder)
         self.assert_refused(self.audit("--project", folder, script=script), "research-skills is not set up there")
         self.assertEqual(os.listdir(folder), [])
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        with open(os.path.join(SKILLS, "harness", "setup_project.py")) as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

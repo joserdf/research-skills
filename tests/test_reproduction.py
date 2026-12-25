@@ -1,6 +1,5 @@
 """Tests for skills/harness/reproduction.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import json
 import os
 import re
@@ -265,10 +264,6 @@ class ReproductionTest(unittest.TestCase):
         self.assertIn("Read(/{}/literature/notes/{}.md)".format(tree, PAPER), deny)
         self.assertIn("Read(/{}/literature/notes/{}.md)".format(self.project, PAPER), deny)
         self.assertEqual(self.check().returncode, 0, self.check().stderr)
-
-    def test_runs_on_python_3_6(self):
-        with open(SCRIPT, encoding="utf-8") as handle:
-            ast.parse(handle.read(), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 """Tests for skills/harness/roadmap.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import json
 import os
 import subprocess
@@ -149,9 +148,6 @@ class RoadmapTest(unittest.TestCase):
         self.assertEqual(made.stdout.strip(), os.path.join(self.project, "roadmap", "from-worktree.md"))
         self.question("from-worktree", filled(status="in experiment x", experiments="- x"))
         self.assertEqual(self.run_script("check", cwd=worktree).returncode, 0)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":

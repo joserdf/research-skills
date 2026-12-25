@@ -1,6 +1,5 @@
 """Tests for skills/harness/retro.py. Standard library only, so they also run on Python 3.6."""
 
-import ast
 import datetime
 import os
 import subprocess
@@ -121,9 +120,6 @@ class RetroTest(unittest.TestCase):
                         "proposals.md: P1: the Status must be"):
             self.assertIn(message, problems)
         self.assertNotIn("RETRO.md", problems)
-
-    def test_the_script_uses_only_syntax_that_python_3_6_has(self):
-        ast.parse(read(SCRIPT), feature_version=(3, 6))
 
 
 if __name__ == "__main__":
