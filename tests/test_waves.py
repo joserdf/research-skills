@@ -102,8 +102,17 @@ class WavesTest(unittest.TestCase):
             "- score: the docking score of the best pose,\n  in kcal/mol (evaluation: proxy)")), [])
         found = check_experiment.measurement_problems(plan("- a: one\n- b: two (evaluation: magic)\nProse."))
         self.assertEqual(len(found), 2)
-        self.assertIn("ground-truth, proxy, self-supervised, simulation, human", found[0])
+        self.assertIn("ground-truth, proxy, self-supervised, simulation, human, formal", found[0])
         self.assertIn("must list each measurement", check_experiment.measurement_problems(plan("Just prose."))[0])
+        formal = "- bound: n < n + 1 for every n (evaluation: formal)"
+        found = check_experiment.measurement_problems(plan(formal))
+        self.assertEqual(len(found), 1)
+        self.assertIn("'- bound: n < n + 1 for every n (evaluation: formal)' is formal, but Validators declares no "
+                      "lean validator", found[0])
+        validators = "\n\n## Validators\n\n- V1 (lean) sha256:{}: the bound holds".format("0" * 64)
+        self.assertEqual(check_experiment.measurement_problems(plan(formal + validators)), [])
+        script = validators.replace("(lean)", "(script)")
+        self.assertEqual(len(check_experiment.measurement_problems(plan(formal + script))), 1)
 
     def test_the_script_uses_only_syntax_that_python_3_6_has(self):
         with open(os.path.join(TOOLS, "waves.py"), encoding="utf-8") as handle:

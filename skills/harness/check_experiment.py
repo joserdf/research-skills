@@ -22,7 +22,8 @@ on, each must be in the vault (when the vault is on this machine) with the
 sha256 the plan declares, and from the phase reporting on VALIDATION.md must
 hold each result, a failure only with the decision result (vault.py). Each
 item of Measurements must declare its evaluation type, which caps the claims
-made from it (EVALUATIONS). The Citations section must list each baseline,
+made from it (EVALUATIONS); a formal one needs a lean validator under
+Validators, the proof it rests on. The Citations section must list each baseline,
 dataset, metric and software with a note key or an approved no-citation
 reason, and from the phase executing on each key must be a note with its
 BibTeX entry (a reproduction's, while its paper is hidden, is checked
@@ -84,6 +85,7 @@ EVALUATIONS = {
     "self-supervised": "a change relative to a baseline under the same measure",
     "simulation": "a result in simulation (in silico), never about the real system",
     "human": "the judges' view, with their number and their agreement",
+    "formal": "holds for the Lean model under its stated hypotheses, never for the code that ran",
 }
 EVALUATION = re.compile(r"\(evaluation: *([a-z-]+)\)")
 # Attempts at one blocker: after 2 without progress the approach changes (agents block), after STALL_ASK the user decides.
@@ -142,11 +144,15 @@ def measurement_problems(plan):
     if not items:
         return ["PLAN.md: Measurements must list each measurement as " + form + "."]
     problems = []
+    lean = any(entry[1] == "lean" for entry in vault.declared(plan)[0])
     for item in items:
         found = EVALUATION.findall(item)
+        short = item if len(item) <= 70 else item[:67] + "..."
         if len(found) != 1 or found[0] not in EVALUATIONS:
-            short = item if len(item) <= 70 else item[:67] + "..."
             problems.append("PLAN.md: Measurements: '{}' must read {}.".format(short, form))
+        elif found[0] == "formal" and not lean:
+            problems.append("PLAN.md: Measurements: '{}' is formal, but Validators declares no lean validator; a "
+                            "formal claim rests on a proof that lake comparator judged (lean.py).".format(short))
     return problems
 
 

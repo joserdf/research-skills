@@ -106,7 +106,8 @@ Every number comes from a result file in a run folder, and the caption of each
 figure and table names the run it comes from. Every claim stays within the
 evaluation type of its measurement in `PLAN.md` (the agents block lists the
 ceilings): a proxy result speaks of the proxy, a simulation result says "in
-simulation". Include a figure at its own size,
+simulation", a formal result holds for the Lean model, and Limits names the
+gap between that model and the code that ran. Include a figure at its own size,
 without scaling, so that its text matches the page. Leave the layout to the
 template: do not add spacing or page-break commands.
 

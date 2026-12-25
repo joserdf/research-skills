@@ -143,7 +143,9 @@ caps what may be claimed from it, in reports, papers, directions and chat:
   stands for;
 - `self-supervised`: a change relative to a baseline under the same measure;
 - `simulation`: results "in simulation" (in silico) only;
-- `human`: people's view, with their number and their agreement.
+- `human`: people's view, with their number and their agreement;
+- `formal`: a theorem a lean validator judged: it holds for the Lean model
+  under its stated hypotheses; the text names the gap to the code that ran.
 
 ## Stalls
 

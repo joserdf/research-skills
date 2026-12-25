@@ -154,9 +154,10 @@ These are always settled:
   - the unit of every measured quantity;
   - the evaluation type of every measurement: what it is measured against,
     which caps what may be claimed from it (the agents block lists the types:
-    ground-truth, proxy, self-supervised, simulation, human). Say the ceiling
-    to the user, such as "a docking score is a proxy: the report may say the
-    poses score better, not that they bind better".
+    ground-truth, proxy, self-supervised, simulation, human, formal). Say the
+    ceiling to the user, such as "a docking score is a proxy: the report may
+    say the poses score better, not that they bind better". A `formal`
+    measurement needs a `lean` validator (see Validators).
   Write the answers into Method (runs, seeds) and Measurements (spread, power,
   units, `(evaluation: <type>)` on each item) of `PLAN.md`, not into a section
   of their own. Where a question does

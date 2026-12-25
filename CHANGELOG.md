@@ -61,6 +61,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   release toolchain of 4.35.0 or later, bubblewrap on Linux or sandbox-exec
   on macOS); `vault.py run` refuses a lean validator on a machine that
   cannot, and records nothing.
+- Evaluation type `formal`: a Lean theorem judged by a lean validator; claims
+  stop at "holds for the Lean model under its stated hypotheses", and the
+  report's Limits names the gap between that model and the code that ran.
+  `check_experiment.py` reports a formal measurement in a plan that declares
+  no lean validator.
 
 ### Changed
 

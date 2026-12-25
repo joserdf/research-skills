@@ -36,7 +36,10 @@ The type caps what may be claimed from the measurement:
   for affinity); claims of agreement with the proxy only;
 - self-supervised: no reference by design; relative change only;
 - simulation: in a simulated system; "in simulation" (in silico) claims only;
-- human: people judge; with their number and their agreement. -->
+- human: people judge; with their number and their agreement;
+- formal: a Lean theorem, proved and judged by a lean validator (Validators);
+  "holds for the Lean model under its hypotheses" only, and the report names
+  the gap between that model and the code that ran. -->
 
 ## Citations
 
