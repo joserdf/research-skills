@@ -86,6 +86,15 @@ an answer the user did not give.
    The phase becomes `closed` when the experiment is finished, as the `retro`
    skill's Close step describes.
 
+## Optional Google Doc
+
+Only when the user asks, after step 11 has committed the final sources and
+PDF, follow `references/google.md` to make a native text copy through Google
+MCP tools. Get approval for this transfer before creating a file. Figures
+stay marked for manual insertion; equations stay labelled literal LaTeX.
+The Google copy is not the sealed report and never replaces its PDF. Missing
+tools skip only this optional step; no DOCX conversion or edit read-back.
+
 ## Sections
 
 The section headings are fixed, in the template's language. Subsections are

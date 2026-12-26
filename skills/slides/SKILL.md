@@ -222,6 +222,17 @@ All of them run from inside `slides/<slug>/`, except `start`.
 
 Tell the user where the PDF is. Commit it with the sources.
 
+## Optional Google Slides
+
+Only when the user asks, after `slides.py final` succeeds and the final sources
+and PDF are committed, follow the `experiment-report` skill's
+`references/google.md` to make native editable text slides through Google MCP
+tools. Ask for consent for this transfer before creating a file. Keep frame
+order and `script.md` notes; mark missing figures and unrendered equations.
+Read back all text and notes and inspect every slide thumbnail. The Google
+copy is not sealed and does not inherit the PDF's layout checks. Missing tools
+skip only this optional step; no PPTX carrier or automatic edit read-back.
+
 ## Credits
 
 Nothing is vendored; these shaped the steps and the numbers (see

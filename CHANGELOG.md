@@ -9,6 +9,18 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Optional Google copies after the final LaTeX outputs are committed:
+  `experiment-report` and `paper` use native Google Docs text/tables, `slides`
+  uses native editable Google Slides text/tables and `script.md` speaker notes.
+  Their shared guide (`experiment-report/references/google.md`) uses available
+  MCP connectors only, asks for consent per transfer, never makes figures
+  public, and visibly marks missing figures and literal, unrendered equations.
+  It requires content read-back, Slides thumbnail inspection, and a local
+  `<stem>.google.md` provenance/loss record. Missing tools skip only this
+  optional step. No DOCX/PPTX conversion, OAuth scripts or co-author edit
+  read-back; LaTeX/PDF remains authoritative. This is a skill workflow, not
+  an automated exporter; a live Google transfer has not been tested.
+
 - Drift check: `voice.py measure DRAFT... --against SAMPLE... [--words N]`
   (`voice/scripts/drift.py`) prints how far a draft drifts from the author's
   samples. It gives two signals: Burrows Delta over the samples' 150 most

@@ -176,3 +176,13 @@ commit after each step.
 
 Tell the user where the PDFs are. Commit them with the sources. For Overleaf,
 ask before every push (`references/overleaf.md`).
+
+## Optional Google Doc
+
+Only when the user asks, after `paper.py final` succeeds and the final sources
+and PDFs are committed, follow the `experiment-report` skill's
+`references/google.md`. Make a native text copy with the available Google MCP
+tools, including the supplement only when approved. Ask for consent for this
+transfer before creating a file; mark missing figures and unrendered equations.
+The Google copy is not sealed and never replaces LaTeX or its PDF. Missing
+tools skip only this optional step; no DOCX conversion or edit read-back.

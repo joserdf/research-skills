@@ -81,6 +81,23 @@ project, the agent keeps four habits:
   cites only those, and the same claim check holds every cited sentence to
   them.
 
+## Optional Google copies
+
+LaTeX and the final PDF stay the source of truth. After the final sources and
+PDFs are committed, you can ask `experiment-report` or `paper` for a native
+Google Doc, or `slides` for editable text slides with the spoken script in
+speaker notes. The agent uses Google MCP connectors when available and asks
+for approval for each transfer; nothing goes to Google by default. Without
+the tools it skips this step, not the local PDF workflow.
+
+Figures remain visible placeholders for manual insertion, equations remain
+labelled literal LaTeX, and citations are static text. The agent reads back
+content, inspects Slides thumbnails and records losses and unchecked items
+beside the source in `<stem>.google.md`. This copy does not inherit the PDF's
+sealed review. No DOCX/PPTX conversion, credential scripts or automatic merging
+of co-authors' edits. See the [Google copy guide](skills/experiment-report/references/google.md).
+This is an agent workflow; live connector verification is still pending.
+
 ## Scope, parked ideas and tentative lessons
 
 When a side idea adds a capability rather than clarifying the current plan,
