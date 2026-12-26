@@ -19,7 +19,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `<stem>.google.md` provenance/loss record. Missing tools skip only this
   optional step. No DOCX/PPTX conversion, OAuth scripts or co-author edit
   read-back; LaTeX/PDF remains authoritative. This is a skill workflow, not
-  an automated exporter; a live Google transfer has not been tested.
+  an automated exporter. One live smoke test with synthetic content
+  (2026-12-26) passed the Doc and deck read-back and thumbnail checks;
+  retries, shared folders and real reports remain untested.
 
 - Drift check: `voice.py measure DRAFT... --against SAMPLE... [--words N]`
   (`voice/scripts/drift.py`) prints how far a draft drifts from the author's

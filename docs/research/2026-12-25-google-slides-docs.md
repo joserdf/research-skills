@@ -77,9 +77,36 @@ sharing request is issued. Do not assume private access.
   Read the actual page size; the API request list has no page-size update.
 - Exercise a partial write and read-before-retry without duplicate slides or
   paragraphs [verify]. Confirm folder access and missing-tool behaviour.
-- No live transfer was performed. Native formatting, notes and rendering through
-  the connectors remain untested [verify]. DOCX equation import remains a
-  research gap, not a dependency of the chosen route.
+- DOCX equation import remains a research gap, not a dependency of the
+  chosen route.
+
+**Live smoke test (2026-12-26)**
+Synthetic content only (no project files, personal details or samples), one
+new Doc and one new presentation in the connected account's default Drive
+location, left for inspection. Each file lists only its owner's permission.
+- Doc: one `insertText` at index 1 plus `insertTable` at `endOfSegmentLocation`,
+  then a read. The table followed a new empty paragraph (333), started at 334,
+  and its four cell paragraphs began at 337, 339, 342 and 344. Filling the
+  cells in descending order and applying `HEADING_1` in one batch, with
+  `requiredRevisionId`, worked. The read-back matched character for character:
+  notice, heading, `–`, `α`, non-BMP `𝛽`, `ação`, figure placeholder, equation
+  literal, caption, cells and citation. A paragraph that Python counts as 68
+  characters spans 69 indices (UTF-16), as the guide says.
+- Slides: a new presentation already holds one slide (`p`, TITLE layout, with
+  placeholders `i0`/`i1` and notes `i3`) at 9144000×5143500 EMU (720×405 pt,
+  16:9). We filled that slide rather than deleting it. `createSlide` BLANK
+  with stable IDs, text boxes and a native table worked. Slides created the
+  new slide's notes shape with an unpredictable ID (`SLIDES_API…_1`), so the
+  notes ID has to be read. Targeted read-back matched every title, line,
+  cell and note, Unicode included.
+- Thumbnails: `read_slide_page_thumbnail` returned an 800×450 PNG URL that
+  downloaded without authentication, so treat it as a bearer link. Viewed,
+  the slides showed every element. The body text ran past its 150 pt box,
+  unclipped, and unstyled text came out small. The structured read showed
+  neither; only the inspected image did.
+- Not exercised [verify]: partial write and read-before-retry, a destination
+  folder with inherited sharing, a missing-tool session, a real report or
+  deck, comment/suggestion read-back.
 
 **Sources** (accessed 2026-12-25)
 - https://developers.google.com/workspace/drive/api/guides/manage-uploads (import conversions)

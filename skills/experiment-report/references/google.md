@@ -108,7 +108,9 @@ or claim it passed the PDF's review, even when all text checks pass.
    no content. Record its ID immediately. Read it with `read_presentation` to
    learn the page size and existing slide IDs. Use the actual size for layout;
    do not assume the API can change it to the Beamer PDF's 16:9 size. Report a
-   mismatch as a layout loss. Never delete pre-existing slides without consent.
+   mismatch as a layout loss. A new presentation starts with one title slide
+   whose placeholders can take the title frame; never delete it or any other
+   pre-existing slide without consent.
 2. Use Slides `update_presentation` batch requests to `createSlide` with a
    `BLANK` layout, then `createShape` text boxes and `insertText`. Use stable,
    unique object IDs for this transfer. Map each logical Beamer frame in order,
@@ -135,9 +137,13 @@ or claim it passed the PDF's review, even when all text checks pass.
    and every main frame's script. Request and **inspect** a thumbnail of every
    slide with `read_slide_page_thumbnail`: a returned URL alone is not a
    visual check. Check clipping, overflow, contrast, type size and placeholder
-   visibility. If images cannot be viewed in this session, record visual
-   checks as **not checked** and the copy as **partial**. Correct copying or
-   layout mistakes in the Google copy without rewriting the source.
+   visibility. Text overflowing its box is not clipped and does not show in
+   a structured read; only the image reveals it. A thumbnail URL can open
+   without sign-in: view it in the session, keep any downloaded copy in
+   scratch space, and never put the URL in the record or a commit. If images
+   cannot be viewed in this session, record visual checks as **not checked**
+   and the copy as **partial**. Correct copying or layout mistakes in the
+   Google copy without rewriting the source.
 
 ## Failures, retries and the local record
 
