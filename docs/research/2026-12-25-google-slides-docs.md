@@ -107,6 +107,9 @@ location, left for inspection. Each file lists only its owner's permission.
 - A second synthetic deck (2026-12-26) calibrated type sizes and a fit
   budget from thumbnails; see the item 3 calibration in
   [slide-design](2026-12-26-slide-design.md).
+- A third synthetic deck (2026-12-26) tested the profile colour theme on
+  the master; see the master colour test in
+  [slide-design](2026-12-26-slide-design.md).
 - Not exercised [verify]: partial write and read-before-retry, a destination
   folder with inherited sharing, a missing-tool session, a real report or
   deck, comment/suggestion read-back.

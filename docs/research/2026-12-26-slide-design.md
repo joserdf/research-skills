@@ -302,8 +302,32 @@ The user then chose to design the deferred theme, in two grilling rounds:
   text, LIGHT1 page, DARK2 heading, LIGHT2 bannertext, ACCENT1 banner,
   ACCENT2 accent, ACCENT3 alert, ACCENT4 example, the other four slots
   copied from the read. The API reference says only a master's scheme can be
-  updated and that an update must set all twelve editable slots; it does
-  not say which pages accept a background update [verify].
+  updated and that an update must set all twelve editable slots.
+
+**Master colour test (2026-12-26)**
+One new presentation in the connected account's default Drive location,
+synthetic text only, owner-only permission, left for inspection. A dark
+profile: page #1E2A38, text #F2F2F2, heading #8FD3FF, accent and banner
+#FFD166, alert #FF8A80, example #A5D6A7, bannertext #1E2A38.
+- The master read first: `pageBackgroundFill` was the theme colour LIGHT1,
+  and the scheme listed sixteen slots. The last four (TEXT1, BACKGROUND1,
+  TEXT2, BACKGROUND2) are derived and followed the update: TEXT1 = DARK1,
+  BACKGROUND1 = LIGHT1, TEXT2 = LIGHT2, BACKGROUND2 = DARK2.
+- One `updatePageProperties` on the master with `colorScheme` (the twelve
+  slots) and `pageBackgroundFill` (RGB), under `requiredRevisionId`, was
+  accepted. The read-back matched every slot and the RGB fill; all eleven
+  layouts and both slides read `INHERIT`. So a master accepts a background
+  update; the per-slide fallback was not needed.
+- The band: a `RECTANGLE` with no outline, sent behind the existing title
+  placeholder with `updatePageElementsZOrder` SEND_TO_BACK; the read lists
+  it first. Object IDs under five characters are refused (the whole batch,
+  atomically).
+- Thumbnails (1600×900, viewed): the page colour on both slides, the band
+  full width behind the title, each role's colour on its line. The default
+  title placeholder sets its text at the bottom of the box, so the title sat
+  low in the band; the guide now centres it.
+- A line with no colour set read `themeColor` DARK2 and showed in the
+  heading colour, not DARK1. The guide now sets every run's colour.
 
 **Item 3 calibration (2026-12-26)**
 One new presentation in the connected account's default Drive location,

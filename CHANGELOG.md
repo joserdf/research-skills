@@ -32,7 +32,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   measures contrast on the profile's page and flags text colours off the
   profile; `voice.py extract --target slides` proposes the roles from sample
   decks; the Google copy uses them and, with a profile, sets the master's
-  background and colour scheme.
+  background and colour scheme (confirmed on a synthetic deck, 2026-12-26).
 
 - Optional Google copies after the final LaTeX outputs are committed:
   `experiment-report` and `paper` use native Google Docs text/tables, `slides`

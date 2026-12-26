@@ -182,7 +182,8 @@ lines of that file, which `voice.py figures --slides` writes from the
 figures-slides profile; never pick colours yourself.
 - Text: `text` for body text, captions, table cells, author and date;
   `heading` for frame titles; `alert` and `example` for `\alert` and
-  example text.
+  example text. Set `foregroundColor` on every run: text left unstyled in a
+  new text box takes the theme's DARK2, which is `heading` here.
 - The master, once, before the slides: read it (`masters` with
   `objectId` and `pageProperties`), then send one `updatePageProperties` on
   its `objectId` with `pageBackgroundFill.solidFill.color` = `page` and a
@@ -191,11 +192,16 @@ figures-slides profile; never pick colours yourself.
   `banner`, ACCENT2 `accent`, ACCENT3 `alert`, ACCENT4 `example`, and
   ACCENT5, ACCENT6, HYPERLINK and FOLLOWED_HYPERLINK as the read gave them.
   RGB components are 0 to 1 (hex ÷ 255). Only a master's scheme can be
-  updated. If the request is refused, set `pageBackgroundFill` on each
+  updated. Layouts and slides inherit both, so no slide needs its own
+  background. If the request is refused, set `pageBackgroundFill` on each
   created slide instead and record the refusal in the local record.
 - The title slide: a full-width `RECTANGLE` filled with `banner`, with
-  no outline, created before the title box so that it sits behind it, and
-  the title in `bannertext`, as `talk.tex` draws its band.
+  no outline (`outline.propertyState` NOT_RENDERED), spanning the title
+  placeholder's height, sent behind it with `updatePageElementsZOrder`
+  SEND_TO_BACK (the placeholder already exists), and the title in
+  `bannertext`, as `talk.tex` draws its band. The default title placeholder
+  sets its text at the box's bottom; set its `contentAlignment` MIDDLE to
+  centre it in the band.
 - The thumbnails must show the page colour on every slide. Light text on a
   white page means the master update did not take.
 
