@@ -81,7 +81,10 @@ width_mm, font_min_pt and line_min_pt; the first venue sets the default
 figure size. Colours are #RRGGBB. [panels], [structure], [render] and
 [raster] are optional; drop the ones the author does not use. A slides
 profile may add [type] with title_pt, body_pt and caption_pt, at least 24,
-18 and 12 (the deck floors the critic measures). [structure]
+18 and 12 (the deck floors the critic measures), and [colour] with any of
+page, text, heading, accent, alert, example, banner and bannertext (the
+deck's colour roles; a key left out keeps talk.tex's colour; each text
+role at a contrast of at least 4.5:1 on page, bannertext on banner). [structure]
 sizes are RDKit pixels; [raster] min_dpi and [render] dpi are at least 300. -->
 
 ```ini

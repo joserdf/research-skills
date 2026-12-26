@@ -167,13 +167,37 @@ size is multiplied by page width ÷ 453.5 pt:
 Place boxes 36 pt from the left and right edges and between 20 pt and
 385 pt from the top. After each `insertText`, style the whole box:
 `updateTextStyle` with `fontFamily` (Arial, one font for the copy),
-`fontSize`, `foregroundColor` black and `bold` as in the PDF (`\alert` text
-#BF0000, as in the template); `updateParagraphStyle` with `lineSpacing`
-100, `spaceAbove` and `spaceBelow` 0, `alignment` START; and
-`updateShapeProperties` with `contentAlignment` TOP. Table cells take the
-same requests with their `cellLocation`; set column widths with
-`updateTableColumnProperties` (at least 32 pt each). Do not change the
-master's colour scheme or the layouts without the user's consent.
+`fontSize`, `foregroundColor` (below) and `bold` as in the PDF;
+`updateParagraphStyle` with `lineSpacing` 100, `spaceAbove` and
+`spaceBelow` 0, `alignment` START; and `updateShapeProperties` with
+`contentAlignment` TOP. Table cells take the same requests with their
+`cellLocation`; set column widths with `updateTableColumnProperties` (at
+least 32 pt each). Never change the layouts.
+
+Colours. Without a profile colour theme (no
+`figures/beamercolorthemeprofile.sty` in the talk folder), text is black,
+`\alert` text #BF0000 as in the template, and the master stays as it is.
+With one, use the author's roles. They are the `\definecolor{slides<role>}`
+lines of that file, which `voice.py figures --slides` writes from the
+figures-slides profile; never pick colours yourself.
+- Text: `text` for body text, captions, table cells, author and date;
+  `heading` for frame titles; `alert` and `example` for `\alert` and
+  example text.
+- The master, once, before the slides: read it (`masters` with
+  `objectId` and `pageProperties`), then send one `updatePageProperties` on
+  its `objectId` with `pageBackgroundFill.solidFill.color` = `page` and a
+  `colorScheme` of all twelve editable slots (the API refuses fewer): DARK1
+  `text`, LIGHT1 `page`, DARK2 `heading`, LIGHT2 `bannertext`, ACCENT1
+  `banner`, ACCENT2 `accent`, ACCENT3 `alert`, ACCENT4 `example`, and
+  ACCENT5, ACCENT6, HYPERLINK and FOLLOWED_HYPERLINK as the read gave them.
+  RGB components are 0 to 1 (hex ÷ 255). Only a master's scheme can be
+  updated. If the request is refused, set `pageBackgroundFill` on each
+  created slide instead and record the refusal in the local record.
+- The title slide: a full-width `RECTANGLE` filled with `banner`, with
+  no outline, created before the title box so that it sits behind it, and
+  the title in `bannertext`, as `talk.tex` draws its band.
+- The thumbnails must show the page colour on every slide. Light text on a
+  white page means the master update did not take.
 
 Fit budget, measured on synthetic Arial text (2026-12-26):
 

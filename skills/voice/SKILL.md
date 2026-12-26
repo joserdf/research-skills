@@ -233,7 +233,19 @@ figures, `figcritic.py slides` measures each page of the built deck (measure a
 deck with `measure_figure.py <file> --layout --pages`) against fixed floors,
 title 24, body 18 and the smallest text 12 pt: the profile's first venue's
 `font_min_pt` can raise the smallest, and its `[raster]` `min_dpi` the image
-floor of 300 ppi; neither can lower them.
+floor of 300 ppi; neither can lower them. A slides profile may add
+`[colour]`, every key optional: `page`, `text`, `heading` (frame titles and
+the title), `accent` (bullets and structure), `alert` (`\alert` text),
+`example`, and `banner`/`bannertext` (the band behind the title slide's
+title), with `min_contrast` and `pairs` as for a poster. A key left out keeps
+`talk.tex`'s colour (page #FFFFFF, text #000000, heading and accent #3333B3,
+alert #BF0000, example #008000; banner the heading, bannertext the page).
+`voice.py check` measures text, heading, accent, alert and example on the
+page, and bannertext on banner. With `[colour]`, `voice.py figures <folder>
+--slides` also writes `beamercolorthemeprofile.sty`, which `talk.tex` loads;
+without it, nothing changes. `voice.py extract --target slides` proposes the
+roles from sample decks (a PowerPoint theme's slots, a Beamer deck's
+`\setbeamercolor`, or a PDF's measured colours).
 
 **The poster profile** starts from `assets/figures-poster.md` (first line
 `# Figures: poster`), not from `assets/figures.md`. Its samples are whole

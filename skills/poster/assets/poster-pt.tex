@@ -14,7 +14,9 @@
 \usepackage[size=custom,width=118.9,height=84.1,scale=1.2]{beamerposter}
 \usetheme{gemini}
 % The author's colours (voice.py figures --poster writes the file), else gemini's.
-\IfFileExists{figures/beamercolorthemeprofile.sty}{\usecolortheme{profile}}{\usecolortheme{gemini}}
+% The "No file" line tells latexmk to rebuild once the file appears.
+\IfFileExists{figures/beamercolorthemeprofile.sty}{\usecolortheme{profile}}{\usecolortheme{gemini}%
+  \typeout{No file figures/beamercolorthemeprofile.sty.}}
 \setbeamerfont{block title}{size=\LARGE}
 \usepackage[brazilian]{babel}
 \usepackage{booktabs}

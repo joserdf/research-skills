@@ -15,9 +15,15 @@
 \usepackage[brazilian]{babel}
 \usetheme{default}
 \setbeamertemplate{navigation symbols}{}
-% Black on white. \alert is dark red, 6.5:1 on white; Beamer's pure red is
+% Black on white by default. \alert is dark red, 6.5:1 on white; Beamer's pure red is
 % 4.0:1, under the 4.5:1 that figcritic.py slides asks of all text.
 \setbeamercolor{alerted text}{fg=red!75!black}
+% The author's colours, when the figures-slides profile has [colour]
+% (voice.py figures figures/ --slides writes the file); else the above. The
+% "No file" line tells latexmk to rebuild once the file appears.
+\makeatletter\def\input@path{{figures/}}\makeatother
+\IfFileExists{figures/beamercolorthemeprofile.sty}{\usecolortheme{profile}}{%
+  \typeout{No file figures/beamercolorthemeprofile.sty.}}
 % 8 mm text margins keep the frame title and the body clear of the edge.
 \setbeamersize{text margin left=8mm,text margin right=8mm}
 % The frame title is a claim, read first: 28 pt on the 160 x 90 mm page.
@@ -40,9 +46,17 @@
 \setbeamertemplate{itemize item}{\textbullet}
 \setbeamertemplate{itemize subitem}{\textendash}
 \setbeamertemplate{bibliography item}{}
+% A profile's colours give title a background: the title then sits on a
+% band across the whole page width. Without one, the title is plain text.
 \setbeamertemplate{title page}{%
   \vskip4mm
-  {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}
+  \ifbeamercolorempty[bg]{title}{%
+    {\usebeamerfont{title}\usebeamercolor[fg]{title}\inserttitle\par}%
+  }{%
+    \noindent\makebox[\textwidth][l]{\hspace*{-8mm}{\usebeamercolor{title}\setlength{\fboxsep}{0pt}%
+      \colorbox{bg}{\parbox{\paperwidth}{\vskip4mm\hspace*{8mm}\parbox{\dimexpr\paperwidth-16mm\relax}{%
+        \raggedright\usebeamerfont{title}\color{fg}\inserttitle\par}\vskip4mm}}}}\par
+  }%
   \vskip4mm
   {\usebeamerfont{author}\insertauthor\par}
   \vskip1mm

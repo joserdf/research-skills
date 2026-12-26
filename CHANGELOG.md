@@ -23,6 +23,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   pitch 1.2, 7.2 pt insets), and the same defect list for its thumbnail
   review.
 
+- Slides colour theme: a figures-slides profile may add `[colour]` (page,
+  text, heading, accent, alert, example, banner, bannertext; every key
+  optional, a missing one keeps the template's colour). `voice.py check`
+  measures each text role on the page and bannertext on banner;
+  `voice.py figures --slides` writes `beamercolorthemeprofile.sty`, which
+  `talk.tex` loads, with a full-width band behind the title. The deck critic
+  measures contrast on the profile's page and flags text colours off the
+  profile; `voice.py extract --target slides` proposes the roles from sample
+  decks; the Google copy uses them and, with a profile, sets the master's
+  background and colour scheme.
+
 - Optional Google copies after the final LaTeX outputs are committed:
   `experiment-report` and `paper` use native Google Docs text/tables, `slides`
   uses native editable Google Slides text/tables and `script.md` speaker notes.
@@ -152,6 +163,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   partial and uncertain notices), as the search and investigation checks
   already did. Seeded benchmark: four new claims cases (60 in all).
 - **Upgrade:** re-run setup to copy the harness with the new `claimcheck.py`.
+
+### Fixed
+
+- The talk and poster templates tell latexmk to rebuild once
+  `figures/beamercolorthemeprofile.sty` appears; before, a build after
+  `voice.py figures` could report "All targets up-to-date" and keep the
+  old colours.
 
 ### Changed
 

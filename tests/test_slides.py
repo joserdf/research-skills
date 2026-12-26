@@ -359,6 +359,29 @@ class SlidesTest(unittest.TestCase):
         self.assertIn("the last rehearsal took 4:40: about 66 s a content frame; the timing used 60 s (baseline)",
                       final.stderr)
 
+    @unittest.skipIf(shutil.which("latexmk") is None or shutil.which("pdflatex") is None, "no latexmk or pdflatex")
+    def test_a_profile_colour_theme_is_loaded_by_the_template(self):
+        self.start()
+        self.fill()
+        self.assertEqual(self.run_script("build").returncode, 0)
+        with open(self.path("build/talk.pdf"), "rb") as handle:
+            plain = handle.read()
+        voice_scripts = os.path.join(HERE, "..", "skills", "voice", "scripts")
+        sys.path.insert(0, voice_scripts)
+        sys.dont_write_bytecode = True
+        try:
+            import voice
+        finally:
+            sys.path.pop(0)
+        profile = ("# Figures: slides\n\n## Settings\n\n```ini\n[colour]\npage = #1E2A38\ntext = #F5F6FA\n"
+                   "heading = #F2C14E\nbannertext = #1E2A38\naccent = #8FD3FF\nalert = #FF8A80\nexample = #A5E887\n```\n")
+        write(self.path("figures/beamercolorthemeprofile.sty"), voice.slides_beamer_colours(profile, "test"))
+        built = self.run_script("build")
+        self.assertEqual(built.returncode, 0, built.stderr)
+        with open(self.path("build/talk.pdf"), "rb") as handle:
+            self.assertNotEqual(handle.read(), plain, "the profile's colours did not reach the PDF")
+        self.assertNotIn("Overfull", read(self.path("build/talk.log")))
+
     def test_the_skill_names_every_command(self):
         skill = read(os.path.join(SKILL, "SKILL.md"))
         for command in ("start", "check", "sync", "titles", "timing", "build", "round", "final"):

@@ -27,8 +27,9 @@ something is; for a figure profile it also checks the Settings block.
 experiment-report skill's figure.py), OUT/figstyle.sty (colours and TikZ styles for
 diagrams) and, when the profile has [structure], OUT/structure.json (RDKit
 drawing options) from the Settings block of the figure profile in use, or of
-FILE; for a poster profile also OUT/beamercolorthemeprofile.sty, the
-[colour] roles as the Beamer colours of the poster skill's gemini theme. It
+FILE; for a poster profile, and for a slides profile with [colour], also
+OUT/beamercolorthemeprofile.sty, the [colour] roles as the Beamer colours of
+the poster skill's gemini theme or of the slides skill's talk.tex. It
 refuses a profile that `check` does not pass. [panels], [render], [raster],
 [page], [type] and [grid] write nothing: the critic judges against them.
 
@@ -120,6 +121,15 @@ MIN_CONTRAST = 4.5
 COLOUR_ROLES = ["page", "text", "banner", "bannertext", "heading", "accent", "alert", "example"]
 THEME_PAIRS = [("text", "page"), ("bannertext", "banner"), ("heading", "page"), ("accent", "page"),
                ("text", "alert"), ("heading", "alert"), ("text", "example"), ("heading", "example")]
+# A slides profile's [colour] is optional and so is each role: a missing one
+# keeps the look of the slides skill's talk.tex (Beamer's default theme: its
+# structure blue, its green example text, \alert in dark red). banner, the
+# title slide's band, follows heading and bannertext follows page. On a deck
+# alert and example colour text on the page, not block fills as on a poster.
+SLIDES_COLOURS = {"page": "#FFFFFF", "text": "#000000", "heading": "#3333B3", "accent": "#3333B3",
+                  "alert": "#BF0000", "example": "#008000"}
+SLIDES_PAIRS = [("text", "page"), ("heading", "page"), ("accent", "page"), ("alert", "page"), ("example", "page"),
+                ("bannertext", "banner")]
 # Resolutions a profile may raise but never lower (journal guidelines: 300 dpi at print size).
 MIN_DPI = {("raster", "min_dpi"): 300, ("render", "dpi"): 300}
 # structure.json keys: the [structure] key and the RDKit MolDrawOptions name it sets.
@@ -280,8 +290,8 @@ def settings_problems(text):
     if not venues:
         found.append("The Settings block needs at least one [venue.NAME].")
     for section in parser.sections():
-        if poster and section == "colour":
-            continue  # poster_problems checks the colour roles and their contrast
+        if (poster or slides) and section == "colour":
+            continue  # colour_problems checks the colour roles and their contrast
         if poster and section in POSTER_KEYS:
             keys = POSTER_KEYS[section]
             required = POSTER_REQUIRED[section]
@@ -326,6 +336,8 @@ def settings_problems(text):
             found.append("The Settings block needs [{}].".format(section))
     if poster:
         found += poster_problems(parser)
+    if slides and parser.has_section("colour"):
+        found += colour_problems(parser, [], SLIDES_PAIRS, slides_colour_roles(parser))
     if slides and parser.has_section("type"):
         for key, floor in sorted(SLIDES_TYPE.items()):
             value = number(parser, "type", key)
@@ -356,6 +368,16 @@ def colour_roles(parser):
     for role in ("alert", "example"):
         if role not in roles and "page" in roles:
             roles[role] = roles["page"]
+    return roles
+
+
+def slides_colour_roles(parser):
+    """Every [colour] role of a slides profile, the missing ones from talk.tex's look (SLIDES_COLOURS)."""
+    roles = dict(SLIDES_COLOURS)
+    if parser is not None and parser.has_section("colour"):
+        roles.update((key, value.strip()) for key, value in parser["colour"].items() if key in COLOUR_ROLES)
+    roles.setdefault("banner", roles["heading"])
+    roles.setdefault("bannertext", roles["page"])
     return roles
 
 
@@ -408,10 +430,17 @@ def poster_problems(parser):
                     if value is not None and value > allowed + 0.5:
                         found.append("[{}] {} is {:g} mm, wider than {} of the grid ({:.1f} mm).".format(
                             section, key, value, "one column" if span == 1 else "two columns and a gutter", allowed))
-    if not parser.has_section("colour"):
-        return found
+    if parser.has_section("colour"):
+        found += colour_problems(parser, POSTER_REQUIRED["colour"], THEME_PAIRS, colour_roles(parser))
+    return found
+
+
+def colour_problems(parser, required, theme_pairs, roles):
+    """What is wrong in [colour]: missing or unknown keys, values that are not #RRGGBB, and each text pair
+    (the theme's, then the profile's own pairs) under the contrast floor, measured on roles."""
+    found = []
     colour = parser["colour"]
-    for key in POSTER_REQUIRED["colour"]:
+    for key in required:
         if key not in colour:
             found.append("[colour] needs {}.".format(key))
     for key, value in colour.items():
@@ -430,8 +459,7 @@ def poster_problems(parser):
             found.append("[colour] min_contrast must be at least {:g}: a profile may raise the baseline, never "
                          "lower it.".format(MIN_CONTRAST))
             least = MIN_CONTRAST
-    roles = colour_roles(parser)
-    pairs = list(THEME_PAIRS)
+    pairs = list(theme_pairs)
     for pair in listed(colour.get("pairs", "")):
         parts = [part.strip() for part in pair.split("/")]
         if len(parts) != 2 or any(part not in COLOUR_ROLES for part in parts):
@@ -494,11 +522,15 @@ def poster_limits(text=None):
 
 
 def slides_limits(text=None):
-    """What the deck critic measures against: the slides type floors, raised by a figures-slides profile."""
-    result = {"type": dict(SLIDES_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"]}
+    """What the deck critic measures against: the slides type floors, raised by a figures-slides profile, and
+    the colour roles (talk.tex's without a profile); with a profile also its palette, for off-profile text."""
+    result = {"type": dict(SLIDES_TYPE), "raster_min_dpi": BASELINE["raster_min_dpi"],
+              "colour": slides_colour_roles(None)}
     if text is not None:
         found = limits(text)
         parser = settings(text)
+        result["colour"] = slides_colour_roles(parser)
+        result["palette"] = found["palette"]
         for key in SLIDES_TYPE:
             result["type"][key] = max(SLIDES_TYPE[key], number(parser, "type", key) or 0.0)
         result["type"]["caption_pt"] = max(result["type"]["caption_pt"], found["font_min_pt"])
@@ -654,9 +686,33 @@ def beamer_colours(text, source):
     return "\n".join(lines) + "\n"
 
 
+def slides_beamer_colours(text, source):
+    """beamercolorthemeprofile.sty for a deck: the [colour] roles as the Beamer colours talk.tex draws with."""
+    roles = slides_colour_roles(settings(text))
+    lines = [
+        "% Generated by voice.py figures from {}. Change the profile, not this file.".format(source),
+        "% talk.tex loads it with \\usecolortheme{profile} after its own colours.",
+    ]
+    lines += ["\\definecolor{{slides{}}}{{HTML}}{{{}}}".format(role, roles[role][1:].upper()) for role in COLOUR_ROLES]
+    lines += [
+        "\\setbeamercolor{background canvas}{bg=slidespage}",
+        "\\setbeamercolor{normal text}{fg=slidestext,bg=slidespage}",
+        "\\setbeamercolor{structure}{fg=slidesaccent}",
+        "\\setbeamercolor{item}{fg=slidesaccent}",
+        "\\setbeamercolor{frametitle}{fg=slidesheading}",
+        "% The title slide draws a band behind the title when title has a background.",
+        "\\setbeamercolor{title}{fg=slidesbannertext,bg=slidesbanner}",
+        "\\setbeamercolor{alerted text}{fg=slidesalert}",
+        "\\setbeamercolor{example text}{fg=slidesexample}",
+    ]
+    lines += ["\\setbeamercolor{{bibliography {}}}{{fg=slidestext}}".format(part)
+              for part in ("item", "entry author", "entry title", "entry location", "entry note")]
+    return "\n".join(lines) + "\n"
+
+
 def write_figures(out, path, venue=None):
     """Write OUT/profile.mplstyle, OUT/figstyle.sty, with [structure] OUT/structure.json and, for a
-    poster profile, OUT/beamercolorthemeprofile.sty."""
+    poster profile or a slides profile with [colour], OUT/beamercolorthemeprofile.sty."""
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
     found = problems(text) if kind_of(text) == "figures" else ["{} is not a figure profile.".format(path)]
@@ -670,6 +726,8 @@ def write_figures(out, path, venue=None):
         outputs.append(("structure.json", structure))
     if target_of(text) == "poster":
         outputs.append(("beamercolorthemeprofile.sty", beamer_colours(text, path)))
+    elif target_of(text) == "slides" and settings(text).has_section("colour"):
+        outputs.append(("beamercolorthemeprofile.sty", slides_beamer_colours(text, path)))
     for name, content in outputs:
         target = os.path.join(out, name)
         with open(target, "w", encoding="utf-8") as handle:

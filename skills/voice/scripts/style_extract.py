@@ -102,6 +102,10 @@ EMU_PER_MM = 36000.0
 # A poster's colour roles guessed from a PowerPoint theme's slots (a guess the interview confirms).
 POWERPOINT_ROLES = [("text", "dk1"), ("page", "lt1"), ("banner", "accent1"), ("bannertext", "lt1"),
                     ("heading", "accent1"), ("accent", "accent2"), ("alert", "lt2"), ("example", "lt2")]
+# A deck's roles from the same slots, where alert and example are text colours: the slots the experiment-report
+# skill's google.md writes each role to in a Google copy's master, so that the two directions agree.
+POWERPOINT_SLIDES_ROLES = [("text", "dk1"), ("page", "lt1"), ("heading", "dk2"), ("bannertext", "lt2"),
+                           ("banner", "accent1"), ("accent", "accent2"), ("alert", "accent3"), ("example", "accent4")]
 
 # Beamer: xcolor's base colours, the Beamer colour that gives each poster
 # role (the first one found wins; the inverse of voice.py's beamer_colours),
@@ -117,6 +121,14 @@ BEAMER_ROLES = [
     ("banner", "headline", "bg"), ("banner", "frametitle", "bg"), ("bannertext", "headline", "fg"),
     ("heading", "block title", "fg"), ("heading", "frametitle", "fg"), ("accent", "structure", "fg"),
     ("accent", "item", "fg"), ("alert", "block body alerted", "bg"), ("example", "block body example", "bg"),
+]
+# A deck's roles from Beamer (the inverse of voice.py's slides_beamer_colours): \alert and example text are
+# text colours, and the title's background is the title slide's band.
+SLIDES_BEAMER_ROLES = [
+    ("page", "background canvas", "bg"), ("page", "normal text", "bg"), ("text", "normal text", "fg"),
+    ("heading", "frametitle", "fg"), ("heading", "title", "fg"), ("accent", "structure", "fg"), ("accent", "item", "fg"),
+    ("alert", "alerted text", "fg"), ("example", "example text", "fg"), ("banner", "title", "bg"),
+    ("bannertext", "title", "fg"),
 ]
 ASPECT_MM = {"43": (128, 96), "169": (160, 90), "1610": (160, 100), "149": (140, 90), "141": (148.5, 105),
              "54": (125, 100), "32": (135, 90)}
@@ -146,7 +158,7 @@ def empty(path, kind):
     """What a sample gives, the same for every kind of file."""
     return {"path": path, "kind": kind, "page_mm": None, "fonts": collections.Counter(),
             "sizes": collections.Counter(), "lines": collections.Counter(), "text": collections.Counter(),
-            "stroke": collections.Counter(), "fill": collections.Counter(), "roles": {}, "slots": {},
+            "stroke": collections.Counter(), "fill": collections.Counter(), "roles": {}, "slides_roles": {}, "slots": {},
             "layout": None, "notes": []}
 
 
@@ -396,9 +408,16 @@ def from_beamer(paths):
     for role, element, side in BEAMER_ROLES:
         if role not in sample["roles"] and (element, side) in used:
             sample["roles"][role] = (used[(element, side)], "\\setbeamercolor{{{}}}{{{}=...}}".format(element, side))
+    for role, element, side in SLIDES_BEAMER_ROLES:
+        if role == "bannertext" and ("title", "bg") not in used:
+            continue  # without a band the title's colour is the heading's, not text on a banner
+        if role not in sample["slides_roles"] and (element, side) in used:
+            sample["slides_roles"][role] = (used[(element, side)], "\\setbeamercolor{{{}}}{{{}=...}}".format(
+                element, side))
     for role, colour in (("page", "#FFFFFF"), ("text", "#000000")):
-        if role not in sample["roles"]:
-            sample["roles"][role] = (colour, "Beamer's default normal text, not set")
+        for roles in (sample["roles"], sample["slides_roles"]):
+            if role not in roles:
+                roles[role] = (colour, "Beamer's default normal text, not set")
     for element, options in SETBEAMERFONT.findall(text):
         sample["notes"].append("\\setbeamerfont{{{}}}{{{}}}".format(element.strip(), options.strip()))
     for face in SETFONT.findall(text):
@@ -718,6 +737,54 @@ def poster_roles(samples, sizes):
     return roles
 
 
+def slides_roles(samples):
+    """A deck's colour roles with the evidence for each, from Beamer, a PowerPoint theme or a PDF's text colours,
+    in that order; a role no sample gives is left to talk.tex's default."""
+    roles = collections.OrderedDict((role, (None, None)) for role in voice.COLOUR_ROLES)
+    for sample in samples:
+        for role, (colour, evidence) in sample["slides_roles"].items():
+            if roles[role][0] is None:
+                roles[role] = (colour, "{} in {}".format(evidence, base_name(sample)))
+    for sample in samples:
+        for role, slot in POWERPOINT_SLIDES_ROLES:
+            if roles[role][0] is None and slot in sample["slots"]:
+                roles[role] = (sample["slots"][slot], "the theme slot {} of {}, a guess to confirm".format(
+                    slot, base_name(sample)))
+    for sample in samples:
+        layout = sample["layout"]
+        if sample["kind"] != "pdf" or not layout or not layout["lines"]:
+            continue
+        name = base_name(sample)
+        largest = max(line["size"] for line in layout["lines"])
+        coloured = [line for line in layout["lines"] if line.get("colour")]
+        titles = collections.Counter(line["colour"].upper() for line in coloured if line["size"] == largest)
+        body = collections.Counter(line["colour"].upper() for line in coloured if line["size"] < largest)
+        if roles["text"][0] is None and body:
+            roles["text"] = (most_common(body), "the most common colour of the text below the titles of {}".format(name))
+        if roles["heading"][0] is None and titles:
+            roles["heading"] = (most_common(titles), "the colour of the largest lines of {}".format(name))
+        others = collections.Counter({colour: count for colour, count in sample["text"].items()
+                                      if not is_grey(colour) and colour not in (roles["text"][0], roles["heading"][0])})
+        if roles["accent"][0] is None and others:
+            roles["accent"] = (most_common(others), "the most used other text colour of {}, a guess to confirm".format(
+                name))
+        if roles["page"][0] is None:
+            roles["page"] = ("#FFFFFF", "assumed white: a PDF does not say its page colour; ask")
+    for role, (colour, evidence) in roles.items():
+        if colour is None:
+            default = voice.SLIDES_COLOURS.get(role)
+            roles[role] = (None, "optional: talk.tex's {} when left out".format(default) if default else
+                           "optional: {} when left out".format("heading" if role == "banner" else "page"))
+    return roles
+
+
+def slides_colour_part(draft, samples):
+    draft.section("colour")
+    for role, (colour, evidence) in slides_roles(samples).items():
+        draft.value(role, colour, evidence)
+    draft.value("min_contrast", "4.5", "WCAG 2.1 AA for normal text, the floor voice.py check keeps")
+
+
 def draft(samples, target):
     out = Draft()
     out.lines.append("; Draft by voice.py extract from: {}.".format(", ".join(base_name(sample) for sample in samples)))
@@ -730,6 +797,8 @@ def draft(samples, target):
         poster_parts(out, samples)
     else:
         venue_part(out, samples, target)
+        if target == "slides":
+            slides_colour_part(out, samples)
     font_part(out, samples)
     palette_part(out, samples)
     lines_part(out, samples)
@@ -752,7 +821,8 @@ def drift(samples, text):
     names = voice.listed(parser.get("font", "names", fallback=""))
     allowed = set(limits["palette"])
     if parser.has_section("colour"):
-        allowed |= set(colour.upper() for colour in voice.colour_roles(parser).values())
+        roles = voice.slides_colour_roles(parser) if voice.target_of(text) == "slides" else voice.colour_roles(parser)
+        allowed |= set(colour.upper() for colour in roles.values())
     size_pt = voice.number(parser, "font", "size_pt")
     found, unchecked = [], []
 

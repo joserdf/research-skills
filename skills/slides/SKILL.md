@@ -70,10 +70,14 @@ assume an answer the user did not give.
   words at most (the Beamer user guide; in Garner and Alley's study the
   slides that were understood better averaged 21 words); a title of at most
   two lines. The details go in the script and the backup frames.
-- **Colour.** Black on the white page; `\alert` in the template's dark red.
-  Any other coloured text must reach 4.5:1 on white (Paul Tol's blue
-  #4477AA, green #228833 or purple #AA3377 do; his red #EE6677 does not). No
-  shaded backgrounds, and never colour as the only cue. Never shrink text or
+- **Colour.** Without a profile colour theme: black on the white page,
+  `\alert` in the template's dark red. With one (the figures-slides profile's
+  `[colour]`, written to `figures/beamercolorthemeprofile.sty` in step 3),
+  its roles: page, text, heading, accent, alert, example, and the title
+  slide's band (banner, bannertext). Any other coloured text must reach 4.5:1
+  on the page (on white, Paul Tol's blue #4477AA, green #228833 or purple
+  #AA3377 do; his red #EE6677 does not). No shaded backgrounds beyond the
+  page and the title band, and never colour as the only cue. Never shrink text or
   use `shrink` to make a frame fit: cut, split the frame or move it to the
   script.
 
@@ -126,7 +130,11 @@ commit after each step.
    never scaled in `talk.tex`. A slide figure carries larger type than a
    paper's: no text under the venue's `font_min_pt`, else under 12 pt at its
    placed size (`round` measures it on the page), and fewer elements: one
-   point per figure.
+   point per figure. When the Figure style line is `yes`, run
+   `python3 <voice folder>/scripts/voice.py figures figures/ --slides` from
+   the talk's folder first: with a `[colour]` section it also writes
+   `figures/beamercolorthemeprofile.sty`, which `talk.tex` loads (the deck's
+   colours and the title band); without one the deck stays black on white.
 4. **Frames, one by one.** In the order of the storyboard, each agreed with
    the user before the next: the figure or the few lines that back the title,
    in the slides voice when the Voice line is `yes`. Add a backup frame
@@ -147,8 +155,11 @@ commit after each step.
    `--profile <figures-slides.md>` or `--baseline`. It measures every page of
    `build/talk.pdf` (the page shape, the smallest text against the caption
    floor, each page's largest text against the title floor, the body size of
-   the deck against the body floor, the margins, overlapping text, dark text
-   under 4.5:1 contrast on the white page, the bullets and words of body text
+   the deck against the body floor, the margins, overlapping text, text
+   under 4.5:1 contrast on the page (white, or the profile's page colour;
+   text that close to the page that it must sit on a fill is left to the
+   critic), with a profile the text colours that are none of its colour
+   roles or palette colours, the bullets and words of body text
    on a frame, the resolution of each image at its placed size, fonts not
    embedded) and adds a round to `talk.critique.md`
    with the PDF's sha256 and each failure as an open finding. Then give the
@@ -257,7 +268,7 @@ Nothing is vendored; these shaped the steps and the numbers (see
 
 The design rules come from `docs/research/2026-12-26-slide-design.md`:
 - The Beamer user guide: 20 to 40 words a frame, no smaller type or `shrink`
-  to fit, black on white.
+  to fit, black on white (the default when the profile has no `[colour]`).
 - J. K. Garner and M. P. Alley (2013), on assertion-evidence slides: sentence
   titles of at most two lines and about 21 words a frame.
 - WCAG 2.2's contrast ratio, and Paul Tol's colour-blind-safe schemes.

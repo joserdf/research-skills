@@ -56,11 +56,12 @@ template, text below the smallest type floor, a page whose largest text is
 below the title's floor, a deck whose most common text size is below the
 body's, text past the template's margins (8 mm at the sides, 5 mm at the top,
 the page's bottom edge, each less 1 mm of tolerance), text lines that overlap, placed images below the
-resolution floor, fonts not embedded, dark text under 4.5:1 contrast on the
-template's white page (WCAG's ratio, held at its normal-text level at every
-size because projectors wash colours out), and a frame with more than 7
-bullets or 40 words of body text (backup and reference frames are exempt from
-these two).
+resolution floor, fonts not embedded, text under 4.5:1 contrast on the page
+(white, or the [colour] page of a figures-slides profile; WCAG's ratio, held
+at its normal-text level at every size because projectors wash colours out),
+with a profile text colours that are none of its colour roles or palette
+colours (greys pass), and a frame with more than 7 bullets or 40 words of
+body text (backup and reference frames are exempt from these two).
 """
 
 import argparse
@@ -98,10 +99,14 @@ SLIDES_MARGIN_MM = {"left": 8.0, "right": 8.0, "top": 5.0, "bottom": 1.0}
 # 40 words is the top of the Beamer user guide's 20 to 40 for a usual frame.
 SLIDES_BULLETS = 7
 SLIDES_WORDS = 40
-# The template's page colour. Light text (luminance above half) sits on a
-# fill the measurement does not see; it is left to the critic.
+# The template's page colour, unless a profile's [colour] gives another.
+# Text this close to the page (under 1.91:1, the contrast with white of half
+# luminance: light text on a light page, near-black on a dark one) sits on a
+# fill the measurement does not see; it is left to the critic, and so is text
+# in the profile's banner text colour.
 SLIDES_PAGE = "#FFFFFF"
 SLIDES_LIGHT = 0.5
+SLIDES_FILL = (1.0 + 0.05) / (SLIDES_LIGHT + 0.05)
 SLIDES_EXEMPT = re.compile(r"^(?:Backup:|References|Referências)")
 BULLET = re.compile(r"^[\u2022\u2013\u2014\u25B8\u25B6\u25AA\u25CF-]")
 FIELD = re.compile(r"^\*\*([A-Za-z0-9 ]+):\*\* *(.*?)\s*$", flags=re.MULTILINE)
@@ -658,8 +663,11 @@ def slides_findings(measured, limits):
     kinds = limits["type"]
     width, height = SLIDES_PAGE_MM
     shapes, small, untitled, outside, crowded, coarse, full, loose = [], [], [], [], [], [], [], set()
-    faint, counts = [], {}
+    faint, counts, stray = [], {}, {}
     voice = voice_module() if any("text" in entry for page in pages for entry in page.get("colours", [])) else None
+    roles = limits.get("colour") or {"page": SLIDES_PAGE, "bannertext": SLIDES_PAGE}
+    paper = roles["page"].upper()
+    allowed = set(colour.upper() for colour in list(roles.values()) + limits.get("palette", []))
     for number, page in enumerate(pages, 1):
         lines = (page.get("layout") or {}).get("lines", [])
         images = (page.get("layout") or {}).get("images", [])
@@ -677,9 +685,13 @@ def slides_findings(measured, limits):
         # Every text colour of the page: a line records only its largest span's colour.
         for entry in page.get("colours", []):
             colour = entry["colour"].upper()
-            if "text" not in entry or voice.luminance(colour) > SLIDES_LIGHT:
+            if "text" not in entry:
                 continue
-            ratio = voice.contrast(colour, SLIDES_PAGE)
+            if "palette" in limits and colour not in allowed and not is_grey(colour):
+                stray.setdefault(colour, []).append(number)
+            ratio = voice.contrast(colour, paper)
+            if ratio < SLIDES_FILL or colour == roles["bannertext"].upper():
+                continue
             if ratio < voice.MIN_CONTRAST:
                 carrier = [line["text"] for line in lines if (line.get("colour") or "").upper() == colour]
                 faint.append({"text": "page {}: {}, {:.1f}:1{}".format(
@@ -731,8 +743,13 @@ def slides_findings(measured, limits):
     if crowded:
         findings.append("{} pairs of text lines overlap: {}".format(len(crowded), quoted(crowded)))
     if faint:
-        findings.append("{} text colours below {:g}:1 contrast on the white page: {}".format(
-            len(faint), voice.MIN_CONTRAST, quoted(faint)))
+        findings.append("{} text colours below {:g}:1 contrast on the {}: {}".format(
+            len(faint), voice.MIN_CONTRAST, "white page" if paper == SLIDES_PAGE else "page " + paper, quoted(faint)))
+    if stray:
+        findings.append("{} text colours are none of the profile's colour roles or palette colours: {}".format(
+            len(stray), "; ".join("{} on page{} {} (nearest {})".format(
+                colour, "s" if len(numbers) > 1 else "", ", ".join(str(n) for n in sorted(set(numbers))),
+                voice.nearest_colour(colour, allowed)) for colour, numbers in sorted(stray.items()))))
     if coarse:
         findings.append("{} placed images below {:g} ppi: {}".format(len(coarse), limits["raster_min_dpi"],
                                                                      quoted(coarse)))
@@ -832,8 +849,11 @@ def slides_round(output, critique, profile=None, more=None):
     found = ["measurement failed: {}".format(error)] if error else slides_findings(measured, limits)
     pictures = os.path.join(os.path.dirname(picture), "page-<n>.png, one per page")
     lines = round_lines(number, output, profile, found, more) + not_checked_line(
-        [] if error else ["colours: only dark text against the white page is measured; light text on a fill, "
-                          "and the profile's palette, are not; judge them on the pictures"])
+        [] if error else ["colours: text under {:.2f}:1 on the page (light on a light page, near-black on a "
+                          "dark one) is taken to sit on a fill and is not measured, nor is the banner's text; "
+                          .format(SLIDES_FILL) +
+                          "judge them on the pictures" + ("" if profile else "; with no profile, no colour is "
+                                                          "checked against roles or a palette")])
     return finish_round(critique, text, number, lines, found, None if error else measured, pictures)
 
 

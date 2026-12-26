@@ -264,9 +264,46 @@ change. Item 6 stays on watch. The user decides.
 The user chose items 1, 2, 4 and 5 for Beamer, item 3 for Google, and a
 live calibration for item 3. Done: the contrast finding, the dark-red
 `\alert`, the defect list, the 40-word flag (commit 7abe9fa), and the style
-table and fit budget in `google.md`. Not done: the `slides` profile colour
-theme of item 2. The poster's `alert` role is a block fill, but in a talk
-`\alert` colours text, so the poster's roles cannot be reused as they are.
+table and fit budget in `google.md`. The poster's `alert` role is a block
+fill, but in a talk `\alert` colours text, so the poster's roles cannot be
+reused as they are.
+
+**Slides colour theme (2026-12-26)**
+The user then chose to design the deferred theme, in two grilling rounds:
+- Roles: the poster's names plus `page`, read as text roles. `page` is the
+  slide background, `text` the body, `heading` the frame titles and the
+  title, `accent` bullets and structure, `alert` and `example` their text,
+  and `banner`/`bannertext` a band behind the title slide's title only.
+  Contrast pairs: every text role on `page`, `bannertext` on `banner`.
+- Every key optional, in `[colour]` of `figures-slides.md`. A key left out
+  keeps `talk.tex`'s colour: page #FFFFFF, text #000000, heading and accent
+  #3333B3 (Beamer's structure), alert #BF0000, example #008000 (Beamer's
+  green!50!black); banner the heading, bannertext the page.
+  `voice.py figures --slides` writes `beamercolorthemeprofile.sty` only when
+  `[colour]` is present, and `talk.tex` loads it when it exists. With it, the
+  title gets a full-width band. The file is tested by `\IfFileExists`,
+  which latexmk does not track, so the templates print
+  `No file figures/beamercolorthemeprofile.sty.`, latexmk's missing-file
+  line, and rebuild once it appears. The poster templates had the same
+  latent bug and got the same line.
+- The deck critic measures contrast on the profile's page instead of white,
+  and flags text colours that are none of the roles or palette colours.
+  Text under 1.91:1 on the page (the contrast of mid-grey, luminance 0.5, on
+  white) is taken to sit on a fill and is left to the critic's eyes, as is
+  the banner's text. This mirrors the white-page rule (skip light text on
+  white, measure dark) by contrast rather than by lightness, so that
+  mid-light text on a dark page (an alert #FF8A80, luminance 0.41) is still
+  measured.
+- `voice.py extract --target slides` proposes the roles from samples: a
+  Beamer deck's `\setbeamercolor`, a PowerPoint theme's slots, or a PDF's
+  measured colours (body, the largest lines, another non-grey colour).
+- The Google copy uses the roles for its text and, with a profile, edits
+  the master: `pageBackgroundFill` = page and a `colorScheme` of DARK1
+  text, LIGHT1 page, DARK2 heading, LIGHT2 bannertext, ACCENT1 banner,
+  ACCENT2 accent, ACCENT3 alert, ACCENT4 example, the other four slots
+  copied from the read. The API reference says only a master's scheme can be
+  updated and that an update must set all twelve editable slots; it does
+  not say which pages accept a background update [verify].
 
 **Item 3 calibration (2026-12-26)**
 One new presentation in the connected account's default Drive location,

@@ -177,6 +177,25 @@ class StyleTest(unittest.TestCase):
         self.assertIn("; title_pt = ?", text)
         self.assertIn("\\setbeamerfont{block title}{size=\\large}", text)
 
+    def test_a_beamer_deck_gives_the_slides_colour_roles_talk_tex_draws_with(self):
+        tex = self.path("talk.tex", "\\documentclass[aspectratio=169]{beamer}\n\\definecolor{night}{HTML}{1E2A38}\n"
+                        "\\setbeamercolor{background canvas}{bg=night}\n\\setbeamercolor{normal text}{fg=white}\n"
+                        "\\setbeamercolor{frametitle}{fg=orange}\n\\setbeamercolor{alerted text}{fg=pink}\n"
+                        "\\setbeamercolor{title}{fg=yellow}\n\\begin{document}\\end{document}\n")
+        parser, text = self.draft(tex, "--target", "slides")
+        colour = parser["colour"]
+        self.assertEqual([colour[role] for role in ("page", "text", "heading", "alert")],
+                         ["#1E2A38", "#FFFFFF", "#FF8000", "#FFBFBF"])
+        # The title has no background: no band, so its colour gives no banner text.
+        for role in ("accent", "example", "banner", "bannertext"):
+            self.assertNotIn(role, colour)
+        self.assertIn("; from: optional: talk.tex's #008000 when left out\n; example = ?", text)
+        self.assertIn("; from: optional: heading when left out\n; banner = ?", text)
+        self.assertIn("; from: \\setbeamercolor{alerted text}{fg=...} in talk.tex", text)
+        self.assertEqual(colour["min_contrast"], "4.5")
+        poster, _ = self.draft(tex, "--target", "poster")
+        self.assertNotIn("alert", poster["colour"])
+
     def test_a_powerpoint_file_gives_its_theme_slide_and_sizes(self):
         deck = os.path.join(self.root, "talk.pptx")
         zipped(deck, {"ppt/presentation.xml": PRESENTATION, "ppt/theme/theme1.xml": THEME,
@@ -189,6 +208,10 @@ class StyleTest(unittest.TestCase):
         self.assertEqual(parser["font"]["size_pt"], "18")
         self.assertEqual(parser["venue.samples"]["font_min_pt"], "18")
         self.assertIn("the slide of talk.pptx is 338.67 x 190.5 mm", text)
+        colour = parser["colour"]
+        self.assertEqual([colour[role] for role in ("text", "page", "heading", "accent", "alert", "example")],
+                         ["#000000", "#FFFFFF", "#44546A", "#ED7D31", "#A5A5A5", "#FFC000"])
+        self.assertIn("; from: the theme slot accent3 of talk.pptx, a guess to confirm\nalert = #A5A5A5", text)
         poster, _ = self.draft(deck, "--target", "poster")
         self.assertEqual((poster["colour"]["text"], poster["colour"]["banner"]), ("#000000", "#4472C4"))
         broken = self.path("broken.pptx", "not a zip")

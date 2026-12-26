@@ -444,6 +444,23 @@ class SlidesFindingsTest(unittest.TestCase):
         self.assertEqual(found, ["2 text colours below 4.5:1 contrast on the white page: "
                                  "'page 1: #FF0000, 4.0:1'; 'page 2: #FF0000, 4.0:1 (A red claim)'"])
 
+    def test_a_dark_profile_page_mirrors_the_contrast_check_and_flags_colours_off_the_profile(self):
+        roles = {"page": "#1E2A38", "text": "#F5F6FA", "heading": "#F2C14E", "accent": "#8FD3FF",
+                 "alert": "#FF8A80", "example": "#A5E887", "banner": "#F2C14E", "bannertext": "#1E2A38"}
+        limits = dict(SLIDES_LIMITS, colour=roles, palette=["#0072B2", "#D55E00"])
+        # #0072B2 is 2.8:1 on the dark page; #1E2A38 is the banner's text, on the band; #77AADD reads at
+        # 5.9:1 but is in no role or palette; #333333 is a grey, 1.2:1, taken to sit on a fill.
+        lines = [slide("Docking finds the pose", 28.0, 8, 6, 120, 16, "#F2C14E")]
+        colours = ["#F5F6FA", "#F2C14E", "#0072B2", "#1E2A38", "#77AADD", "#333333"]
+        found = figcritic.slides_findings(deck(page(lines, colours=colours), page(lines, colours=["#77AADD"])), limits)
+        self.assertEqual(found, [
+            "1 text colours below 4.5:1 contrast on the page #1E2A38: 'page 1: #0072B2, 2.8:1'",
+            "1 text colours are none of the profile's colour roles or palette colours: "
+            "#77AADD on pages 1, 2 (nearest #8FD3FF)"])
+        # Without a profile there is no palette: nothing is held to roles, and the page is white.
+        self.assertEqual(figcritic.slides_findings(deck(page(lines, colours=["#77AADD"])), SLIDES_LIMITS),
+                         ["1 text colours below 4.5:1 contrast on the white page: 'page 1: #77AADD, 2.4:1'"])
+
     def test_a_slides_round_writes_its_critique_and_the_gate_reads_it(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

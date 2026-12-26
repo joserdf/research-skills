@@ -303,8 +303,10 @@ class VoiceTest(unittest.TestCase):
             import voice
         finally:
             sys.path.pop(0)
+        talk = {"page": "#FFFFFF", "text": "#000000", "heading": "#3333B3", "accent": "#3333B3", "alert": "#BF0000",
+                "example": "#008000", "banner": "#3333B3", "bannertext": "#FFFFFF"}
         self.assertEqual(voice.slides_limits(), {"type": {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0},
-                                                 "raster_min_dpi": 300.0})
+                                                 "raster_min_dpi": 300.0, "colour": talk})
         profile = filled("figures.md").replace("# Figures\n", "# Figures: slides\n", 1)
         self.assertEqual(voice.slides_limits(profile)["type"]["caption_pt"], 12.0)
         raised = profile.replace("font_min_pt = 5\n", "font_min_pt = 14\n", 1).replace("min_dpi = 300", "min_dpi = 450")
@@ -320,6 +322,58 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual(voice.slides_limits(lowered)["type"]["body_pt"], 18.0)
         documents = typed.replace("# Figures: slides\n", "# Figures\n", 1)
         self.assertIn("The Settings block has an unknown section [type].", voice.problems(documents))
+        self.assertEqual((voice.slides_limits(profile)["colour"], voice.slides_limits(profile)["palette"][0]),
+                         (talk, "#0072B2"))
+
+    def test_a_slides_profile_colour_section_is_optional_and_checked_for_contrast(self):
+        sys.path.insert(0, os.path.join(SKILL, "scripts"))
+        sys.dont_write_bytecode = True
+        try:
+            import voice
+        finally:
+            sys.path.pop(0)
+        profile = filled("figures.md").replace("# Figures\n", "# Figures: slides\n", 1)
+
+        def coloured(lines):
+            return profile.replace("```ini\n", "```ini\n[colour]\n" + lines + "\n", 1)
+
+        dark = coloured("page = #1E2A38\ntext = #F5F6FA\nheading = #F2C14E\naccent = #8FD3FF\nalert = #FF8A80\n"
+                        "example = #A5E887\nbannertext = #1E2A38\n")
+        self.assertEqual(voice.problems(dark), [])
+        self.assertEqual(voice.slides_limits(dark)["colour"]["banner"], "#F2C14E")
+        # A dark page alone leaves the black text, blue headings and red alert of talk.tex on it.
+        found = voice.problems(coloured("page = #1E2A38\n"))
+        self.assertIn("[colour] text on page has a contrast of 1.", " ".join(found))
+        self.assertIn("[colour] alert on page has a contrast of", " ".join(found))
+        found = voice.problems(coloured("heading = #9FB8CC\nshade = #000000\ntext = black\nmin_contrast = 3\n"))
+        self.assertIn("[colour] heading on page has a contrast of 2.06:1, below 4.5:1.", found)
+        self.assertIn("[colour] has an unknown key shade", " ".join(found))
+        self.assertIn("[colour] text must be #RRGGBB.", found)
+        self.assertIn("[colour] min_contrast must be at least 4.5", " ".join(found))
+        # bannertext follows the page and banner the heading: a pale heading leaves a band that cannot be read.
+        self.assertIn("[colour] bannertext on banner has a contrast of",
+                      " ".join(voice.problems(coloured("heading = #F2C14E\n"))))
+
+    def test_figures_slides_writes_a_beamer_colour_theme_only_with_a_colour_section(self):
+        path = os.path.join(self.project, ".agents", "voice", "figures-slides.md")
+        profile = filled("figures.md").replace("# Figures\n", "# Figures: slides\n", 1)
+        write(path, profile)
+        out = os.path.join(self.project, "slides", "docking", "figures")
+        result = self.run_script("figures", out, "--slides", "--project", self.worktree)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(out, "beamercolorthemeprofile.sty")))
+        write(path, profile.replace("```ini\n", "```ini\n[colour]\npage = #1E2A38\ntext = #F5F6FA\n"
+                                    "heading = #F2C14E\naccent = #8FD3FF\nalert = #FF8A80\nexample = #A5E887\n"
+                                    "bannertext = #1E2A38\n\n", 1))
+        result = self.run_script("figures", out, "--slides", "--project", self.worktree)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(os.path.join(out, "beamercolorthemeprofile.sty"), encoding="utf-8") as handle:
+            theme = handle.read()
+        self.assertIn("\\definecolor{slidespage}{HTML}{1E2A38}", theme)
+        self.assertIn("\\definecolor{slidesbanner}{HTML}{F2C14E}", theme)
+        self.assertIn("\\setbeamercolor{title}{fg=slidesbannertext,bg=slidesbanner}", theme)
+        self.assertIn("\\setbeamercolor{alerted text}{fg=slidesalert}", theme)
+        self.assertNotIn("headline", theme)
 
 
 if __name__ == "__main__":
