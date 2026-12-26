@@ -104,6 +104,9 @@ location, left for inspection. Each file lists only its owner's permission.
   the slides showed every element. The body text ran past its 150 pt box,
   unclipped, and unstyled text came out small. The structured read showed
   neither; only the inspected image did.
+- A second synthetic deck (2026-12-26) calibrated type sizes and a fit
+  budget from thumbnails; see the item 3 calibration in
+  [slide-design](2026-12-26-slide-design.md).
 - Not exercised [verify]: partial write and read-before-retry, a destination
   folder with inherited sharing, a missing-tool session, a real report or
   deck, comment/suggestion read-back.

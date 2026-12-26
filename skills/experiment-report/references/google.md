@@ -120,10 +120,10 @@ or claim it passed the PDF's review, even when all text checks pass.
    visible text and static citations without adding or rewriting claims.
 3. Use editable text boxes, bullets and native tables, not page images. Put
    each missing figure and unrendered equation visibly on its slide, with
-   the caption/number. Do not invent bullets for figure-only frames. Fit
-   text within margins using the actual page size. Do not silently truncate,
-   shrink text to illegibility or split/reorder frames to cure overflow;
-   report an unresolved layout problem instead.
+   the caption/number. Do not invent bullets for figure-only frames. Style
+   every box and check it against the fit budget (below) before writing.
+   Do not silently truncate, shrink text or split/reorder frames to cure
+   overflow; report an unresolved layout problem instead.
 4. Read the created slides' `slideProperties.notesPage.notesProperties` to
    get each `speakerNotesObjectId`. Write text to that ID through
    `insertText` (the notes shape is created automatically if missing).
@@ -136,14 +136,70 @@ or claim it passed the PDF's review, even when all text checks pass.
    complete frame-to-slide mapping, all values, captions, citations, losses
    and every main frame's script. Request and **inspect** a thumbnail of every
    slide with `read_slide_page_thumbnail`: a returned URL alone is not a
-   visual check. Check clipping, overflow, contrast, type size and placeholder
-   visibility. Text overflowing its box is not clipped and does not show in
-   a structured read; only the image reveals it. A thumbnail URL can open
+   visual check. Look for these defects, overflow first: text past its box
+   or the page edge; titles that move or change size between slides of one
+   kind; a number split from its unit or sign; body text centred or
+   justified; leftover or empty placeholders; light or coloured text that
+   is hard to read; colour as the only cue. Text overflowing its box is not
+   clipped and does not show in a structured read; only the image reveals it. A thumbnail URL can open
    without sign-in: view it in the session, keep any downloaded copy in
    scratch space, and never put the URL in the record or a commit. If images
    cannot be viewed in this session, record visual checks as **not checked**
    and the copy as **partial**. Correct copying or layout mistakes in the
    Google copy without rewriting the source.
+
+### Slide styles and fit budget
+
+Slides shows only what the requests set: unstyled text comes out small, and
+autofit cannot be turned on through the API. Scale the talk template's
+sizes to the actual page. The 16:9 Beamer frame is 453.5×255.1 pt; the
+default Google page (720×405 pt) is 1.59 times that on both sides, so every
+size is multiplied by page width ÷ 453.5 pt:
+
+| Text | Beamer (`talk.tex`) | Google, 720 pt page |
+|---|---|---|
+| Title slide title | 32 pt | 51 pt |
+| Frame title | 28 pt | 44 pt |
+| Body, author, date | 20 pt | 32 pt |
+| Caption, sub-bullet | 19 pt | 30 pt |
+| Anything else | its size in the final PDF | × 1.59 |
+
+Place boxes 36 pt from the left and right edges and between 20 pt and
+385 pt from the top. After each `insertText`, style the whole box:
+`updateTextStyle` with `fontFamily` (Arial, one font for the copy),
+`fontSize`, `foregroundColor` black and `bold` as in the PDF (`\alert` text
+#BF0000, as in the template); `updateParagraphStyle` with `lineSpacing`
+100, `spaceAbove` and `spaceBelow` 0, `alignment` START; and
+`updateShapeProperties` with `contentAlignment` TOP. Table cells take the
+same requests with their `cellLocation`; set column widths with
+`updateTableColumnProperties` (at least 32 pt each). Do not change the
+master's colour scheme or the layouts without the user's consent.
+
+Fit budget, measured on synthetic Arial text (2026-12-26):
+
+- Inner width = box width − 14.4 pt (7.2 pt inset on each side). Bullet
+  text loses another 36 pt to the hanging indent at 32 pt.
+- Wrap each paragraph's words greedily at 0.5 × size per character. Mixed
+  case measured 0.43 on average and 0.46 at most, and the rule predicted
+  the line count of all nine test paragraphs. Capitals, digits and bold
+  runs were not measured [verify]: give them room and check the image.
+- Box height = lines × 1.2 × size + 14.4 pt. Size the title box from the
+  title's own line count, then place the body below it: with a fixed
+  2-line title box, a 66-character title wrapped to 3 lines at 44 pt and ran
+  into the body.
+- Table rows render at 1.2 × size + 14.4 pt (24 pt cells: 43.2 pt), even if
+  `createTable` asked for less. A read gives the stored row minimum, not the
+  rendered height.
+- Reads report shape sizes as 3,000,000 EMU and put the real size in the
+  transform: real width = size × `scaleX`. A placeholder's text style reads
+  back empty where it equals the layout's; trust the image for those.
+- At these sizes a one-line title and a 40-word paragraph fit (6 lines). A
+  one-line title and four 10-word bullets do not (8 lines). The scale keeps
+  the PDF's characters per line and lines per frame, so overflow in the
+  copy usually means a box placed differently from the frame.
+
+Over budget, record the frame as a layout loss. Do not shrink the size, cut
+text or split the frame.
 
 ## Failures, retries and the local record
 

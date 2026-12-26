@@ -190,13 +190,14 @@ smoke test). It does not repeat them.
 3. **A Google style table and fit budget in `google.md`.** One table that
    maps the Beamer sizes to the 720×405 pt page (the Beamer frame is
    453.5 pt wide, so ×1.59: frame title 28 → about 44 pt, body 20 → about
-   32 pt, caption 19 → about 30 pt [verify on a thumbnail]); one font from
+   32 pt, caption 19 → about 30 pt; confirmed on thumbnails, see the
+   calibration below); one font from
    the Slides font menu; black on white. After each `insertText`, send
    `updateTextStyle` (`fontFamily`, `fontSize`, `foregroundColor`) and
    `updateParagraphStyle` (`lineSpacing`, `spaceBelow`) on the whole box,
    and `updateShapeProperties` (`contentAlignment`). Before writing, check a
    budget: lines ≈ box height ÷ (size × 1.2), characters a line ≈ box width
-   ÷ (size × 0.5), with ~10% slack [verify factors on a thumbnail]. Over
+   ÷ (size × 0.5), with ~10% slack (calibrated below). Over
    budget means report, not shrink. Tables: header fill, thin borders and
    column widths ≥ 32 pt with the table requests. Leave master
    `colorScheme` and layouts alone unless the user agrees, since only the
@@ -253,10 +254,49 @@ change. Item 6 stays on watch. The user decides.
 - Item 3: with separate consent, build a three-frame test deck (title, 40-word
   body, 4×4 table) with synthetic content. Read back `fontSize` and
   `fontFamily`; inspect each thumbnail for overflow at the budgeted sizes;
-  fit the factors to what the thumbnail shows [verify].
+  fit the factors to what the thumbnail shows. Done; see the calibration
+  below.
 - Item 4: a critic round on a deck with a planted title drift and a split
   "26 / M" reports both.
 - Sources: re-open each URL below and confirm the quoted wording.
+
+**Decision and implementation (2026-12-26)**
+The user chose items 1, 2, 4 and 5 for Beamer, item 3 for Google, and a
+live calibration for item 3. Done: the contrast finding, the dark-red
+`\alert`, the defect list, the 40-word flag (commit 7abe9fa), and the style
+table and fit budget in `google.md`. Not done: the `slides` profile colour
+theme of item 2. The poster's `alert` role is a block fill, but in a talk
+`\alert` colours text, so the poster's roles cannot be reused as they are.
+
+**Item 3 calibration (2026-12-26)**
+One new presentation in the connected account's default Drive location,
+with synthetic text only, owner-only permission, and left for inspection.
+Slides: a filled title slide; a 66-character title at 44 pt over a 40-word
+paragraph at 32 pt; a one-line title over four 10-word bullets at 32 pt; a
+4×4 table at 24 pt with a 30 pt caption. All in Arial, black, with line
+spacing 100, no paragraph spacing, top-aligned boxes 36 pt from the sides,
+and dashed outlines to show the box edges. A read-back confirmed every
+`fontFamily`, `fontSize` and `bold`. We measured the 1600×900 thumbnails
+from row profiles of dark pixels (2.22 px a point):
+- Line pitch 1.20 × size at 32, 44 and 30 pt (38.3, 52.2, 36.5 pt). Text
+  starts about 7.2 pt inside the box, and wraps before the box's inner
+  right edge (box − 7.2 pt).
+- Mixed-case Arial runs 0.40–0.46 em a character (0.43 on average). Greedy
+  word wrap at 0.5 em predicted the line count of all nine paragraphs
+  (3, 2, 1, 6, 2, 2, 2, 2, 2 lines). Plain characters ÷ capacity does not,
+  because whole words wrap.
+- Overflow: the title wrapped to 3 lines in a box sized for 2 and ran into
+  the body. The paragraph's sixth line reached the box's bottom edge. The
+  eighth bullet line fell below its box. Table rows grew from the
+  requested 40 pt to 43.2 pt (1.2 × 24 + 14.4), and a read still reports
+  40 pt.
+- Reads give every shape as 3,000,000 EMU with the real size in the
+  transform scale. A placeholder's style reads back empty where it equals
+  the layout's.
+- The 1.59 scale is the same on both axes, and Beamer's line pitch (24 on
+  20 pt) is also 1.2. So the copy keeps the PDF's characters per line and
+  lines per frame, up to the font difference between Latin Modern Sans and
+  Arial. That difference was not measured [verify].
 
 **Sources** (accessed 2026-12-26)
 - Beamer user guide v3.78 (§5.1, §5.2, §5.5, §5.6, §8.3):

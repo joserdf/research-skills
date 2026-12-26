@@ -17,6 +17,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   its unit, rules under titles, leftover placeholders), and the slides skill
   colour rules. The body-text cap drops from 45 to 40 words, the top of the
   Beamer user guide's range ([slide-design](docs/research/2026-12-26-slide-design.md)).
+  The Google Slides guide gets a style table (Beamer sizes × 1.59 for the
+  720×405 pt page), explicit style requests per box, a fit budget
+  calibrated on a synthetic deck (greedy wrap at 0.5 em a character, line
+  pitch 1.2, 7.2 pt insets), and the same defect list for its thumbnail
+  review.
 
 - Optional Google copies after the final LaTeX outputs are committed:
   `experiment-report` and `paper` use native Google Docs text/tables, `slides`
