@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Slide design: `figcritic.py slides` opens a finding for every dark text
+  colour under 4.5:1 contrast on the white page (WCAG's ratio, at every size,
+  because projectors wash colours out). The talk templates set `\alert` to
+  a dark red (6.5:1; Beamer's pure red is 4.0:1). The deck critic gets a
+  visual-defect list (overflow first, drifting titles, a number split from
+  its unit, rules under titles, leftover placeholders), and the slides skill
+  colour rules. The body-text cap drops from 45 to 40 words, the top of the
+  Beamer user guide's range ([slide-design](docs/research/2026-12-26-slide-design.md)).
+
 - Optional Google copies after the final LaTeX outputs are committed:
   `experiment-report` and `paper` use native Google Docs text/tables, `slides`
   uses native editable Google Slides text/tables and `script.md` speaker notes.

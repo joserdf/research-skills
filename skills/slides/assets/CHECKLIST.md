@@ -2,7 +2,8 @@
 
 <!-- Only the items no script checks are here: slides.py check and final, the
 LaTeX log and figcritic.py slides check the page shape, the fonts, image
-resolution, the type floors, the margins, overlapping text, the words and
+resolution, the type floors, the margins, overlapping text, dark text on the
+white page, the words and
 bullets on a frame, the numbers, the citations, the notes against script.md,
 the backup frames and the timing. Tick an item, `- [x]`, only after checking
 it, with the user for the ones that need a person. Delete an item that does

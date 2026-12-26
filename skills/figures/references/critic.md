@@ -95,9 +95,20 @@ the slides profile or the baseline, in place of a plan. The axes read:
    to frame; the colours, type and spacing are the profile's or the
    baseline's, the same on every frame.
 
+Look at every page for these defects, overflow first:
+- text that runs past its box, the frame or a figure;
+- titles that move, change size or change alignment between frames of one
+  kind (main frames, dividers, backups);
+- a number split from its unit or its sign across two lines;
+- a line, bar or rule under a title; body text centred or justified instead
+  of left-aligned;
+- leftover template text (TITLE, AUTHORS) or an empty placeholder;
+- colour as the only cue, or light text on a pale fill.
+
 The measured findings cover the page shape, the type sizes, the margins,
-overlapping text, the bullets and words on a frame, image resolution and
-fonts. Colours are not measured: judge them, and the rest of the
+overlapping text, dark text under 4.5:1 contrast on the white page, the
+bullets and words on a frame, image resolution and fonts. Light text on a
+fill and the palette are not measured: judge them, and the rest of the
 `**Not checked:**` line, on the pictures.
 
 ## Your answer

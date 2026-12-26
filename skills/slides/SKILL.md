@@ -66,8 +66,16 @@ assume an answer the user did not give.
   approves it, and only after every step above it. A later session starts
   from Next step.
 - **Writing.** Read the `experiment-report` skill's `references/writing.md`. A frame says
-  less than a paragraph: one message, a figure or a few short lines; the
-  details go in the script and the backup frames.
+  less than a paragraph: one message, a figure or a few short lines, 20 to 40
+  words at most (the Beamer user guide; in Garner and Alley's study the
+  slides that were understood better averaged 21 words); a title of at most
+  two lines. The details go in the script and the backup frames.
+- **Colour.** Black on the white page; `\alert` in the template's dark red.
+  Any other coloured text must reach 4.5:1 on white (Paul Tol's blue
+  #4477AA, green #228833 or purple #AA3377 do; his red #EE6677 does not). No
+  shaded backgrounds, and never colour as the only cue. Never shrink text or
+  use `shrink` to make a frame fit: cut, split the frame or move it to the
+  script.
 
 ## Start
 
@@ -139,9 +147,10 @@ commit after each step.
    `--profile <figures-slides.md>` or `--baseline`. It measures every page of
    `build/talk.pdf` (the page shape, the smallest text against the caption
    floor, each page's largest text against the title floor, the body size of
-   the deck against the body floor, the margins, overlapping text, the bullets
-   and words of body text on a frame, the resolution of each image at its
-   placed size, fonts not embedded) and adds a round to `talk.critique.md`
+   the deck against the body floor, the margins, overlapping text, dark text
+   under 4.5:1 contrast on the white page, the bullets and words of body text
+   on a frame, the resolution of each image at its placed size, fonts not
+   embedded) and adds a round to `talk.critique.md`
    with the PDF's sha256 and each failure as an open finding. Then give the
    deck to a fresh critic (the `figures` skill's Critic, with its
    `references/critic.md`, which has a section for a whole deck; give it
@@ -245,3 +254,13 @@ Nothing is vendored; these shaped the steps and the numbers (see
 - minorun365's marp skill (Apache-2.0): a divider counted at 8 s, and the real
   duration logged after each talk to correct the pace.
 - pdfpc (GPL-3.0) is suggested for rehearsals as an outside tool only.
+
+The design rules come from `docs/research/2026-12-26-slide-design.md`:
+- The Beamer user guide: 20 to 40 words a frame, no smaller type or `shrink`
+  to fit, black on white.
+- J. K. Garner and M. P. Alley (2013), on assertion-evidence slides: sentence
+  titles of at most two lines and about 21 words a frame.
+- WCAG 2.2's contrast ratio, and Paul Tol's colour-blind-safe schemes.
+- Anthropic's pptx skill (Apache-2.0), rewritten in our words: the visual
+  defects the deck critic looks for (overflow first, titles that drift, a
+  number split from its unit, rules under titles, leftover placeholders).

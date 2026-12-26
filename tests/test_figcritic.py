@@ -368,13 +368,17 @@ class PosterFindingsTest(unittest.TestCase):
 SLIDES_LIMITS = {"type": {"title_pt": 24.0, "body_pt": 18.0, "caption_pt": 12.0}, "raster_min_dpi": 300}
 
 
-def slide(text, size, x0, y0, x1, y1):
-    return {"text": text, "size": size, "bbox_mm": [x0, y0, x1, y1], "words": len(text.split())}
+def slide(text, size, x0, y0, x1, y1, colour=None):
+    line = {"text": text, "size": size, "bbox_mm": [x0, y0, x1, y1], "words": len(text.split())}
+    if colour:
+        line["colour"] = colour
+    return line
 
 
-def page(lines, images=(), width=160.0, height=90.0, embedded=True):
+def page(lines, images=(), width=160.0, height=90.0, embedded=True, colours=()):
     return {"width_mm": width, "height_mm": height,
             "fonts": [{"name": "LMSans10-Regular", "type": "Type 1", "embedded": embedded}],
+            "colours": [dict(colour=colour, text=1) for colour in colours],
             "layout": {"lines": list(lines), "images": list(images)}}
 
 
@@ -422,11 +426,23 @@ class SlidesFindingsTest(unittest.TestCase):
         found = " | ".join(figcritic.slides_findings(deck(
             page([slide("Eight points", 28.0, 8, 6, 60, 16)] + bullets),
             page([slide("Many words", 28.0, 8, 6, 60, 16)] + wordy)), SLIDES_LIMITS))
-        self.assertIn("2 frames hold more than 7 bullets or 45 words of body text: "
+        self.assertIn("2 frames hold more than 7 bullets or 40 words of body text: "
                       "'page 1 (Eight points): 8 bullets, 16 words'; 'page 2 (Many words): 0 bullets, 48 words'", found)
         exempt = deck(page([slide("Backup: Docking finds the pose", 28.0, 8, 6, 120, 16)] + bullets),
                       page([slide("References", 28.0, 8, 6, 60, 16)] + wordy))
         self.assertEqual(figcritic.slides_findings(exempt, SLIDES_LIMITS), [])
+
+    def test_dark_text_under_the_contrast_floor_on_the_white_page(self):
+        # Beamer's default alert red is 4.0:1 on white; its structure blue 9.27:1 and #BF0000 6.53:1 pass.
+        # The pure red shares a line led by another colour: the page's colours still list it.
+        lines = [slide("Docking finds the pose", 28.0, 8, 6, 120, 16, "#3333B3"),
+                 slide("A dark red claim and a red one", 20.0, 8, 20, 60, 27, "#BF0000"),
+                 slide("A red claim", 20.0, 8, 30, 60, 37, "#FF0000")]
+        colours = ["#000000", "#3333B3", "#BF0000", "#FF0000", "#FFFFFF"]
+        found = figcritic.slides_findings(deck(page(lines[:2], colours=colours), page(lines, colours=colours)),
+                                          SLIDES_LIMITS)
+        self.assertEqual(found, ["2 text colours below 4.5:1 contrast on the white page: "
+                                 "'page 1: #FF0000, 4.0:1'; 'page 2: #FF0000, 4.0:1 (A red claim)'"])
 
     def test_a_slides_round_writes_its_critique_and_the_gate_reads_it(self):
         temporary = tempfile.TemporaryDirectory()

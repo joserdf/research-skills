@@ -56,9 +56,11 @@ template, text below the smallest type floor, a page whose largest text is
 below the title's floor, a deck whose most common text size is below the
 body's, text past the template's margins (8 mm at the sides, 5 mm at the top,
 the page's bottom edge, each less 1 mm of tolerance), text lines that overlap, placed images below the
-resolution floor, fonts not embedded, and a frame with more than 7 bullets or
-45 words of body text (backup and reference frames are exempt from these
-two).
+resolution floor, fonts not embedded, dark text under 4.5:1 contrast on the
+template's white page (WCAG's ratio, held at its normal-text level at every
+size because projectors wash colours out), and a frame with more than 7
+bullets or 40 words of body text (backup and reference frames are exempt from
+these two).
 """
 
 import argparse
@@ -93,8 +95,13 @@ SLIDES_PAGE_MM = (160.0, 90.0)
 SLIDES_MARGIN_MM = {"left": 8.0, "right": 8.0, "top": 5.0, "bottom": 1.0}
 # The most a main frame holds: bullets and words of body text (lines at body
 # size or larger, below the title's size).
+# 40 words is the top of the Beamer user guide's 20 to 40 for a usual frame.
 SLIDES_BULLETS = 7
-SLIDES_WORDS = 45
+SLIDES_WORDS = 40
+# The template's page colour. Light text (luminance above half) sits on a
+# fill the measurement does not see; it is left to the critic.
+SLIDES_PAGE = "#FFFFFF"
+SLIDES_LIGHT = 0.5
 SLIDES_EXEMPT = re.compile(r"^(?:Backup:|References|Referências)")
 BULLET = re.compile(r"^[\u2022\u2013\u2014\u25B8\u25B6\u25AA\u25CF-]")
 FIELD = re.compile(r"^\*\*([A-Za-z0-9 ]+):\*\* *(.*?)\s*$", flags=re.MULTILINE)
@@ -651,7 +658,8 @@ def slides_findings(measured, limits):
     kinds = limits["type"]
     width, height = SLIDES_PAGE_MM
     shapes, small, untitled, outside, crowded, coarse, full, loose = [], [], [], [], [], [], [], set()
-    counts = {}
+    faint, counts = [], {}
+    voice = voice_module() if any("text" in entry for page in pages for entry in page.get("colours", [])) else None
     for number, page in enumerate(pages, 1):
         lines = (page.get("layout") or {}).get("lines", [])
         images = (page.get("layout") or {}).get("images", [])
@@ -666,6 +674,16 @@ def slides_findings(measured, limits):
                     or box[2] > width - SLIDES_MARGIN_MM["right"] + POSTER_TOLERANCE_MM
                     or box[3] > height - SLIDES_MARGIN_MM["bottom"] + POSTER_TOLERANCE_MM):
                 outside.append(dict(line, text="page {}: {}".format(number, line["text"])))
+        # Every text colour of the page: a line records only its largest span's colour.
+        for entry in page.get("colours", []):
+            colour = entry["colour"].upper()
+            if "text" not in entry or voice.luminance(colour) > SLIDES_LIGHT:
+                continue
+            ratio = voice.contrast(colour, SLIDES_PAGE)
+            if ratio < voice.MIN_CONTRAST:
+                carrier = [line["text"] for line in lines if (line.get("colour") or "").upper() == colour]
+                faint.append({"text": "page {}: {}, {:.1f}:1{}".format(
+                    number, colour, ratio, " ({})".format(carrier[0]) if carrier else "")})
         for index, line in enumerate(lines):
             for other in lines[index + 1:]:
                 if overlap(line["bbox_mm"], other["bbox_mm"]) > POSTER_OVERLAP:
@@ -712,6 +730,9 @@ def slides_findings(measured, limits):
         findings.append("{} text lines past the slides' margins: {}".format(len(outside), quoted(outside)))
     if crowded:
         findings.append("{} pairs of text lines overlap: {}".format(len(crowded), quoted(crowded)))
+    if faint:
+        findings.append("{} text colours below {:g}:1 contrast on the white page: {}".format(
+            len(faint), voice.MIN_CONTRAST, quoted(faint)))
     if coarse:
         findings.append("{} placed images below {:g} ppi: {}".format(len(coarse), limits["raster_min_dpi"],
                                                                      quoted(coarse)))
@@ -811,7 +832,8 @@ def slides_round(output, critique, profile=None, more=None):
     found = ["measurement failed: {}".format(error)] if error else slides_findings(measured, limits)
     pictures = os.path.join(os.path.dirname(picture), "page-<n>.png, one per page")
     lines = round_lines(number, output, profile, found, more) + not_checked_line(
-        [] if error else ["colours: not measured against the profile's palette; judge them on the pictures"])
+        [] if error else ["colours: only dark text against the white page is measured; light text on a fill, "
+                          "and the profile's palette, are not; judge them on the pictures"])
     return finish_round(critique, text, number, lines, found, None if error else measured, pictures)
 
 
