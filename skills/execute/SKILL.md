@@ -229,6 +229,10 @@ Before calling the work done, check it against the plan:
 - every wave in `STATE.md` is accepted;
 - each measurement in the plan's Measurements section has the result files it
   needs;
+- the project's tests have a current audit, with a fresh review, in
+  `reviews/test-audits/` ([test audit](references/test-audit.md)). Cuts are
+  made only with the user's approval; open findings do not block.
+  `check_experiment.py` refuses the phase `reporting` without that audit;
 - `python3 ../../.agents/skills/harness/check_experiment.py` passes;
 - in a reproduction, `python3 ../../.agents/skills/harness/reproduction.py check --notes`
   passes;

@@ -527,6 +527,12 @@ def bundle_problems(source):
             return ["A checklist validator needs CHECKLIST.md with '- [ ] ' items."]
     elif not os.path.isfile(os.path.join(source, "run.py")):
         return ["A {} validator needs run.py, called as python3 run.py <experiment folder>.".format(kind.group(1))]
+    if kind.group(1) == "tests":
+        import testaudit
+        record = os.path.join(source, testaudit.PRIVATE_RECORD)
+        if not os.path.isfile(record):
+            return ["A tests validator needs {} from testaudit.py before it is sealed.".format(testaudit.PRIVATE_RECORD)]
+        return testaudit.problems(record, source)
     return []
 
 

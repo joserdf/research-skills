@@ -106,6 +106,24 @@ class VaultTest(unittest.TestCase):
         self.assertIn("outside the experiment folder", self.run_script("add", "V2", "--from", inside).stderr)
         self.assertIn(line.split(": ", 1)[0][2:], self.run_script("hash").stdout)
 
+    def test_a_tests_validator_is_sealed_only_with_a_reviewed_audit(self):
+        source = self.bundle("tests")
+        write(os.path.join(source, "tests", "test_hidden.py"), "def test_hidden():\n    assert True\n")
+        self.assertIn("TEST_AUDIT.json", self.run_script("add", "V1", "--from", source, session="planner").stderr)
+        audit = os.path.join(TOOLS, "testaudit.py")
+        record = os.path.join(source, "TEST_AUDIT.json")
+        subprocess.run([sys.executable, audit, "collect", "--root", source, "--tests", "tests", "--out", record],
+                       check=True, stdout=subprocess.PIPE)
+        self.assertIn("fresh review", self.run_script("add", "V1", "--from", source, session="planner").stderr)
+        review = os.path.join(self.home, "review.json")
+        write(review, json.dumps({"reviewer": "fresh agent", "summary": "One hidden test, nothing to cut.",
+                                  "criteria": {name: "checked" for name in
+                                               ("duplicate-case", "wording-pin", "same-path", "slow-setup")},
+                                  "findings": []}))
+        subprocess.run([sys.executable, audit, "complete", record, "--review", review], check=True, stdout=subprocess.PIPE)
+        self.assertRegex(self.add("V1", source), r"^- V1 \(tests\) sha256:")
+        self.assertTrue(os.path.isfile(os.path.join(self.vault, NAME, "V1", "TEST_AUDIT.json")))
+
     def test_guard_keeps_the_planning_session_out(self):
         self.assertEqual(self.run_script("guard").returncode, 0)  # no validators declared
         line = self.add("V1", self.bundle())

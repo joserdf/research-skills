@@ -9,6 +9,19 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Test audit (`harness/testaudit.py`, `execute/references/test-audit.md`).
+  `collect` records the declared test files and runner configuration by
+  hash, test functions with identical bodies, and one run of the project's
+  test command: argv without a shell, total time, exit status and an output
+  tail, with optional JUnit per-test times and a time budget. `complete` adds
+  a fresh agent's review of four criteria: duplicate case, wording pin, same
+  path with another input, and slow setup. Findings may stay open, and cuts
+  need the user's words. The phase `reporting` needs a current audit of the
+  project's tests in `reviews/test-audits/`. A change to the declared files
+  makes the audit stale, and a project without tests records why with
+  `--none`. A `tests` validator is sealed only with a reviewed
+  `TEST_AUDIT.json` inside the bundle, so its audit stays in the vault.
+
 - Harness `bibtex.py fetch <DOI | arXiv id> [--note <name>] [--replace]`:
   a note's BibTeX entry from doi.org (`Accept: application/x-bibtex`; an
   arXiv id is asked as `10.48550/arXiv.<id>`). The server's answer is kept as

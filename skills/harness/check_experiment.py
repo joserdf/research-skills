@@ -30,7 +30,8 @@ BibTeX entry (a reproduction's, while its paper is hidden, is checked
 against CITATIONS.attest.json instead; citations.py). The Waves of STATE.md
 must have the form that waves.py describes, a run marked done must have a
 completed run.json, and the phases reporting and closed need every wave
-accepted.
+accepted. The phase reporting needs a current test audit in
+reviews/test-audits/ (testaudit.py).
 
 It also warns, without failing, about a figure CSV that holds a seeded random
 sequence, and about a Blockers entry of STATE.md whose `Attempts:` line counts
@@ -60,6 +61,7 @@ import vault  # noqa: E402
 import waves  # noqa: E402
 import direction  # noqa: E402
 import citations  # noqa: E402
+import testaudit  # noqa: E402
 TEMPLATE = os.path.join(HERE, "experiment-template")
 HEADING = re.compile(r"^## +(.+?)\s*$", flags=re.MULTILINE)
 COMMENT = re.compile(r"<!--.*?-->", flags=re.DOTALL)
@@ -384,6 +386,7 @@ def find_problems(plan_only):
         if status != "abandoned":
             problems += waves.problems(state, found.group(1) if found else None, complete_review)
             problems += direction.problems(".", found.group(1) if found else None)
+            problems += testaudit.experiment_problems(".", found.group(1) if found else None, status)
     if status != "abandoned":
         try:
             problems += vault.permission_problems(os.path.realpath(os.getcwd()))[0]

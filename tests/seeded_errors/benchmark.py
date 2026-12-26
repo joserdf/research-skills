@@ -138,6 +138,13 @@ class Fixture(object):
         self.put("review", os.path.join(self.experiment, "reviews", "2026-01-01-plan.md"),
                  "# Review: plan\n\n**Date:** 2026-01-01\n**Roles:** synthetic fixture\n\n"
                  "## Findings\n\nNone.\n\n## Summary\n\nSynthetic review, not a real judgment.\n")
+        audit = os.path.join(self.experiment, "reviews", "test-audits", "synthetic.json")
+        self.setup(os.path.join(HARNESS, "testaudit.py"), "collect", "--root", self.project, "--tests", "tests",
+                   "--none", "synthetic fixture without code", "--out", audit)
+        self.put("audit-review", os.path.join(self.home, "audit-review.json"), json.dumps(
+            {"reviewer": "synthetic fixture", "summary": "No tests; not a real judgment.", "findings": [],
+             "criteria": {name: "no tests" for name in ("duplicate-case", "wording-pin", "same-path", "slow-setup")}}))
+        self.setup(os.path.join(HARNESS, "testaudit.py"), "complete", audit, "--review", self.files["audit-review"])
         self.put("input", os.path.join(self.project, "data", "points.txt"), "synthetic input\n")
         run = os.path.join(self.experiment, "runs", RUN)
         self.put("output", os.path.join(run, "score.json"), '{"score": 0.85}\n')

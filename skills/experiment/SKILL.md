@@ -212,7 +212,11 @@ plan, the kind, what to check and when it passes, and tell it to:
    `python3 ../../.agents/skills/harness/lean.py bundle <folder> --project <lean project> --theorem <name>`
    (one `--theorem` each; `--axiom` only for an axiom the user approved) and
    complete its `VALIDATOR.md`;
-2. try `run.py` on a made-up experiment folder, never on this one;
+2. try `run.py` on a made-up experiment folder, never on this one. For a
+   `tests` validator, audit its tests inside the folder
+   (`../execute/references/test-audit.md`): `testaudit.py collect`, then a
+   review by another fresh agent of this session, then `testaudit.py complete`.
+   `vault.py add` refuses a `tests` folder without that `TEST_AUDIT.json`;
 3. run `python3 ../../.agents/skills/harness/vault.py add V<n> --from <folder>`
    from the experiment folder, which moves it into the vault;
 4. answer with the line that `add` printed and one sentence on what it checks,

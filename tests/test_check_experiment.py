@@ -50,6 +50,21 @@ def filled(name):
         "## Waves\n\nSome text.", "## Waves\n\n### W1: toy\n- toy: dropped\n**Accepted:** 2026-12-15 by user: fine.")
 
 
+def audit_without_tests(experiment):
+    """A reviewed test audit of a project without tests, as reporting needs."""
+    record = os.path.join(experiment, "reviews", "test-audits", "audit.json")
+    root = os.path.dirname(os.path.dirname(experiment))
+    script = os.path.join(TOOLS, "testaudit.py")
+    subprocess.run([sys.executable, script, "collect", "--root", root, "--tests", "tests", "--none",
+                    "a toy without code", "--out", record], check=True, stdout=subprocess.PIPE)
+    review = record + ".review"
+    write(review, json.dumps({"reviewer": "fresh agent", "summary": "No tests to audit.", "findings": [],
+                              "criteria": {name: "no tests" for name in
+                                           ("duplicate-case", "wording-pin", "same-path", "slow-setup")}}))
+    subprocess.run([sys.executable, script, "complete", record, "--review", review], check=True, stdout=subprocess.PIPE)
+    os.remove(review)
+
+
 class CheckExperimentTest(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -242,6 +257,7 @@ class CheckExperimentTest(unittest.TestCase):
         phases = ["planning", "executing", "verifying", "reporting", "closed"]
         self.write_review()
         checkpoint(self.experiment)
+        audit_without_tests(self.experiment)
         write(os.path.join(self.experiment, "RETRO.md"), RETRO)
         for status, fitting in allowed.items():
             for phase in phases:
@@ -280,6 +296,8 @@ class CheckExperimentTest(unittest.TestCase):
         self.change(self.state, "`verifying`", "`reporting`")
         self.assert_problem("fresh direction checkpoint")
         checkpoint(self.experiment)
+        self.assert_problem("A current test audit is required before reporting")
+        audit_without_tests(self.experiment)
         self.assert_passes()
         write(self.plan, filled("PLAN.md") + "\nChanged evidence.\n")
         self.assert_problem("Direction evidence changed")
