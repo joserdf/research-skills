@@ -41,4 +41,5 @@ measure`. -->
 ## Samples
 
 <!-- The texts this profile was built from: path or title, kind, year, and
-whether the author wrote it alone. -->
+whether the author wrote it alone. A local path lets the drift check
+(`voice.py measure --against`) find the sample. -->

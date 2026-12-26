@@ -6,6 +6,7 @@
     python3 <skill folder>/scripts/voice.py figures OUT [--profile FILE | --slides | --poster] [--project DIR]
     python3 <skill folder>/scripts/voice.py extract FILE... [--target documents|slides|poster] [--against PROFILE]
     python3 <skill folder>/scripts/voice.py measure FILE... [--language en|pt]
+    python3 <skill folder>/scripts/voice.py measure DRAFT... --against SAMPLE... [--words N]
 
 A profile is a Markdown file: one per language for prose (`en`, `pt`), for
 slides (`slides-en`, `slides-pt`) and for posters (`poster-en`, `poster-pt`),
@@ -36,7 +37,9 @@ samples (PDF, PowerPoint, Beamer source), each value with the evidence for
 it, or with --against lists what in the samples is off a profile and exits 1
 when something is (style_extract.py). `measure` counts what a prose profile
 quotes: sentence lengths, punctuation, first person, hedges and frequent
-words (prose_stats.py).
+words (prose_stats.py). `measure --against` prints how far a draft drifts from
+the author's samples, Burrows Delta and NCD calibrated on the samples' own
+chunks; advisory, it always exits 0 (drift.py).
 
 Standard library only, so it runs on Python 3.6.
 """
@@ -675,6 +678,13 @@ def write_figures(out, path, venue=None):
     return written
 
 
+def positive(text):
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description="Find and check voice profiles, and apply the figure profile.")
     commands = parser.add_subparsers(dest="command")
@@ -699,6 +709,11 @@ def main():
     measuring = commands.add_parser("measure", help="count sentence lengths, punctuation and words of prose samples")
     measuring.add_argument("files", nargs="+", help=".txt, .md, .tex, .docx or .pdf samples")
     measuring.add_argument("--language", choices=LANGUAGES, help="default: guessed from common words")
+    measuring.add_argument("--against", nargs="+", metavar="SAMPLE",
+                           help="the author's samples: print how far each FILE drifts from them instead")
+    measuring.add_argument("--words", type=positive, default=150,
+                           help="with --against: how many of the samples' most frequent words Delta counts "
+                                "(default: 150)")
     options = parser.parse_args()
     if options.command in ("extract", "measure"):
         if HERE not in sys.path:
@@ -706,6 +721,9 @@ def main():
         if options.command == "extract":
             import style_extract
             return style_extract.main(options)
+        if options.against:
+            import drift
+            return drift.main(options)
         import prose_stats
         return prose_stats.main(options)
     if options.command == "find":

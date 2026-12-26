@@ -9,6 +9,22 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Drift check: `voice.py measure DRAFT... --against SAMPLE... [--words N]`
+  (`voice/scripts/drift.py`) prints how far a draft drifts from the author's
+  samples. It gives two signals: Burrows Delta over the samples' 150 most
+  frequent words, and the lzma compression distance (NCD). Each is the median
+  over the draft's 1000-word chunks, printed beside the median and 95th
+  percentile of the author's own chunks. Those come from leaving one sample
+  out, and every chunk has exactly 1000 words, so sizes match. The check is
+  advisory: it always exits 0, and below 2500 words of draft or 3 author
+  chunks it warns and still prints. Cosine Delta was planned, but with a
+  single author its z-scores centre the author on zero, which leaves the
+  cosine undefined. The `voice` skill documents the check.
+  `experiment-report` (step 5) and `paper` (step 15) run it when the voice
+  is used, show it to the user, and offer one `revise` pass when a signal is
+  above the range. The samples come from the paths in the profile's Samples
+  section; when none can be read, the user is asked once.
+
 - Test audit (`harness/testaudit.py`, `execute/references/test-audit.md`).
   `collect` records the declared test files and runner configuration by
   hash, test functions with identical bodies, and one run of the project's

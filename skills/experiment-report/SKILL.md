@@ -56,7 +56,9 @@ an answer the user did not give.
    experiment and the date filled in. Fill in the title, and yourself and
    your model as the author.
 5. Write the sections (see Sections), in the report's language. Leave the lines
-   above `\title` as they are.
+   above `\title` as they are. When the report is in the author's voice, run
+   the `voice` skill's Drift check on `report/report.tex` once every section
+   is written.
 6. Run `python3 scripts/experiment_report.py build` and fix what it lists, until it writes
    the draft `report/build/report.pdf`. After LaTeX it prints what the log
    says (`latexlog.py` of the harness); the `latex` skill, beside this one,

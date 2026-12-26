@@ -135,7 +135,9 @@ commit after each step.
     needs a section rewritten comes back to the user instead.
 15. **Revision of the whole.** Run the `revise` skill on each section, in the
     voice when the Voice line is `yes`, then one pass over the whole for
-    consistent terms, symbols, tense and numbers. Run `paper.py check` again.
+    consistent terms, symbols, tense and numbers. When the Voice line is
+    `yes`, run the `voice` skill's Drift check on `paper.tex`. Run
+    `paper.py check` again.
     Run the claim check of the `review` skill (Claim check) on `paper.tex`
     and `supplement.tex`, each that cites notes. Then seal the review: from inside the paper folder,
     `python3 <harness>/reviews.py seal reviews/<review>.md paper.tex supplement.tex`.

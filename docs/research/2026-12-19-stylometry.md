@@ -58,3 +58,7 @@ Borrow the pattern; do not adopt the package. Write Cosine Delta (and optionally
 - https://programminghistorian.org/en/lessons/introduction-to-stylometry-with-python: background on function words only.
 
 Only the abstracts of the journal papers were read; the OUP full texts returned 403.
+
+## Outcome (2026-12-25)
+
+Built as Burrows Delta, not Cosine Delta (`voice/scripts/drift.py`). Cosine Delta's gain comes from normalising z-scores computed over a corpus of several authors. Calibrated on one author's chunks, the z-scores centre the author on zero, and a cosine to zero is undefined. NCD is printed beside it. Both use chunks of exactly 1000 words, because a smoke test with uneven chunks (about 1330 against 1000 words) put same-author drafts above the author's range.

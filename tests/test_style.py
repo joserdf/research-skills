@@ -1,8 +1,10 @@
-"""Tests for voice.py extract and measure (style_extract.py, prose_stats.py). Standard library only, so they
+"""Tests for voice.py extract and measure (style_extract.py, prose_stats.py, drift.py). Standard library only, so they
 also run on Python 3.6; the PDF tests need uv and PyMuPDF (fetched by uv) and skip without them."""
 
 import configparser
+import itertools
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -114,6 +116,22 @@ def zipped(path, parts):
     with zipfile.ZipFile(path, "w") as archive:
         for name, text in parts.items():
             archive.writestr(name, text)
+
+
+def prose(seed, words, count):
+    """Sentences of 12 words drawn from words with Zipf weights, five sentences a paragraph."""
+    chooser = random.Random(seed)
+    weights = [1.0 / (rank + 1) for rank in range(len(words))]
+    drawn = chooser.choices(words, weights, k=count)
+    sentences = [" ".join(drawn[start:start + 12]).capitalize() + "." for start in range(0, count, 12)]
+    return "\n\n".join(" ".join(sentences[start:start + 5]) for start in range(0, len(sentences), 5))
+
+
+AUTHOR = ["the", "of", "and", "to", "in", "we", "a", "is", "that", "for", "binding", "pose", "energy", "with",
+          "as", "on", "this", "by", "was", "are"] + ["".join(pair) + "a" for pair in
+                                                     itertools.product("bcdfghjklmnp", repeat=2)][:200]
+OTHER = ["thus", "hence", "whereby", "notably", "indeed", "moreover", "furthermore", "utilize", "leverage",
+         "robust"] + AUTHOR[10:]
 
 
 class StyleTest(unittest.TestCase):
@@ -296,6 +314,34 @@ class StyleTest(unittest.TestCase):
         self.assertIn("11 words, 2 sentences, 2 paragraphs", word)
         refused = self.run_voice("measure", self.path("data.csv", "a,b\n"))
         self.assertEqual(refused.returncode, 2)
+
+    def test_measure_against_places_a_draft_beside_the_authors_own_chunks(self):
+        samples = [self.path("s{}.txt".format(index), prose(index, AUTHOR, 4000)) for index in range(4)]
+        same = self.path("same.txt", prose(10, AUTHOR, 3000))
+        other = self.path("other.txt", prose(11, OTHER, 3000))
+        result = self.run_voice("measure", same, other, "--against", *samples)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        same_part, other_part = result.stdout.split("## other.txt")
+        self.assertIn("## same.txt against 4 samples", same_part)
+        self.assertIn("author's own chunks: median", same_part)
+        self.assertIn("(n=16)", same_part)
+        self.assertEqual(same_part.count("within the author's range"), 2, same_part)
+        self.assertEqual(other_part.count("above the author's range"), 2, other_part)
+        self.assertNotIn("warning", result.stdout)
+
+    def test_measure_against_warns_on_short_texts_and_refuses_an_unreadable_sample(self):
+        sample = self.path("one.txt", prose(1, AUTHOR, 2500))
+        short = self.path("short.txt", prose(2, AUTHOR, 800))
+        result = self.run_voice("measure", short, "--against", sample, "--words", "40")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Delta (Burrows, 40 most frequent words)", result.stdout)
+        self.assertIn("the draft has 800 words", result.stdout)
+        self.assertIn("the samples make 2 chunks", result.stdout)
+        self.assertIn("one sample", result.stdout)
+        self.assertIn("not measured", result.stdout)
+        refused = self.run_voice("measure", short, "--against", os.path.join(self.root, "missing.txt"))
+        self.assertEqual(refused.returncode, 2)
+        self.assertEqual(len(refused.stderr.strip().splitlines()), 1, refused.stderr)
 
 
 if __name__ == "__main__":

@@ -98,6 +98,30 @@ When another skill applies a profile, it:
   habit;
 - never imitates the samples' content, only their manner.
 
+## Drift check
+
+`python3 scripts/voice.py measure <draft> --against <sample>...` prints how
+far a draft written in a voice drifts from the author's samples. It gives two
+signals, each beside the median and 95th percentile of the author's own
+1000-word chunks, measured against the other samples:
+
+- Burrows Delta over the samples' 150 most frequent words (`--words N`);
+- the lzma compression distance (NCD).
+
+Give it the whole draft, not a section. Below 2500 words of draft or 3 author
+chunks it warns that the numbers are unstable, and still prints them.
+
+The check is advisory: it always exits 0 and gates nothing. Above the
+author's range means the draft uses the author's frequent words, or their
+wording, differently. Within it does not mean the register, the hedges or the
+claims match.
+
+Take the samples from the profile's Samples section: use the listed paths
+that exist on this machine. If none does, ask the user once for the files, or
+skip the check. Never copy samples into the project. Show the result to the
+user. When a signal is above the range, offer one `revise` pass in the voice.
+Record nothing.
+
 ## Slides voice
 
 The steps above, with these differences:
